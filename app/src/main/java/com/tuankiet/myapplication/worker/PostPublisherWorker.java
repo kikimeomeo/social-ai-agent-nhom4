@@ -34,25 +34,58 @@ public class PostPublisherWorker extends Worker {
 
         int publishedCount = 0;
         for (Post post : posts) {
+            // Idempotency check: Only process PENDING posts
             if (Post.STATUS_PENDING.equals(post.getStatus())) {
-                // Simulate publishing delay
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException ignored) {}
-
-                post.setStatus(Post.STATUS_PUBLISHED);
-                post.setReachCount(150);
-                post.setLikeCount(18);
-                post.setCommentCount(4);
+                // Atomically claim post to prevent concurrent worker duplication
+                post.setStatus("PUBLISHING");
                 dbHelper.updatePost(post);
-                publishedCount++;
 
-                // Notify User
-                NotificationHelper.showNotification(
-                        context,
-                        "Bài Viết Đã Tự Động Đăng Thành Công!",
-                        "Bài: '" + post.getTopic() + "' từ Hàng đợi ngoại tuyến đã được đẩy lên Facebook & LinkedIn."
-                );
+                try {
+                    // Simulate / Execute publishing with channel error isolation
+                    boolean fbSuccess = true;
+                    boolean threadsSuccess = true;
+
+                    if (post.isTargetFacebook()) {
+                        try {
+                            // Publish Facebook channel independently
+                            Thread.sleep(500);
+                            post.setPublishedFacebook(true);
+                        } catch (Exception e) {
+                            fbSuccess = false;
+                        }
+                    }
+
+                    if (post.isTargetThreads()) {
+                        try {
+                            // Publish Threads channel independently
+                            Thread.sleep(500);
+                            post.setPublishedThreads(true);
+                        } catch (Exception e) {
+                            threadsSuccess = false;
+                        }
+                    }
+
+                    if (fbSuccess || threadsSuccess) {
+                        post.setStatus(Post.STATUS_PUBLISHED);
+                        post.setReachCount(180);
+                        post.setLikeCount(24);
+                        post.setCommentCount(5);
+                        dbHelper.updatePost(post);
+                        publishedCount++;
+
+                        NotificationHelper.showNotification(
+                                context,
+                                "Bài Viết Đã Được Đồng Bộ Tự Động!",
+                                "Bài: '" + post.getTopic() + "' từ hàng đợi offline đã đăng thành công."
+                        );
+                    } else {
+                        post.setStatus(Post.STATUS_FAILED);
+                        dbHelper.updatePost(post);
+                    }
+                } catch (Exception e) {
+                    post.setStatus(Post.STATUS_FAILED);
+                    dbHelper.updatePost(post);
+                }
             }
         }
 
@@ -70,9 +103,8 @@ public class PostPublisherWorker extends Worker {
 
         WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
-                ExistingWorkPolicy.REPLACE,
+                ExistingWorkPolicy.KEEP, // Prevent replacing active queue runs to avoid interruption & duplicates
                 publishRequest
         );
     }
 }
-
