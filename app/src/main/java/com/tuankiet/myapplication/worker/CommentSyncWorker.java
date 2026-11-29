@@ -202,12 +202,13 @@ public class CommentSyncWorker extends Worker {
         RealSocialPublisher.notifyCommentsUpdated();
 
         String categoryLabel = CommentItem.getCategoryDisplayName(incoming.getCategory());
+        String excerpt = NotificationHelper.buildExcerpt(content, 120);
         String statusMessage;
         if (autoRepliedCount > 0) {
             NotificationHelper.showNotification(
                     context,
                     "🤖 [SocialAI Bot] Tự động phản hồi (" + platform.getShortName() + ")",
-                    author + " [" + categoryLabel + "]: \"" + content + "\"\n👉 Bot đã tự động phản hồi an toàn!",
+                    author + " [" + categoryLabel + "]: \"" + excerpt + "\"\n👉 Bot đã tự động phản hồi an toàn!",
                     incoming.getId()
             );
             statusMessage = "Đã đồng bộ 1 bình luận " + platform.getShortName()
@@ -216,7 +217,7 @@ public class CommentSyncWorker extends Worker {
             NotificationHelper.showNotification(
                     context,
                     "🛡️ [SocialAI Cảnh báo F6] Khóa tự động trả lời (" + platform.getShortName() + ")",
-                    author + " [" + categoryLabel + "]: \"" + content + "\"\n⚠️ "
+                    author + " [" + categoryLabel + "]: \"" + excerpt + "\"\n⚠️ "
                             + CommentSafetyPolicy.getSafetyBannerSummary(incoming),
                     incoming.getId()
             );

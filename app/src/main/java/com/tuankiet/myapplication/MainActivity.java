@@ -47,6 +47,9 @@ public class MainActivity extends AppCompatActivity {
         // Initialize Mock Data Repository on launch
         MockDataRepository.getInstance(this);
 
+        // Khởi tạo kênh thông báo & xin quyền runtime POST_NOTIFICATIONS trên Android 13+ (API 33+)
+        com.tuankiet.myapplication.util.NotificationHelper.requestNotificationPermissionIfNeeded(this);
+
         // Đăng ký đồng bộ bình luận ngầm định kỳ bằng WorkManager (CommentSyncWorker)
         com.tuankiet.myapplication.worker.CommentSyncWorker.schedulePeriodicSync(this);
 
@@ -87,21 +90,32 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void handleIncomingIntent(Intent intent) {
-        if (intent != null && intent.hasExtra(com.tuankiet.myapplication.util.NotificationHelper.EXTRA_COMMENT_ID)) {
-            long commentId = intent.getLongExtra(com.tuankiet.myapplication.util.NotificationHelper.EXTRA_COMMENT_ID, -1L);
-            if (commentId > 0) {
-                inboxFragment.openCommentByIdWhenReady(commentId);
-            }
+        if (intent == null) {
+            return;
         }
 
-        if (intent != null && intent.hasExtra("target_tab")) {
-            int targetTab = intent.getIntExtra("target_tab", 0);
-            if (targetTab != 0) {
-                navigateToTab(targetTab);
-            }
+        long commentId = -1L;
+        if (intent.hasExtra(com.tuankiet.myapplication.util.NotificationHelper.EXTRA_COMMENT_ID)) {
+            commentId = intent.getLongExtra(com.tuankiet.myapplication.util.NotificationHelper.EXTRA_COMMENT_ID, -1L);
+            intent.removeExtra(com.tuankiet.myapplication.util.NotificationHelper.EXTRA_COMMENT_ID);
         }
 
-        if (intent != null && intent.getData() != null) {
+        int targetTab = intent.getIntExtra("target_tab", 0);
+        if (intent.hasExtra("target_tab")) {
+            intent.removeExtra("target_tab");
+        }
+        if (commentId > 0 && targetTab == 0) {
+            targetTab = R.id.nav_inbox;
+        }
+
+        if (commentId > 0) {
+            inboxFragment.openCommentByIdWhenReady(commentId);
+        }
+        if (targetTab != 0) {
+            navigateToTab(targetTab);
+        }
+
+        if (intent.getData() != null) {
             Uri data = intent.getData();
             OAuthManager.getInstance(this).handleDeepLinkCallback(data, new OAuthManager.OAuthCallback() {
                 @Override

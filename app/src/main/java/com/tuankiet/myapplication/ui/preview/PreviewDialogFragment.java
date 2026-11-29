@@ -203,7 +203,7 @@ public class PreviewDialogFragment extends DialogFragment {
         String content;
         if (activePlatform == SocialPlatform.THREADS) {
             binding.ivPreviewPlatformIcon.setImageResource(R.drawable.ic_threads);
-            binding.tvPreviewAuthorName.setText("@aitech_vietnam (Threads)");
+            binding.tvPreviewAuthorName.setText(resolvePreviewAuthorLabel(SocialPlatform.THREADS));
             binding.tvPreviewSubInfo.setText("Vừa xong • 🧵 Cuộc trò chuyện mở (Tối đa 500 ký tự)");
             content = workingPost.getContentThreads();
             if (content.isEmpty() && !workingPost.getContentFacebook().isEmpty() && !workingPost.isTargetThreads()) {
@@ -211,7 +211,7 @@ public class PreviewDialogFragment extends DialogFragment {
             }
         } else {
             binding.ivPreviewPlatformIcon.setImageResource(R.drawable.ic_facebook);
-            binding.tvPreviewAuthorName.setText("AI Tech Vietnam (Facebook Page)");
+            binding.tvPreviewAuthorName.setText(resolvePreviewAuthorLabel(SocialPlatform.FACEBOOK));
             binding.tvPreviewSubInfo.setText("Vừa xong • 🌐 Công khai (Tối đa 63,206 ký tự)");
             content = workingPost.getContentFacebook();
         }
@@ -224,6 +224,55 @@ public class PreviewDialogFragment extends DialogFragment {
         isSyncingText = false;
 
         updateCharCounterAndSafety(content);
+    }
+
+    private String resolvePreviewAuthorLabel(SocialPlatform platform) {
+        if (!isAdded()) {
+            return platform == SocialPlatform.THREADS ? "@threads_user (Threads)" : "Facebook Page";
+        }
+        com.tuankiet.myapplication.data.SecurePreferenceManager prefs =
+                com.tuankiet.myapplication.data.SecurePreferenceManager.getInstance(requireContext());
+        java.util.List<com.tuankiet.myapplication.model.SocialAccount> accounts =
+                com.tuankiet.myapplication.data.DatabaseHelper.getInstance(requireContext()).getAllAccounts();
+
+        if (platform == SocialPlatform.THREADS) {
+            String prefUsername = prefs.getThreadsUsername();
+            if (prefUsername != null && !prefUsername.trim().isEmpty()
+                    && !"threads_user".equalsIgnoreCase(prefUsername.trim())) {
+                String handle = prefUsername.trim();
+                if (!handle.startsWith("@")) {
+                    handle = "@" + handle;
+                }
+                return handle + " (Threads)";
+            }
+            for (com.tuankiet.myapplication.model.SocialAccount acc : accounts) {
+                if (acc.getPlatform() == SocialPlatform.THREADS) {
+                    String candidate = (acc.getHandle() != null && !acc.getHandle().trim().isEmpty())
+                            ? acc.getHandle().trim()
+                            : (acc.getAccountName() != null ? acc.getAccountName().trim() : "");
+                    if (!candidate.isEmpty()) {
+                        if (!candidate.startsWith("@")) {
+                            candidate = "@" + candidate;
+                        }
+                        return candidate + " (Threads)";
+                    }
+                }
+            }
+            return "@threads_channel (Threads)";
+        }
+
+        String prefPageName = prefs.getFacebookPageName();
+        if (prefPageName != null && !prefPageName.trim().isEmpty()) {
+            return prefPageName.trim() + " (Facebook Page)";
+        }
+        for (com.tuankiet.myapplication.model.SocialAccount acc : accounts) {
+            if (acc.getPlatform() == SocialPlatform.FACEBOOK
+                    && acc.getAccountName() != null
+                    && !acc.getAccountName().trim().isEmpty()) {
+                return acc.getAccountName().trim() + " (Facebook Page)";
+            }
+        }
+        return "Facebook Page";
     }
 
     private void bindImagePreview() {
