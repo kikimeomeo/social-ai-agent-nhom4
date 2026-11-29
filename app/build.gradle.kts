@@ -1,6 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
+
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) {
+        f.inputStream().use { load(it) }
+    }
+}
+
+fun propOrEmpty(key: String): String =
+    (localProps.getProperty(key) ?: System.getenv(key) ?: "").trim().replace("\"", "\\\"")
 
 android {
     namespace = "com.tuankiet.myapplication"
@@ -16,10 +28,16 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "META_APP_ID", "\"${propOrEmpty("META_APP_ID")}\"")
+        buildConfigField("String", "META_APP_SECRET", "\"${propOrEmpty("META_APP_SECRET")}\"")
+        buildConfigField("String", "THREADS_APP_ID", "\"${propOrEmpty("THREADS_APP_ID")}\"")
+        buildConfigField("String", "THREADS_APP_SECRET", "\"${propOrEmpty("THREADS_APP_SECRET")}\"")
     }
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 
     buildTypes {
