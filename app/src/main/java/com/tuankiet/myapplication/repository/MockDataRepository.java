@@ -2,6 +2,7 @@ package com.tuankiet.myapplication.repository;
 
 import android.content.Context;
 
+import com.tuankiet.myapplication.agent.CommentSafetyPolicy;
 import com.tuankiet.myapplication.data.DatabaseHelper;
 import com.tuankiet.myapplication.model.AgentLog;
 import com.tuankiet.myapplication.model.AnalyticsData;
@@ -43,25 +44,24 @@ public class MockDataRepository {
                 true,
                 12450,
                 "F",
-                "Đang kết nối qua Page Access Token"
+                "Đang kết nối qua Meta Graph API (Page Access Token)"
         );
         dbHelper.insertOrUpdateAccount(fbAccount);
 
-        SocialAccount liAccount = new SocialAccount(
-                "acc_li_1",
-                SocialPlatform.LINKEDIN,
-                "Nguyen Van A (Tech Lead)",
-                "@nguyen-van-a-ai",
+        SocialAccount thAccount = new SocialAccount(
+                "acc_threads_1",
+                SocialPlatform.THREADS,
+                "AI Tech VN",
+                "@aitech.vn",
                 true,
                 8920,
-                "L",
-                "Đang kết nối qua LinkedIn Member OAuth"
+                "T",
+                "Đang kết nối qua Meta Threads API (Official v1.0)"
         );
-        dbHelper.insertOrUpdateAccount(liAccount);
+        dbHelper.insertOrUpdateAccount(thAccount);
 
-        // 2. Seed Recent Posts
-        Post post1 = new Post(
-                0,
+        // 2. Seed Recent Posts (Facebook Page + Threads)
+        Post post1 = createSeedPost(
                 "5 Xu Hướng Trí Tuệ Nhân Tạo Năm 2026",
                 "Chuyên gia",
                 "🚀 5 XU HƯỚNG AI KHÔNG THỂ BỎ QUA TRONG NĂM 2026!\n\n" +
@@ -71,26 +71,19 @@ public class MockDataRepository {
                         "4. Tự động hóa quy trình quản lý mạng xã hội cá nhân.\n" +
                         "5. Bảo mật dữ liệu & Privacy-first AI.\n\n" +
                         "👉 Anh em đang ứng dụng xu hướng nào trong công việc? Bình luận bên dưới cùng bàn luận nhé!\n#AI2026 #TechTrends #SocialAI #FutureTech",
-                "5 Key AI Trends Shaping Tech Ecosystems in 2026 🌐\n\n" +
-                        "As artificial intelligence transitions from experimentation to core operational infrastructure, leaders must prioritize these architectural shifts:\n\n" +
-                        "• Edge & On-Device Intelligence: Drastic reduction in latency and cloud inference costs.\n" +
-                        "• Autonomous Multi-Agent Orchestration: Specialization over monolithic general models.\n" +
-                        "• Enterprise Data Sovereignty: Private fine-tuning on domain-specific datasets.\n\n" +
-                        "How is your engineering team adapting to these paradigms? Let's connect and discuss.\n\n#ArtificialIntelligence #Leadership #SoftwareEngineering #AgenticAI",
+                "5 xu hướng AI đang định hình sản phẩm công nghệ 2026 🌐\n\n" +
+                        "• SLM chạy trực tiếp on-device giảm độ trễ & chi phí.\n" +
+                        "• Multi-Agent phân vai thay thế prompt đơn lẻ.\n" +
+                        "• Privacy-first AI giữ dữ liệu trên thiết bị.\n\n" +
+                        "Team bạn đã áp dụng hướng nào rồi? Cùng thảo luận nhé! #AI2026 #AgenticAI",
                 Post.STATUS_PUBLISHED,
-                true,
-                true,
                 System.currentTimeMillis() - 86400000L * 2,
                 "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe",
-                7700,
-                550,
-                73,
-                24
+                7700, 550, 73, 24
         );
         dbHelper.insertPost(post1);
 
-        Post post2 = new Post(
-                0,
+        Post post2 = createSeedPost(
                 "Tại sao Mobile Developer phải học On-Device AI?",
                 "Thân thiện",
                 "Chào mọi người! 👋 Tại sao năm 2026 là thời điểm vàng để Mobile Dev chuyển mình sang On-Device AI?\n\n" +
@@ -98,132 +91,141 @@ public class MockDataRepository {
                         "💡 Ứng dụng chạy mượt, bảo mật dữ liệu tuyệt đối cho người dùng.\n" +
                         "💡 Tiết kiệm chi phí token cho startup hàng ngàn đô mỗi tháng.\n\n" +
                         "Anh em nào quan tâm để lại 1 like, mình sẽ share source code demo app SocialAI viết bằng Java Native nhé! 📱✨\n#MobileDev #AndroidNative #OnDeviceAI",
-                "Why Mobile Developers Must Embrace On-Device Machine Learning Today 📱\n\n" +
-                        "The edge compute renaissance is here. By shifting inference workloads directly to the client:\n" +
-                        "1. Zero network latency for real-time user experiences.\n" +
-                        "2. Absolute client-side data privacy (HIPAA & GDPR friendly).\n" +
-                        "3. Predictable cost margins independent of token billing.\n\n" +
-                        "The gap between cloud AI and local device execution is closing fast. Continuous learning is our best leverage.\n\n#AndroidDev #MachineLearning #EdgeComputing",
+                "Mobile Dev nên học On-Device AI ngay từ hôm nay 📱\n\n" +
+                        "1. Phản hồi gần như tức thì, không phụ thuộc mạng.\n" +
+                        "2. Bảo mật dữ liệu ngay trên máy người dùng.\n" +
+                        "3. Tiết kiệm đáng kể chi phí API mỗi tháng.\n\n" +
+                        "Bạn đang dùng thư viện nào cho AI trên Android? #AndroidDev #OnDeviceAI",
                 Post.STATUS_PUBLISHED,
-                true,
-                true,
                 System.currentTimeMillis() - 86400000L * 4,
                 "https://images.unsplash.com/photo-1555774698-0b77e0d5fac6",
-                7300,
-                557,
-                56,
-                18
+                7300, 557, 56, 18
         );
         dbHelper.insertPost(post2);
 
-        Post post3 = new Post(
-                0,
+        Post post3 = createSeedPost(
                 "Kiến trúc Orchestrator - Sub-Agents trong quản lý Social Media",
                 "Chuyên gia",
-                "🤖 Khám phá mô hình Orchestrator - SubAgents: Bí quyết để một AI Agent có thể quản lý đồng thời Facebook Page và LinkedIn mà không bị trùng lặp nội dung!\n\n" +
+                "🤖 Khám phá mô hình Orchestrator - SubAgents: Bí quyết để một AI Agent có thể quản lý đồng thời Facebook Page và Threads mà không bị trùng lặp nội dung!\n\n" +
                         "Mỗi nền tảng có một 'Sub-Agent' chuyên trách theo ngữ cảnh và văn phong riêng biệt. Đón đọc bài phân tích chi tiết vào 20h tối nay nhé! 🔥",
-                "Architectural Blueprint: Orchestrator - Sub-Agent Paradigm for Multi-Channel Publishing 🏗️\n\n" +
-                        "Monolithic prompting fails when distributing content across distinct platforms with divergent demographics. Our solution:\n" +
-                        "- Master Orchestrator: Synthesizes core brief and strategic intent.\n" +
-                        "- Specialized Platform Agents: Optimize voice, formatting, and engagement hooks independently.\n" +
-                        "Full architecture breakdown in draft review.",
+                "Kiến trúc Orchestrator - Sub-Agent cho đăng bài đa kênh 🏗️\n\n" +
+                        "• Master Orchestrator: Tóm tắt brief và định hướng nội dung.\n" +
+                        "• Sub-Agents: Tối ưu riêng giọng văn Facebook Page & giới hạn ≤ 500 ký tự của Threads.\n\n" +
+                        "Đang ở bản nháp để duyệt trước khi phát hành! #SocialAI #MultiAgent",
                 Post.STATUS_DRAFT,
-                true,
-                true,
                 System.currentTimeMillis() - 3600000L * 5,
                 null,
-                0,
-                0,
-                0,
-                0
+                0, 0, 0, 0
         );
         dbHelper.insertPost(post3);
 
-        // 3. Seed Comments with AI Sentiment Classification & Safety Flag
-        CommentItem c1 = new CommentItem(
-                0,
+        // 3. Seed Comments across Facebook & Threads covering all 5 AI categories + F6 safety cases
+        String post1Content = post1.getContentFacebook();
+        String post2Content = post2.getContentFacebook();
+
+        CommentItem c1 = createAnalyzedSeedComment(
                 SocialPlatform.FACEBOOK,
-                "5 Xu Hướng Trí Tuệ Nhân Tạo Năm 2026",
+                post1.getTopic(),
+                post1Content,
                 "Trần Minh Khoa",
                 "K",
                 "Bài viết rất sâu sắc và thực tế anh ơi! Mong anh ra thêm series phân tích kiến trúc On-Device AI trên Android ạ.",
                 "15 phút trước",
-                CommentItem.CATEGORY_PRAISE,
-                false,
-                null,
-                "Dạ cảm ơn Khoa nhiều nhé! Mình đang hoàn thiện phần demo bằng Java Native và sẽ lên sóng bài phân tích chi tiết vào tuần tới nhé.",
                 false,
                 null
         );
         dbHelper.insertComment(c1);
 
-        CommentItem c2 = new CommentItem(
-                0,
-                SocialPlatform.LINKEDIN,
-                "5 Xu Hướng Trí Tuệ Nhân Tạo Năm 2026",
-                "Lê Thị Hương",
+        CommentItem c2 = createAnalyzedSeedComment(
+                SocialPlatform.THREADS,
+                post1.getTopic(),
+                post1Content,
+                "@lehuong.dev",
                 "H",
-                "Cho em hỏi với app Android thuần Java thì tích hợp Gemini REST API có bị delay quá không ạ? Em thấy streaming khá mượt.",
-                "1 giờ trước",
-                CommentItem.CATEGORY_QUESTION,
-                false,
-                null,
-                "Chào Hương, khi dùng HTTP Streaming với OkHttp và cập nhật TextView qua Handler, độ trễ gần như bằng 0 và mang lại trải nghiệm rất trực quan bạn nhé!",
+                "Cho em hỏi app có hỗ trợ tự nhập Gemini API Key cá nhân (BYOK) và chế độ miễn phí không ạ?",
+                "42 phút trước",
                 false,
                 null
         );
         dbHelper.insertComment(c2);
 
-        CommentItem c3 = new CommentItem(
-                0,
+        CommentItem c3 = createAnalyzedSeedComment(
                 SocialPlatform.FACEBOOK,
-                "Tại sao Mobile Developer phải học On-Device AI?",
-                "Người dùng ẩn danh",
-                "A",
-                "Nội dung này sao giống copy từ bài blog tuần trước vậy? Đề nghị admin giải thích rõ nguồn số liệu, đừng có nói suông!",
-                "3 giờ trước",
-                CommentItem.CATEGORY_NEGATIVE,
+                post2.getTopic(),
+                post2Content,
+                "Phạm Quốc Khánh",
+                "K",
+                "Bài viết chất lượng lắm, góp ý thêm là bạn nên bổ sung bảng so sánh độ trễ giữa Gemini Flash và SLM chạy local để dễ chọn hơn nhé!",
+                "1 giờ trước",
                 false,
-                null,
-                null, // Disabled auto-reply for negative comment
-                true,
-                "CẢNH BÁO AN TOÀN: Bình luận có sắc thái tiêu cực hoặc khiếu nại bản quyền. Hệ thống đã khóa tính năng tự động trả lời để tránh rủi ro truyền thông. Bạn vui lòng tự nhập phản hồi thủ công."
+                null
         );
         dbHelper.insertComment(c3);
 
-        CommentItem c4 = new CommentItem(
-                0,
-                SocialPlatform.LINKEDIN,
-                "Tại sao Mobile Developer phải học On-Device AI?",
-                "Đặng Quốc Bảo",
-                "B",
-                "Rất đồng tình với quan điểm của tác giả về việc giảm chi phí serverless inference. Đã repost cho đồng nghiệp cùng đọc!",
-                "5 giờ trước",
-                CommentItem.CATEGORY_PRAISE,
-                true,
-                "Cảm ơn anh Bảo đã ủng hộ và chia sẻ bài viết!",
-                "Cảm ơn anh Bảo đã ủng hộ và chia sẻ bài viết!",
+        CommentItem c4 = createAnalyzedSeedComment(
+                SocialPlatform.THREADS,
+                post2.getTopic(),
+                post2Content,
+                "@anon_reviewer",
+                "A",
+                "Nội dung này sao giống copy từ bài blog tuần trước vậy? Đề nghị admin giải thích rõ nguồn số liệu, đừng có nói suông!",
+                "3 giờ trước",
                 false,
                 null
         );
         dbHelper.insertComment(c4);
 
-        CommentItem c5 = new CommentItem(
-                0,
+        CommentItem c5 = createAnalyzedSeedComment(
+                SocialPlatform.THREADS,
+                post1.getTopic(),
+                post1Content,
+                "@minhnguyen.biz",
+                "M",
+                "Mình muốn đăng ký tư vấn triển khai cho team, gọi mình qua số 0912345678 hoặc gửi qua email minh.nguyen@gmail.com nhé!",
+                "4 giờ trước",
+                false,
+                null
+        );
+        dbHelper.insertComment(c5);
+
+        CommentItem c6 = createAnalyzedSeedComment(
                 SocialPlatform.FACEBOOK,
-                "5 Xu Hướng Trí Tuệ Nhân Tạo Năm 2026",
+                post2.getTopic(),
+                post2Content,
+                "Nguyễn Hữu Tín",
+                "T",
+                "Hợp đồng SLA triển khai on-premise cho ngân hàng bên mình có cam kết mức bồi thường pháp lý cụ thể không?",
+                "5 giờ trước",
+                false,
+                null
+        );
+        dbHelper.insertComment(c6);
+
+        CommentItem c7 = createAnalyzedSeedComment(
+                SocialPlatform.THREADS,
+                post2.getTopic(),
+                post2Content,
+                "@baodang.tech",
+                "B",
+                "Rất đồng tình với quan điểm của tác giả về việc giảm chi phí inference. Đã repost cho đồng nghiệp cùng đọc!",
+                "6 giờ trước",
+                true,
+                "Cảm ơn @baodang.tech đã ủng hộ và chia sẻ bài viết về On-Device AI nhé!"
+        );
+        dbHelper.insertComment(c7);
+
+        CommentItem c8 = createAnalyzedSeedComment(
+                SocialPlatform.FACEBOOK,
+                post1.getTopic(),
+                post1Content,
                 "Spam Bot 24/7",
                 "S",
                 "Bấm vào link này để nhận ngay khóa học làm giàu cấp tốc không cần học tập: bit.ly/spam-link",
                 "1 ngày trước",
-                CommentItem.CATEGORY_SPAM,
                 false,
-                null,
-                null,
-                true,
-                "CẢNH BÁO: Phát hiện liên kết spam độc hại. Đề xuất ẩn hoặc xóa bình luận này."
+                null
         );
-        dbHelper.insertComment(c5);
+        dbHelper.insertComment(c8);
 
         // 4. Seed Initial Agent Logs
         AgentLog log1 = new AgentLog(
@@ -255,15 +257,49 @@ public class MockDataRepository {
         AgentLog log3 = new AgentLog(
                 0,
                 System.currentTimeMillis() - 86400000L * 2,
-                "LinkedIn Sub-agent",
-                "LinkedIn Thought Leader",
-                "Convert brief into professional B2B perspective with strategic takeaways",
-                "Drafted executive LinkedIn post with bulleted takeaways and career hashtags.",
-                750,
-                0.0029,
-                1120
+                "Threads Sub-agent",
+                "Threads Concise Writer",
+                "Convert brief into conversational Threads post under 500 characters",
+                "Drafted concise Threads post (312 chars) with open question hook.",
+                620,
+                0.0024,
+                960
         );
         dbHelper.insertLog(log3);
+    }
+
+    private Post createSeedPost(String topic,
+                                String tone,
+                                String contentFacebook,
+                                String contentThreads,
+                                String status,
+                                long createdAt,
+                                String imageUrl,
+                                int reachCount,
+                                int likeCount,
+                                int commentCount,
+                                int shareCount) {
+        Post post = new Post();
+        post.setTopic(topic);
+        post.setTone(tone);
+        post.setLanguage("Tiếng Việt");
+        post.setContentFacebook(contentFacebook);
+        post.setContentThreads(contentThreads);
+        post.setContentLinkedIn("");
+        post.setStatus(status);
+        post.setTargetFacebook(true);
+        post.setTargetThreads(true);
+        post.setTargetLinkedIn(false);
+        post.setCreatedAt(createdAt);
+        post.setImageUrl(imageUrl);
+        post.setReachCount(reachCount);
+        post.setLikeCount(likeCount);
+        post.setCommentCount(commentCount);
+        post.setShareCount(shareCount);
+        boolean published = Post.STATUS_PUBLISHED.equals(status);
+        post.setPublishedFacebook(published);
+        post.setPublishedThreads(published);
+        return post;
     }
 
     public List<Post> getPosts() {
@@ -274,16 +310,90 @@ public class MockDataRepository {
         dbHelper.insertPost(post);
     }
 
+    public void updatePost(Post post) {
+        if (post == null) return;
+        if (post.getId() > 0) {
+            dbHelper.updatePost(post);
+        } else {
+            dbHelper.insertPost(post);
+        }
+    }
+
+    private CommentItem createAnalyzedSeedComment(SocialPlatform platform,
+                                                  String postTitle,
+                                                  String postContent,
+                                                  String authorName,
+                                                  String authorInitial,
+                                                  String content,
+                                                  String timeAgo,
+                                                  boolean answered,
+                                                  String replyText) {
+        CommentItem item = new CommentItem();
+        item.setPlatform(platform);
+        item.setPostTitle(postTitle);
+        item.setPostContent(postContent);
+        item.setAuthorName(authorName);
+        item.setAuthorInitial(authorInitial);
+        item.setContent(content);
+        item.setTimeAgo(timeAgo);
+        item.setAnswered(answered);
+        item.setReplyText(replyText);
+
+        CommentSafetyPolicy.CommentAnalysis analysis = CommentSafetyPolicy.analyzeCommentLocally(
+                platform, postTitle, postContent, authorName, content
+        );
+        CommentSafetyPolicy.applyAnalysisToComment(item, analysis);
+        return item;
+    }
+
     public List<CommentItem> getComments() {
         return dbHelper.getAllComments();
     }
 
+    public CommentItem getCommentById(long commentId) {
+        return dbHelper.getCommentById(commentId);
+    }
+
     public void replyToComment(long commentId, String reply) {
-        dbHelper.updateCommentReply(commentId, reply);
+        dbHelper.updateCommentReply(commentId, reply, false);
+    }
+
+    public void replyToComment(long commentId, String reply, boolean autoReplied) {
+        dbHelper.updateCommentReply(commentId, reply, autoReplied);
+    }
+
+    public void updateCommentAnalysis(CommentItem item) {
+        dbHelper.updateCommentAnalysis(item);
+    }
+
+    public String findPostContentByTitle(String postTitle) {
+        return dbHelper.findPostContentByTitle(postTitle);
     }
 
     public List<SocialAccount> getAccounts() {
-        return dbHelper.getAllAccounts();
+        List<SocialAccount> accounts = dbHelper.getAllAccounts();
+        boolean hasThreads = false;
+        for (SocialAccount acc : accounts) {
+            if (acc.getPlatform() == SocialPlatform.THREADS) {
+                hasThreads = true;
+                break;
+            }
+        }
+        if (!hasThreads) {
+            SocialAccount thAccount = new SocialAccount(
+                    "acc_threads_1",
+                    SocialPlatform.THREADS,
+                    "AI Tech VN",
+                    "@aitech.vn",
+                    true,
+                    8920,
+                    "T",
+                    "Đang kết nối qua Meta Threads API (Official v1.0)"
+            );
+            dbHelper.insertOrUpdateAccount(thAccount);
+            accounts.add(thAccount);
+        }
+        return accounts;
     }
 
     public void updateAccountStatus(SocialAccount account) {
@@ -314,14 +424,14 @@ public class MockDataRepository {
         data.setFacebookComments(112);
         data.setFacebookEngagementRate(5.15);
 
-        data.setLinkedinReach(14200);
-        data.setLinkedinLikes(1120);
-        data.setLinkedinComments(145);
-        data.setLinkedinEngagementRate(8.91);
+        data.setThreadsReach(14200);
+        data.setThreadsLikes(1120);
+        data.setThreadsComments(145);
+        data.setThreadsEngagementRate(8.91);
 
         data.setTopPerformingPost("5 Xu Hướng Trí Tuệ Nhân Tạo Năm 2026 (7,700 Reach, 550 Likes)");
-        data.setWeeklyAiSummary("Hiệu suất tuần này rất khả quan! Kênh LinkedIn có tỉ lệ tương tác vượt trội (8.9%) nhờ nội dung chuyên sâu kỹ thuật. Kênh Facebook duy trì lượng Reach ổn định với 18,500 lượt xem.");
-        data.setNextWeekAdvice("Đề xuất tuần tới: Đẩy mạnh 3 bài viết chuyên môn về AI Agent trên LinkedIn và bổ sung 1 bài Q&A tương tác cao cho Facebook Page vào tối thứ 5 (khung giờ vàng 20:00).");
+        data.setWeeklyAiSummary("Hiệu suất tuần này rất khả quan! Kênh Threads có tỉ lệ tương tác vượt trội (8.9%) nhờ nội dung ngắn gọn giàu tính thảo luận. Kênh Facebook duy trì lượng Reach ổn định với 18,500 lượt xem.");
+        data.setNextWeekAdvice("Đề xuất tuần tới: Đẩy mạnh 3 bài viết ngắn chủ đề AI Agent trên Threads và bổ sung 1 bài Q&A tương tác cao cho Facebook Page vào tối thứ 5 (khung giờ vàng 20:00).");
 
         List<AnalyticsData.DayMetric> timeline = new ArrayList<>();
         timeline.add(new AnalyticsData.DayMetric("T2", 120, 180));

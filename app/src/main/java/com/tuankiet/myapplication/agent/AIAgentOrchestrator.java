@@ -3,16 +3,23 @@ package com.tuankiet.myapplication.agent;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Base64;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.tuankiet.myapplication.data.DatabaseHelper;
 import com.tuankiet.myapplication.data.SecurePreferenceManager;
 import com.tuankiet.myapplication.model.AgentLog;
+import com.tuankiet.myapplication.model.CommentItem;
 import com.tuankiet.myapplication.model.LLMConfig;
 import com.tuankiet.myapplication.model.Post;
+import com.tuankiet.myapplication.model.SocialPlatform;
+import com.tuankiet.myapplication.util.FallbackImageTemplateGenerator;
+import com.tuankiet.myapplication.util.PostIllustrationGenerator;
+import com.tuankiet.myapplication.util.VisualImageService;
 
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
@@ -29,11 +36,19 @@ public class AIAgentOrchestrator {
 
     public interface AgentCallback {
         void onStepChanged(int stepIndex, String stepTitle, String agentName);
+        default void onStepChanged(int stepIndex, int totalSteps, String stepTitle, String agentName) {
+            onStepChanged(stepIndex, stepTitle, agentName);
+        }
         void onStreamFacebookChunk(String fullCurrentText);
         void onStreamLinkedInChunk(String fullCurrentText);
         default void onStreamThreadsChunk(String fullCurrentText) {}
         void onCompleted(Post post);
         void onError(String message);
+    }
+
+    public interface ImageCallback {
+        void onSuccess(String newImageUrl);
+        void onError(String error);
     }
 
     public interface ValidationCallback {
@@ -43,7 +58,29 @@ public class AIAgentOrchestrator {
 
     public interface RewriteCallback {
         void onSuccess(String rewrittenText);
+        default void onSuccessWithMeta(String rewrittenText, boolean usedRealLlm, String providerName) {
+            onSuccess(rewrittenText);
+        }
         void onError(String error);
+    }
+
+    public interface ImageGenerationCallback {
+        void onSuccess(PostIllustrationGenerator.GeneratedIllustration illustration);
+        void onError(String error);
+    }
+
+    public interface CommentAnalysisCallback {
+        void onResult(CommentSafetyPolicy.CommentAnalysis analysis);
+    }
+
+    private static class LlmResponse {
+        final String text;
+        final int totalTokens;
+
+        LlmResponse(String text, int totalTokens) {
+            this.text = text;
+            this.totalTokens = totalTokens;
+        }
     }
 
     public static class SafetyCheckResult {
@@ -63,6 +100,9 @@ public class AIAgentOrchestrator {
     private final Gson gson;
     private volatile boolean isCancelled = false;
     private int lastCallTokens = 0;
+    private int lastInputTokens = 0;
+    private int lastOutputTokens = 0;
+    private String lastUsedModel = "gemini-3.1-flash-lite";
 
     private static final MediaType JSON_MEDIA = MediaType.parse("application/json; charset=utf-8");
 
@@ -71,10 +111,19 @@ public class AIAgentOrchestrator {
     private static final String GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
     private static final String[] GEMINI_FALLBACK_MODELS = {
             PRIMARY_GEMINI_MODEL,
+            "gemini-2.5-flash",
             "gemini-2.5-flash-lite",
             "gemini-2.0-flash",
             "gemini-1.5-flash"
     };
+    private static final String[] GEMINI_IMAGE_MODELS = {
+            "gemini-2.5-flash-image",
+            "gemini-2.0-flash-exp-image-generation"
+    };
+
+    public static final String SYSTEM_PROMPT_VISUAL_AGENT =
+            "You are a Creative Visual Director AI for social media illustrations (Facebook Page 16:9 and Meta Threads 1:1). " +
+            "Your job is to output ONE concise, vivid, aesthetic English image-generation prompt with zero text or watermarks inside the image.";
 
     // Specialized System Prompts for Multi-Agent Architecture (Issue #5)
     public static final String SYSTEM_PROMPT_ORCHESTRATOR =
@@ -113,6 +162,11 @@ public class AIAgentOrchestrator {
 
     public void cancel() {
         isCancelled = true;
+        try {
+            if (httpClient != null && httpClient.dispatcher() != null) {
+                httpClient.dispatcher().cancelAll();
+            }
+        } catch (Exception ignored) {}
     }
 
     public String buildFacebookUserPrompt(String topic, String tone) {
@@ -154,15 +208,30 @@ public class AIAgentOrchestrator {
                 SecurePreferenceManager prefManager = SecurePreferenceManager.getInstance(context);
                 LLMConfig config = prefManager.getConfig();
                 boolean useRealApi = !config.isDemoMode() && config.getApiKey() != null && !config.getApiKey().trim().isEmpty();
+                if (!useRealApi) {
+                    lastUsedModel = "demo-mock-engine";
+                } else if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
+                    lastUsedModel = PRIMARY_GEMINI_MODEL;
+                } else if (LLMConfig.PROVIDER_OPENAI.equalsIgnoreCase(config.getProvider())) {
+                    lastUsedModel = "gpt-4o-mini";
+                }
 
                 // Step 1: Orchestrator Synthesizes Brief
-                notifyStep(callback, 1, "Orchestrator đang lập brief chiến lược...", "Master Orchestrator");
-                Thread.sleep(600);
+                notifyStep(callback, 1, 6, "Orchestrator đang lập brief chiến lược...", "Master Orchestrator");
+                Thread.sleep(400);
                 if (isCancelled) return;
 
                 String brief = "Brief: Topic '" + topic + "', Phong cách: '" + tone + "', Ngôn ngữ: '" + language + "'. Kênh: " +
                         (targetFb ? "Facebook " : "") + (targetThreads ? "Threads " : "") + (targetLi ? "LinkedIn" : "");
                 logStep("Orchestrator Synthesis", "Master Orchestrator", "Topic: " + topic + ", Tone: " + tone + ", Lang: " + language, brief, 350, 0.0014);
+
+                // Step 2: Outline Architect Builds Structure
+                notifyStep(callback, 2, 6, "Outline Architect đang xây dựng khung dàn ý đa kênh...", "Outline Architect");
+                Thread.sleep(400);
+                if (isCancelled) return;
+
+                logStep("Outline Architect", "Outline Specialist", "Dàn ý cho: " + topic,
+                        "1. Hook mở đầu thu hút\n2. Luận điểm thực tiễn\n3. Giá trị cốt lõi\n4. Kêu gọi tương tác (CTA)", 180, 0.0007);
 
                 String fbFull = "";
                 String threadsFull = "";
@@ -171,16 +240,21 @@ public class AIAgentOrchestrator {
                 int threadsTokens = 0;
                 int liTokens = 0;
 
-                // Step 2: Facebook Sub-agent Stream
+                // Step 3: Facebook Sub-agent Stream
                 if (targetFb) {
-                    notifyStep(callback, 2, "Facebook Sub-agent đang viết bài & tạo hook...", "Facebook Agent");
+                    notifyStep(callback, 3, 6, "Facebook Sub-agent đang viết bài & tạo hook...", "Facebook Agent");
                     String fbPrompt = buildFacebookUserPrompt(topic, tone, language);
+                    boolean fbApiFailed = false;
                     if (useRealApi) {
                         try {
                             fbFull = callLlmApi(config, fbPrompt, SYSTEM_PROMPT_FACEBOOK_AGENT, config.getPostGenerationModel());
                             fbTokens = lastCallTokens > 0 ? lastCallTokens : 580;
                         } catch (Exception ex) {
-                            // Fallback to local draft
+                            fbApiFailed = true;
+                            logStep("❌ Facebook Sub-agent (Lỗi API)", "Facebook Specialist", fbPrompt,
+                                    "[LỖI] " + ex.getMessage() + "\n(Đã chuyển sang bản nháp dự phòng)", 0, 0.0);
+                            notifyStep(callback, 3, 6, "⚠️ Lỗi gọi API (" + ex.getMessage() + "), dùng bản nháp dự phòng...", "Facebook Agent");
+                            mainHandler.post(() -> android.widget.Toast.makeText(context, "Lỗi API Facebook: " + ex.getMessage(), android.widget.Toast.LENGTH_LONG).show());
                             fbFull = generateFacebookDraft(topic, tone, language);
                             fbTokens = 580;
                         }
@@ -191,18 +265,27 @@ public class AIAgentOrchestrator {
 
                     streamText(fbFull, callback, true);
                     if (isCancelled) return;
-                    logStep("Facebook Sub-agent", "Facebook Specialist", fbPrompt, fbFull.substring(0, Math.min(80, fbFull.length())) + "...", fbTokens, fbTokens * 0.000004);
+                    if (!fbApiFailed) {
+                        logStep("Facebook Sub-agent", "Facebook Specialist",
+                                formatPromptWithTokens(fbPrompt), truncateForLog(fbFull), fbTokens, fbTokens * 0.000004);
+                    }
                 }
 
-                // Step 3: Threads Sub-agent Stream
+                // Step 4: Threads Sub-agent Stream
                 if (targetThreads) {
-                    notifyStep(callback, 3, "Threads Sub-agent đang tối ưu bài ngắn (≤ 500 ký tự)...", "Threads Agent");
+                    notifyStep(callback, 4, 6, "Threads Sub-agent đang tối ưu bài ngắn (≤ 500 ký tự)...", "Threads Agent");
                     String threadsPrompt = buildThreadsUserPrompt(topic, tone, language);
+                    boolean threadsApiFailed = false;
                     if (useRealApi) {
                         try {
                             threadsFull = callLlmApi(config, threadsPrompt, SYSTEM_PROMPT_THREADS_AGENT, config.getPostGenerationModel());
                             threadsTokens = lastCallTokens > 0 ? lastCallTokens : 420;
                         } catch (Exception ex) {
+                            threadsApiFailed = true;
+                            logStep("❌ Threads Sub-agent (Lỗi API)", "Threads Specialist", threadsPrompt,
+                                    "[LỖI] " + ex.getMessage() + "\n(Đã chuyển sang bản nháp dự phòng)", 0, 0.0);
+                            notifyStep(callback, 4, 6, "⚠️ Lỗi gọi API (" + ex.getMessage() + "), dùng bản nháp dự phòng...", "Threads Agent");
+                            mainHandler.post(() -> android.widget.Toast.makeText(context, "Lỗi API Threads: " + ex.getMessage(), android.widget.Toast.LENGTH_LONG).show());
                             threadsFull = generateThreadsDraft(topic, tone, language);
                             threadsTokens = 420;
                         }
@@ -213,18 +296,24 @@ public class AIAgentOrchestrator {
 
                     streamThreadsChunk(threadsFull, callback);
                     if (isCancelled) return;
-                    logStep("Threads Sub-agent", "Threads Specialist", threadsPrompt, threadsFull.substring(0, Math.min(80, threadsFull.length())) + "...", threadsTokens, threadsTokens * 0.000004);
+                    if (!threadsApiFailed) {
+                        logStep("Threads Sub-agent", "Threads Specialist",
+                                formatPromptWithTokens(threadsPrompt), truncateForLog(threadsFull), threadsTokens, threadsTokens * 0.000004);
+                    }
                 }
 
-                // Step 4: LinkedIn Sub-agent Stream (compat)
+                // Step 4b: LinkedIn Sub-agent Stream (compat)
                 if (targetLi) {
-                    notifyStep(callback, 4, "LinkedIn Sub-agent đang tối ưu hóa B2B insights...", "LinkedIn Agent");
                     String liPrompt = buildLinkedInUserPrompt(topic, tone);
+                    boolean liApiFailed = false;
                     if (useRealApi) {
                         try {
                             liFull = callLlmApi(config, liPrompt, SYSTEM_PROMPT_LINKEDIN_AGENT, config.getPostGenerationModel());
                             liTokens = lastCallTokens > 0 ? lastCallTokens : 720;
                         } catch (Exception ex) {
+                            liApiFailed = true;
+                            logStep("❌ LinkedIn Sub-agent (Lỗi API)", "LinkedIn Strategist", liPrompt,
+                                    "[LỖI] " + ex.getMessage(), 0, 0.0);
                             liFull = generateLinkedInDraft(topic, tone, language);
                             liTokens = 720;
                         }
@@ -235,23 +324,39 @@ public class AIAgentOrchestrator {
 
                     streamText(liFull, callback, false);
                     if (isCancelled) return;
-                    logStep("LinkedIn Sub-agent", "LinkedIn Strategist", liPrompt, liFull.substring(0, Math.min(80, liFull.length())) + "...", liTokens, liTokens * 0.000004);
+                    if (!liApiFailed) {
+                        logStep("LinkedIn Sub-agent", "LinkedIn Strategist",
+                                formatPromptWithTokens(liPrompt), truncateForLog(liFull), liTokens, liTokens * 0.000004);
+                    }
                 }
 
                 // Step 5: Visual Agent & Packaging
-                notifyStep(callback, 5, "Visual Agent đang tạo prompt & dựng ảnh minh họa...", "Visual Agent");
-                Thread.sleep(500);
+                notifyStep(callback, 5, 6, "Visual Agent đang tạo prompt & dựng ảnh minh họa...", "Visual Agent");
                 if (isCancelled) return;
 
-                String imagePrompt = "Modern minimal aesthetic 3D tech illustration for: " + topic + ", 4k cinematic lighting, vibrant indigo & cyan accents";
-                logStep("Visual Agent", "Visual Designer", imagePrompt, "Generated vector placeholder graphic asset.", 240, 0.001);
+                SocialPlatform primaryVisualPlatform = targetFb
+                        ? SocialPlatform.FACEBOOK
+                        : (targetThreads ? SocialPlatform.THREADS : SocialPlatform.LINKEDIN);
+                String primaryVisualContent = targetFb ? fbFull : (targetThreads ? threadsFull : liFull);
+                PostIllustrationGenerator.GeneratedIllustration illustration = generateIllustrationSync(
+                        topic, primaryVisualContent, primaryVisualPlatform, null, 0
+                );
+                logStep("Visual Agent", "Visual Designer", illustration.imagePrompt,
+                        "Generated visual illustration.", 240, 0.001);
+
+                // Step 6: Packaging Engine Checks Rules & Packages Post
+                notifyStep(callback, 6, 6, "Packaging Engine đang kiểm tra quy tắc kênh & đóng gói...", "Packaging Engine");
+                Thread.sleep(300);
+                if (isCancelled) return;
 
                 // Record token metrics in SecurePreferenceManager
-                int totalNewTokens = fbTokens + threadsTokens + liTokens + 350 + 240;
+                int totalNewTokens = fbTokens + threadsTokens + liTokens + 350 + 180 + 240;
                 double totalNewCost = totalNewTokens * 0.000004; // ~$0.004 per 1k tokens
                 prefManager.addTokens(totalNewTokens, totalNewCost);
 
                 // Build Final Post & dispatch to Main Thread
+                // CHỐT CHẶN AN TOÀN (F4): Agent LUÔN đóng gói ở trạng thái DRAFT & userApproved = false,
+                // tuyệt đối KHÔNG tự ý đăng bài khi người dùng chưa bấm xác nhận duyệt!
                 Post post = new Post();
                 post.setTopic(topic);
                 post.setTone(tone);
@@ -263,8 +368,10 @@ public class AIAgentOrchestrator {
                 post.setTargetThreads(targetThreads);
                 post.setTargetLinkedIn(targetLi);
                 post.setStatus(Post.STATUS_DRAFT);
-                post.setImageUrl("https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe");
-                post.setImagePrompt(imagePrompt);
+                post.setUserApproved(false);
+                post.setImageUrl(illustration.imageUri);
+                post.setImagePrompt(illustration.imagePrompt);
+                post.setImageVariantIndex(illustration.variantIndex);
                 post.setCreatedAt(System.currentTimeMillis());
 
                 mainHandler.post(() -> callback.onCompleted(post));
@@ -288,6 +395,13 @@ public class AIAgentOrchestrator {
                 SecurePreferenceManager prefManager = SecurePreferenceManager.getInstance(context);
                 LLMConfig config = prefManager.getConfig();
                 boolean useRealApi = !config.isDemoMode() && config.getApiKey() != null && !config.getApiKey().trim().isEmpty();
+                if (!useRealApi) {
+                    lastUsedModel = "demo-mock-engine";
+                } else if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
+                    lastUsedModel = PRIMARY_GEMINI_MODEL;
+                } else if (LLMConfig.PROVIDER_OPENAI.equalsIgnoreCase(config.getProvider())) {
+                    lastUsedModel = "gpt-4o-mini";
+                }
 
                 if (platformIndex == 0) {
                     notifyStep(callback, 2, "Facebook Sub-agent đang viết lại bản mới...", "Facebook Agent");
@@ -332,6 +446,8 @@ public class AIAgentOrchestrator {
                     streamText(newLi, callback, false);
                     currentPost.setContentLinkedIn(newLi);
                 }
+                currentPost.setStatus(Post.STATUS_DRAFT);
+                currentPost.setUserApproved(false);
                 mainHandler.post(() -> callback.onCompleted(currentPost));
             } catch (Exception e) {
                 mainHandler.post(() -> callback.onError("Không thể chạy lại: " + e.getMessage()));
@@ -339,99 +455,500 @@ public class AIAgentOrchestrator {
         });
     }
 
-    // --- REWRITE TOOLS ("Ngắn hơn", "Trang trọng hơn", "Đổi Hook") ---
+    // --- REWRITE TOOLS ("Ngắn hơn", "Trang trọng hơn", "Đổi Hook mở đầu") ---
     public void rewriteSection(String currentText, String instructionType, RewriteCallback callback) {
+        rewriteSection(currentText, null, instructionType, SocialPlatform.FACEBOOK, "Tiếng Việt", callback);
+    }
+
+    public void rewriteSection(String fullText,
+                               String selectedSection,
+                               String instructionType,
+                               SocialPlatform platform,
+                               String language,
+                               RewriteCallback callback) {
+        if (callback == null) return;
+        String safeFull = fullText != null ? fullText.trim() : "";
+        if (safeFull.isEmpty()) {
+            mainHandler.post(() -> callback.onError("Nội dung đang trống, vui lòng nhập nội dung trước khi yêu cầu AI viết lại!"));
+            return;
+        }
+
+        final SocialPlatform targetPlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
+        final String safeSelection = (selectedSection != null && !selectedSection.trim().isEmpty())
+                ? selectedSection.trim()
+                : null;
+        final String actionLabel = PostReviewPolicy.getInstructionDisplayName(instructionType);
+
         executorService.execute(() -> {
+            long startMs = System.currentTimeMillis();
             try {
-                Thread.sleep(600); // UI visual feedback
-                String result;
-                if ("SHORTER".equalsIgnoreCase(instructionType)) {
-                    // Make concise: pick first 2-3 lines and summarize
-                    String[] lines = currentText.split("\n");
-                    StringBuilder sb = new StringBuilder();
-                    int count = 0;
-                    for (String line : lines) {
-                        if (!line.trim().isEmpty() && count < 3) {
-                            sb.append(line.trim()).append("\n\n");
-                            count++;
-                        }
+                SecurePreferenceManager prefManager = SecurePreferenceManager.getInstance(context);
+                LLMConfig config = prefManager.getConfig();
+                boolean isDemo = config.isDemoMode();
+                String apiKey = config.getApiKey() != null ? config.getApiKey().trim() : "";
+
+                if (!isDemo) {
+                    if (apiKey.isEmpty()) {
+                        mainHandler.post(() -> callback.onError(
+                                "Chưa cấu hình API Key LLM! Vui lòng vào Cài đặt để nhập API Key (" + config.getProvider() + ") hoặc bật Chế độ Demo."
+                        ));
+                        return;
                     }
-                    sb.append("👉 Tóm tắt: Tối ưu hóa thời gian và gia tăng hiệu suất với AI! #SocialAI");
-                    result = sb.toString();
-                } else if ("FORMAL".equalsIgnoreCase(instructionType)) {
-                    // Make formal: executive framing
-                    result = "Kính gửi quý độc giả và đồng nghiệp,\n\n" +
-                            "Chúng tôi xin trân trọng chia sẻ phân tích chiến lược liên quan đến các chuyển dịch gần đây trong ngành:\n\n" +
-                            currentText.replace("🔥", "•").replace("😂", "").replace("chém gió", "thảo luận") +
-                            "\n\nTrân trọng cảm ơn sự theo dõi của quý vị.";
-                } else if ("HOOK".equalsIgnoreCase(instructionType)) {
-                    // Change opening hook
-                    String body = currentText.contains("\n") ? currentText.substring(currentText.indexOf("\n")) : currentText;
-                    result = "🚨 DỪNG LƯỚT 30 GIÂY: Đây là phát hiện quan trọng nhất tuần này mà các kỹ sư phần mềm không nên bỏ lỡ!" + body;
-                } else {
-                    result = currentText;
+
+                    String systemPrompt = PostReviewPolicy.buildRewriteSystemPrompt(targetPlatform);
+                    String userPrompt = PostReviewPolicy.buildRewriteUserPrompt(
+                            safeFull, safeSelection, instructionType, targetPlatform, language
+                    );
+
+                    LlmResponse response = callLlmApiWithMeta(config, userPrompt, systemPrompt);
+                    String rewritten = PostReviewPolicy.sanitizeLlmRewriteOutput(
+                            response.text, targetPlatform, instructionType
+                    );
+                    if (rewritten.isEmpty()) {
+                        mainHandler.post(() -> callback.onError("LLM không trả về nội dung hợp lệ. Vui lòng thử lại!"));
+                        return;
+                    }
+
+                    int tokens = response.totalTokens > 0 ? response.totalTokens : 280;
+                    double cost = tokens * 0.000004;
+                    long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
+                    logStepWithDuration(
+                            "AI Rewrite: " + actionLabel,
+                            "Copy Editor Agent (" + config.getProvider() + ")",
+                            userPrompt,
+                            rewritten.substring(0, Math.min(120, rewritten.length())),
+                            tokens,
+                            cost,
+                            durationMs
+                    );
+                    prefManager.addTokens(tokens, cost);
+
+                    final String finalOutput = rewritten;
+                    final String provider = config.getProvider();
+                    mainHandler.post(() -> callback.onSuccessWithMeta(finalOutput, true, provider));
+                    return;
                 }
 
-                mainHandler.post(() -> callback.onSuccess(result));
+                // Demo Mode: deterministic smart rewrite (respects Threads <= 500 chars)
+                Thread.sleep(450);
+                String targetInput = (safeSelection != null && !PostReviewPolicy.REWRITE_HOOK.equalsIgnoreCase(instructionType))
+                        ? safeSelection
+                        : safeFull;
+                String demoResult = PostReviewPolicy.rewriteLocallyForDemo(
+                        targetInput, instructionType, targetPlatform, language
+                );
+                long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
+                logStepWithDuration(
+                        "AI Rewrite (Demo): " + actionLabel,
+                        "Demo Copy Editor",
+                        "[" + targetPlatform.getShortName() + "] " + actionLabel,
+                        demoResult.substring(0, Math.min(120, demoResult.length())),
+                        0,
+                        0.0,
+                        durationMs
+                );
+
+                final String finalDemo = demoResult;
+                mainHandler.post(() -> callback.onSuccessWithMeta(finalDemo, false, "Chế độ Demo"));
             } catch (Exception e) {
-                mainHandler.post(() -> callback.onError("Lỗi khi viết lại: " + e.getMessage()));
+                mainHandler.post(() -> callback.onError(
+                        "Lỗi gọi AI viết lại (" + actionLabel + "): " + e.getMessage()
+                ));
             }
         });
     }
 
-    // --- AI AGENT AUTO-REPLY TO SOCIAL COMMENTS (F6) ---
-    public String generateSmartCommentReplySync(String postText, String commenterUsername, String commentText) {
+    // --- VISUAL AGENT: REGENERATE ILLUSTRATION FOR PREVIEW SCREEN (F4 / F2) ---
+    public void regeneratePostImage(String topic,
+                                    String postContent,
+                                    SocialPlatform platform,
+                                    String previousPrompt,
+                                    int nextVariantIndex,
+                                    ImageGenerationCallback callback) {
+        if (callback == null) return;
+        executorService.execute(() -> {
+            try {
+                PostIllustrationGenerator.GeneratedIllustration result = generateIllustrationSync(
+                        topic, postContent, platform, previousPrompt, nextVariantIndex
+                );
+                mainHandler.post(() -> callback.onSuccess(result));
+            } catch (Exception e) {
+                mainHandler.post(() -> callback.onError("Không thể sinh lại ảnh minh họa: " + e.getMessage()));
+            }
+        });
+    }
+
+    private PostIllustrationGenerator.GeneratedIllustration generateIllustrationSync(String topic,
+                                                                                     String postContent,
+                                                                                     SocialPlatform platform,
+                                                                                     String previousPrompt,
+                                                                                     int variantIndex) {
+        long startMs = System.currentTimeMillis();
+        SocialPlatform safePlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
+        SecurePreferenceManager prefManager = SecurePreferenceManager.getInstance(context);
+        LLMConfig config = prefManager.getConfig();
+        boolean useRealApi = !config.isDemoMode()
+                && config.getApiKey() != null
+                && !config.getApiKey().trim().isEmpty();
+
+        // 1. Craft a fresh, distinct visual prompt (real LLM if BYOK configured, fallback otherwise)
+        String fallbackPrompt = PostReviewPolicy.buildFallbackImagePrompt(topic, postContent, safePlatform, variantIndex);
+        String finalImagePrompt = fallbackPrompt;
+        int promptTokens = 0;
+
+        if (useRealApi) {
+            try {
+                String promptReq = PostReviewPolicy.buildImagePromptUserPrompt(
+                        topic, postContent, safePlatform, previousPrompt, variantIndex
+                );
+                LlmResponse promptResp = callLlmApiWithMeta(config, promptReq, SYSTEM_PROMPT_VISUAL_AGENT);
+                finalImagePrompt = PostReviewPolicy.sanitizeImagePromptOutput(promptResp.text, fallbackPrompt);
+                promptTokens = promptResp.totalTokens > 0 ? promptResp.totalTokens : 140;
+            } catch (Exception ignored) {
+                finalImagePrompt = fallbackPrompt;
+            }
+        }
+
+        // 2. Attempt real BYOK AI Image Generation API (Gemini native image / OpenAI Images API)
+        if (useRealApi) {
+            byte[] generatedBytes = null;
+            String imageModelUsed = null;
+            try {
+                if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
+                    ImageApiResult geminiImg = callGeminiImageApi(config.getApiKey(), finalImagePrompt);
+                    if (geminiImg != null) {
+                        generatedBytes = geminiImg.imageBytes;
+                        imageModelUsed = geminiImg.modelName;
+                    }
+                } else if (LLMConfig.PROVIDER_OPENAI.equalsIgnoreCase(config.getProvider())) {
+                    ImageApiResult openaiImg = callOpenAiImageApi(config.getApiKey(), finalImagePrompt, safePlatform);
+                    if (openaiImg != null) {
+                        generatedBytes = openaiImg.imageBytes;
+                        imageModelUsed = openaiImg.modelName;
+                    }
+                }
+            } catch (Exception ignored) {
+                generatedBytes = null;
+            }
+
+            if (generatedBytes != null && generatedBytes.length > 128) {
+                String prefix = safePlatform == SocialPlatform.THREADS ? "threads_ai_" : "fb_ai_";
+                String savedUri = PostIllustrationGenerator.saveImageBytes(context, generatedBytes, prefix);
+                if (savedUri != null) {
+                    int totalTokens = promptTokens + 240;
+                    double cost = totalTokens * 0.000004 + 0.015;
+                    long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
+                    logStepWithDuration(
+                            "Visual Agent (AI Image)",
+                            "Visual Designer (" + imageModelUsed + ")",
+                            finalImagePrompt,
+                            "Generated real AI illustration: " + savedUri,
+                            totalTokens,
+                            cost,
+                            durationMs
+                    );
+                    prefManager.addTokens(totalTokens, cost);
+                    return new PostIllustrationGenerator.GeneratedIllustration(
+                            savedUri,
+                            finalImagePrompt,
+                            "AI Image • " + imageModelUsed,
+                            true,
+                            variantIndex
+                    );
+                }
+            }
+        }
+
+        // 2b. Free Online Visual Layer (Pollinations AI / Wikimedia real photo) when paid image API is unavailable
+        String searchKeywords = VisualImageService.buildSearchKeywords(topic);
+        VisualImageService.VisualSpec onlineSpec = new VisualImageService.VisualSpec(finalImagePrompt, searchKeywords);
+        VisualImageService.ImageResult onlineResult = VisualImageService.generateOrFetchImage(
+                context, httpClient, onlineSpec, topic, safePlatform.getShortName(), variantIndex
+        );
+        if (onlineResult != null && !onlineResult.isFallback
+                && onlineResult.localUri != null && !onlineResult.localUri.trim().isEmpty()) {
+            long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
+            double cost = promptTokens * 0.000004;
+            if (promptTokens > 0) {
+                prefManager.addTokens(promptTokens, cost);
+            }
+            logStepWithDuration(
+                    "Visual Agent (Online Visual)",
+                    "Visual Designer (AI/Stock)",
+                    finalImagePrompt,
+                    onlineResult.promptUsed + " -> " + onlineResult.localUri,
+                    promptTokens,
+                    cost,
+                    durationMs
+            );
+            return new PostIllustrationGenerator.GeneratedIllustration(
+                    onlineResult.localUri,
+                    finalImagePrompt,
+                    "Visual AI • Online",
+                    true,
+                    variantIndex
+            );
+        }
+
+        // 3. Fallback: Render high-resolution channel-sized illustration template directly on-device
+        PostIllustrationGenerator.GeneratedIllustration templateImg =
+                PostIllustrationGenerator.renderTemplateIllustration(
+                        context, topic, postContent, finalImagePrompt, safePlatform, variantIndex
+                );
+
+        long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
+        double cost = promptTokens * 0.000004;
+        if (promptTokens > 0) {
+            prefManager.addTokens(promptTokens, cost);
+        }
+        logStepWithDuration(
+                "Visual Agent (Regenerate Illustration)",
+                useRealApi ? "Visual Agent (LLM Prompt + Template)" : "Visual Agent (Demo Template)",
+                finalImagePrompt,
+                templateImg.sourceLabel + " -> " + (templateImg.imageUri != null ? templateImg.imageUri : "placeholder"),
+                promptTokens,
+                cost,
+                durationMs
+        );
+        return templateImg;
+    }
+
+    private static class ImageApiResult {
+        final byte[] imageBytes;
+        final String modelName;
+
+        ImageApiResult(byte[] imageBytes, String modelName) {
+            this.imageBytes = imageBytes;
+            this.modelName = modelName;
+        }
+    }
+
+    private ImageApiResult callGeminiImageApi(String apiKey, String imagePrompt) {
+        String cleanKey = apiKey != null ? apiKey.trim().replace("\"", "").replace("'", "") : "";
+        if (cleanKey.isEmpty()) return null;
+
+        for (String model : GEMINI_IMAGE_MODELS) {
+            try {
+                String url = GEMINI_BASE_URL + model + ":generateContent?key=" + cleanKey;
+                JsonObject root = new JsonObject();
+                JsonArray contents = new JsonArray();
+                JsonObject item = new JsonObject();
+                item.addProperty("role", "user");
+                JsonArray parts = new JsonArray();
+                JsonObject textObj = new JsonObject();
+                textObj.addProperty("text", "Generate a clean social media illustration without text overlays: " + imagePrompt);
+                parts.add(textObj);
+                item.add("parts", parts);
+                contents.add(item);
+                root.add("contents", contents);
+
+                JsonObject genConfig = new JsonObject();
+                JsonArray modalities = new JsonArray();
+                modalities.add("TEXT");
+                modalities.add("IMAGE");
+                genConfig.add("responseModalities", modalities);
+                root.add("generationConfig", genConfig);
+
+                Request req = new Request.Builder()
+                        .url(url)
+                        .post(RequestBody.create(root.toString(), JSON_MEDIA))
+                        .build();
+
+                try (Response resp = httpClient.newCall(req).execute()) {
+                    if (resp.isSuccessful() && resp.body() != null) {
+                        String json = resp.body().string();
+                        JsonObject parsed = JsonParser.parseString(json).getAsJsonObject();
+                        if (parsed.has("candidates") && parsed.getAsJsonArray("candidates").size() > 0) {
+                            JsonObject contentObj = parsed.getAsJsonArray("candidates")
+                                    .get(0).getAsJsonObject()
+                                    .getAsJsonObject("content");
+                            if (contentObj != null && contentObj.has("parts")) {
+                                JsonArray respParts = contentObj.getAsJsonArray("parts");
+                                for (JsonElement el : respParts) {
+                                    JsonObject partObj = el.getAsJsonObject();
+                                    JsonObject inlineData = partObj.has("inlineData")
+                                            ? partObj.getAsJsonObject("inlineData")
+                                            : (partObj.has("inline_data") ? partObj.getAsJsonObject("inline_data") : null);
+                                    if (inlineData != null && inlineData.has("data")) {
+                                        String b64 = inlineData.get("data").getAsString();
+                                        byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                                        if (bytes != null && bytes.length > 128) {
+                                            return new ImageApiResult(bytes, model);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // Try next image model or fall back to template renderer
+            }
+        }
+        return null;
+    }
+
+    private ImageApiResult callOpenAiImageApi(String apiKey, String imagePrompt, SocialPlatform platform) {
+        String cleanKey = apiKey != null ? apiKey.trim().replace("\"", "").replace("'", "") : "";
+        if (cleanKey.isEmpty()) return null;
+
+        String[] models = {"gpt-image-1", "dall-e-3"};
+        String size = (platform == SocialPlatform.THREADS) ? "1024x1024" : "1792x1024";
+
+        for (String model : models) {
+            try {
+                JsonObject root = new JsonObject();
+                root.addProperty("model", model);
+                root.addProperty("prompt", imagePrompt);
+                root.addProperty("n", 1);
+                root.addProperty("size", "gpt-image-1".equals(model) ? "1024x1024" : size);
+                if (!"gpt-image-1".equals(model)) {
+                    root.addProperty("response_format", "b64_json");
+                }
+
+                Request req = new Request.Builder()
+                        .url("https://api.openai.com/v1/images/generations")
+                        .header("Authorization", "Bearer " + cleanKey)
+                        .post(RequestBody.create(root.toString(), JSON_MEDIA))
+                        .build();
+
+                try (Response resp = httpClient.newCall(req).execute()) {
+                    if (resp.isSuccessful() && resp.body() != null) {
+                        JsonObject parsed = JsonParser.parseString(resp.body().string()).getAsJsonObject();
+                        if (parsed.has("data") && parsed.getAsJsonArray("data").size() > 0) {
+                            JsonObject first = parsed.getAsJsonArray("data").get(0).getAsJsonObject();
+                            if (first.has("b64_json") && !first.get("b64_json").isJsonNull()) {
+                                byte[] bytes = Base64.decode(first.get("b64_json").getAsString(), Base64.DEFAULT);
+                                if (bytes != null && bytes.length > 128) {
+                                    return new ImageApiResult(bytes, model);
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // Try next model or fall back cleanly
+            }
+        }
+        return null;
+    }
+
+    // --- AI COMMENT CLASSIFICATION (5 CATEGORIES) + CONTEXTUAL REPLY + SAFETY CHECK (F6) ---
+    public static final String SYSTEM_PROMPT_COMMENT_AGENT =
+            "Bạn là AI Community Analyst chuyên phân loại bình luận và soạn phản hồi an toàn cho Facebook Page và Meta Threads.\n" +
+            "Nhiệm vụ:\n" +
+            "1. Phân loại bình luận vào ĐÚNG 1 trong 5 nhóm:\n" +
+            "   - QUESTION: Câu hỏi cần giải đáp hoặc hỏi thông tin.\n" +
+            "   - PRAISE: Khen ngợi, ủng hộ, đồng tình hoặc tương tác tích cực.\n" +
+            "   - SUGGESTION: Góp ý cải thiện, nhận xét nhẹ nhàng/không hợp gu (VD: 'không thích lắm', 'nên sửa...') hoặc bình luận tán gẫu xã giao vô hại (VD: rủ bạn bè vào bình luận).\n" +
+            "   - NEGATIVE: CHỈ dùng khi có thái độ công kích, chửi bới, xúc phạm, tố lừa đảo/đạo nhái hoặc phàn nàn gay gắt gây rủi ro thương hiệu.\n" +
+            "   - SPAM: CHỈ dùng khi thực sự là quảng cáo rác, tuyển CTV, cá độ/vay vốn, rải link lừa đảo hoặc nội dung bot lặp vô nghĩa. KHÔNG gắn SPAM cho bạn bè vào trò chuyện tự nhiên.\n" +
+            "2. Xác định is_faq = true CHỈ KHI category là QUESTION và đó là câu hỏi thường gặp đơn giản có thể trả lời rõ ràng từ ngữ cảnh bài viết; đặt false nếu là câu hỏi chuyên sâu, pháp lý, hợp đồng, khiếu nại hoặc mơ hồ.\n" +
+            "3. Xác định has_personal_info = true nếu bình luận chứa số điện thoại, email, CCCD/CMND, địa chỉ nhà, số tài khoản hoặc dữ liệu cá nhân nhạy cảm.\n" +
+            "4. Đánh giá confidence (0.0 đến 1.0). Chỉ đặt confidence < 0.75 khi bình luận thực sự mơ hồ, mỉa mai hoặc quá thiếu ngữ cảnh để xác định ý định.\n" +
+            "5. Soạn suggested_reply bằng tiếng Việt ngắn gọn (1-2 câu, đúng ngữ cảnh bài viết, thân thiện, với Threads < 300 ký tự). Nếu SPAM thì suggested_reply là null. Nếu has_personal_info là true thì gợi ý lịch sự mời khách nhắn tin riêng (DM/Inbox), không lặp lại thông tin cá nhân.\n" +
+            "CHỈ trả về duy nhất 1 JSON object hợp lệ với cấu trúc:\n" +
+            "{\"category\":\"QUESTION|PRAISE|SUGGESTION|NEGATIVE|SPAM\",\"is_faq\":false,\"has_personal_info\":false,\"confidence\":0.92,\"risk_warning\":null,\"suggested_reply\":\"...\"}";
+
+    public CommentSafetyPolicy.CommentAnalysis analyzeCommentSync(SocialPlatform platform,
+                                                                  String postTitle,
+                                                                  String postContent,
+                                                                  String authorName,
+                                                                  String commentText) {
+        String safeTitle = postTitle != null ? postTitle : "";
+        String safePostContent = postContent != null ? postContent : "";
+        if (safePostContent.trim().isEmpty() && !safeTitle.trim().isEmpty()) {
+            String fromDb = DatabaseHelper.getInstance(context).findPostContentByTitle(safeTitle);
+            if (fromDb != null) {
+                safePostContent = fromDb;
+            }
+        }
+        String clippedContext = safePostContent.length() > 600
+                ? safePostContent.substring(0, 600) + "..."
+                : safePostContent;
         try {
             SecurePreferenceManager prefManager = SecurePreferenceManager.getInstance(context);
             LLMConfig config = prefManager.getConfig();
-            boolean useRealApi = !config.isDemoMode() && config.getApiKey() != null && !config.getApiKey().trim().isEmpty();
+            boolean useRealApi = !config.isDemoMode()
+                    && config.getApiKey() != null
+                    && !config.getApiKey().trim().isEmpty();
 
             if (useRealApi) {
-                String systemPrompt = "Bạn là AI Agent quản trị kênh mạng xã hội Threads chuyên nghiệp, thân thiện. " +
-                        "Hãy viết câu trả lời ngắn gọn (1-2 câu, dưới 250 ký tự), tự nhiên, lịch sự bằng tiếng Việt để phản hồi bình luận của độc giả. " +
-                        "Chỉ trả về đúng nội dung câu trả lời, không để trong ngoặc kép.";
-                String prompt = "Bài viết gốc: \"" + postText + "\"\n" +
-                        "Người bình luận @" + commenterUsername + " viết: \"" + commentText + "\"\n" +
-                        "Hãy viết câu trả lời phù hợp nhất:";
-                String aiReply = callLlmApi(config, prompt, systemPrompt, config.getCommentClassificationModel()).trim();
-                if (aiReply.startsWith("\"") && aiReply.endsWith("\"") && aiReply.length() > 2) {
-                    aiReply = aiReply.substring(1, aiReply.length() - 1).trim();
-                }
-                if (aiReply.length() > 450) {
-                    aiReply = aiReply.substring(0, 445) + "...";
-                }
-                logStep("Auto-Reply Sub-agent", "Threads Comment Agent", "Comment: " + commentText, aiReply, 180, 0.0005);
-                prefManager.addTokens(180, 0.0005);
-                return aiReply;
+                String channelLabel = platform != null ? platform.getDisplayName() : "Social Media";
+                String prompt = "Kênh: " + channelLabel + "\n" +
+                        "Tiêu đề bài viết: \"" + safeTitle + "\"\n" +
+                        (clippedContext.isEmpty() ? "" : "Nội dung bài viết (ngữ cảnh): \"" + clippedContext + "\"\n") +
+                        "Người bình luận: " + (authorName != null ? authorName : "Độc giả") + "\n" +
+                        "Nội dung bình luận: \"" + (commentText != null ? commentText : "") + "\"\n" +
+                        "Hãy phân loại vào 5 nhóm và soạn gợi ý trả lời theo đúng định dạng JSON:";
+
+                String rawJson = callLlmApi(config, prompt, SYSTEM_PROMPT_COMMENT_AGENT, config.getCommentClassificationModel());
+                int tokens = lastCallTokens > 0 ? lastCallTokens : 220;
+                CommentSafetyPolicy.CommentAnalysis parsed = CommentSafetyPolicy.parseLlmAnalysisJson(
+                        rawJson, platform, safeTitle, clippedContext, authorName, commentText
+                );
+                logStep(
+                        "Comment AI Classifier & Reply",
+                        "Community AI Agent",
+                        "[" + channelLabel + "] " + commentText,
+                        "Category=" + parsed.category + ", FAQ=" + parsed.isFaq
+                                + ", PII=" + parsed.hasPersonalInfo
+                                + ", Conf=" + String.format("%.2f", parsed.confidence),
+                        tokens,
+                        tokens * 0.000004
+                );
+                prefManager.addTokens(tokens, tokens * 0.000004);
+                return parsed;
             }
-        } catch (Exception ignored) {
-            // Fallback below if quota/network error
+        } catch (Exception ex) {
+            logStep(
+                    "Comment AI Classifier (Fallback)",
+                    "Community AI Agent",
+                    commentText != null ? commentText : "",
+                    "[Fallback cục bộ] " + ex.getMessage(),
+                    0,
+                    0.0
+            );
         }
 
-        String lower = commentText.toLowerCase();
-        if (lower.contains("?") || lower.contains("sao") || lower.contains("như nào") || lower.contains("ntn") || lower.contains("giá") || lower.contains("bao nhiêu")) {
-            return "Chào @" + commenterUsername + ", cảm ơn câu hỏi rất hay của bạn! Mình đã ghi nhận và xin gửi thông tin giải đáp chi tiết ngay nhé ✨";
+        return CommentSafetyPolicy.analyzeCommentLocally(
+                platform, safeTitle, clippedContext, authorName, commentText
+        );
+    }
+
+    public void analyzeCommentAsync(CommentItem item, CommentAnalysisCallback callback) {
+        if (item == null || callback == null) return;
+        executorService.execute(() -> {
+            CommentSafetyPolicy.CommentAnalysis analysis = analyzeCommentSync(
+                    item.getPlatform(),
+                    item.getPostTitle(),
+                    item.getPostContent(),
+                    item.getAuthorName(),
+                    item.getContent()
+            );
+            mainHandler.post(() -> callback.onResult(analysis));
+        });
+    }
+
+    // --- AI AGENT AUTO-REPLY TO SOCIAL COMMENTS (F6 - Backward-compatible helper) ---
+    public String generateSmartCommentReplySync(String postText, String commenterUsername, String commentText) {
+        CommentSafetyPolicy.CommentAnalysis analysis = analyzeCommentSync(
+                SocialPlatform.THREADS,
+                postText,
+                postText,
+                commenterUsername,
+                commentText
+        );
+        if (analysis.suggestedReply != null && !analysis.suggestedReply.trim().isEmpty()) {
+            return analysis.suggestedReply;
         }
         return "Cảm ơn @" + commenterUsername + " rất nhiều vì đã quan tâm và để lại bình luận tương tác trên kênh nhé! 🙌✨";
     }
 
     // --- CONTENT SAFETY & SENSITIVE WORD CHECKER ---
     public SafetyCheckResult checkContentSafety(String content) {
-        if (content == null || content.isEmpty()) {
-            return new SafetyCheckResult(false, null);
-        }
-
-        String lower = content.toLowerCase();
-        if (lower.contains("cam kết 100%") || lower.contains("làm giàu cấp tốc") || lower.contains("chắc chắn kiếm") || lower.contains("hoa hồng khủng")) {
-            return new SafetyCheckResult(true, "CẢNH BÁO NỘI DUNG: Phát hiện cụm từ cam kết lợi nhuận quá mức có thể vi phạm tiêu chuẩn cộng đồng của Facebook & LinkedIn.");
-        }
-
-        if ((lower.contains("theo thống kê") || lower.contains("số liệu chứng minh") || lower.contains("theo nghiên cứu"))
-                && !lower.contains("nguồn") && !lower.contains("trích")) {
-            return new SafetyCheckResult(true, "LƯU Ý: Bài viết có đề cập đến thống kê/nghiên cứu nhưng chưa dẫn nguồn tham chiếu cụ thể.");
-        }
-
-        return new SafetyCheckResult(false, null);
+        PostReviewPolicy.SafetyCheckResult check = PostReviewPolicy.checkPostSafety(content);
+        return new SafetyCheckResult(check.hasWarning, check.warningMessage);
     }
 
     // --- VALIDATE API KEY METHOD ---
@@ -526,13 +1043,25 @@ public class AIAgentOrchestrator {
         });
     }
 
-    // --- REAL API CALL VIA OKHTTP ---
+    // --- REAL API CALL VIA OKHTTP (Google Gemini / OpenAI / OpenRouter) ---
     private String callLlmApi(LLMConfig config, String prompt, String systemPrompt) throws IOException {
         return callLlmApi(config, prompt, systemPrompt, config.getPostGenerationModel());
     }
 
     private String callLlmApi(LLMConfig config, String prompt, String systemPrompt, String preferredModel) throws IOException {
+        LlmResponse response = callLlmApiWithMeta(config, prompt, systemPrompt, preferredModel);
+        lastCallTokens = response.totalTokens;
+        return response.text;
+    }
+
+    private LlmResponse callLlmApiWithMeta(LLMConfig config, String prompt, String systemPrompt) throws IOException {
+        return callLlmApiWithMeta(config, prompt, systemPrompt, config.getPostGenerationModel());
+    }
+
+    private LlmResponse callLlmApiWithMeta(LLMConfig config, String prompt, String systemPrompt, String preferredModel) throws IOException {
         lastCallTokens = 0;
+        lastInputTokens = 0;
+        lastOutputTokens = 0;
         String cleanApiKey = config.getApiKey() != null ? config.getApiKey().trim().replace("\"", "").replace("'", "") : "";
         if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
             IOException lastEx = null;
@@ -593,20 +1122,49 @@ public class AIAgentOrchestrator {
                     if (resp.isSuccessful() && resp.body() != null) {
                         String json = resp.body().string();
                         JsonObject parsed = JsonParser.parseString(json).getAsJsonObject();
+                        int tokens = 0;
                         if (parsed.has("usageMetadata")) {
                             JsonObject usage = parsed.getAsJsonObject("usageMetadata");
+                            if (usage.has("promptTokenCount")) {
+                                lastInputTokens = usage.get("promptTokenCount").getAsInt();
+                            }
+                            if (usage.has("candidatesTokenCount")) {
+                                lastOutputTokens = usage.get("candidatesTokenCount").getAsInt();
+                            }
                             if (usage.has("totalTokenCount")) {
-                                lastCallTokens = usage.get("totalTokenCount").getAsInt();
+                                tokens = usage.get("totalTokenCount").getAsInt();
                             }
                         }
-                        return parsed.getAsJsonArray("candidates")
-                                .get(0).getAsJsonObject()
-                                .getAsJsonObject("content")
-                                .getAsJsonArray("parts")
-                                .get(0).getAsJsonObject()
-                                .get("text").getAsString();
+                        lastUsedModel = model;
+                        if (parsed.has("candidates") && parsed.getAsJsonArray("candidates").size() > 0) {
+                            JsonObject candidate = parsed.getAsJsonArray("candidates").get(0).getAsJsonObject();
+                            if (candidate.has("content") && candidate.getAsJsonObject("content").has("parts")) {
+                                JsonArray respParts = candidate.getAsJsonObject("content").getAsJsonArray("parts");
+                                StringBuilder textBuilder = new StringBuilder();
+                                for (JsonElement partEl : respParts) {
+                                    JsonObject pObj = partEl.getAsJsonObject();
+                                    if (pObj.has("text") && !pObj.get("text").isJsonNull()) {
+                                        textBuilder.append(pObj.get("text").getAsString());
+                                    }
+                                }
+                                if (textBuilder.length() > 0) {
+                                    return new LlmResponse(textBuilder.toString(), tokens);
+                                }
+                            }
+                        }
+                        lastEx = new IOException("Model " + model + " trả về kết quả trống.");
                     } else {
-                        lastEx = new IOException("Model " + model + " error: HTTP " + resp.code());
+                        String errDetail = "HTTP " + resp.code();
+                        if (resp.body() != null) {
+                            try {
+                                String bodyStr = resp.body().string();
+                                JsonObject errJson = JsonParser.parseString(bodyStr).getAsJsonObject();
+                                if (errJson.has("error") && errJson.getAsJsonObject("error").has("message")) {
+                                    errDetail = errJson.getAsJsonObject("error").get("message").getAsString();
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                        lastEx = new IOException("Gemini (" + model + "): " + errDetail);
                     }
                 } catch (IOException e) {
                     lastEx = e;
@@ -639,7 +1197,7 @@ public class AIAgentOrchestrator {
 
             Request req = new Request.Builder()
                     .url(url)
-                    .header("Authorization", "Bearer " + config.getApiKey().trim())
+                    .header("Authorization", "Bearer " + cleanApiKey)
                     .post(RequestBody.create(root.toString(), JSON_MEDIA))
                     .build();
 
@@ -647,12 +1205,38 @@ public class AIAgentOrchestrator {
                 if (resp.isSuccessful() && resp.body() != null) {
                     String json = resp.body().string();
                     JsonObject parsed = JsonParser.parseString(json).getAsJsonObject();
-                    return parsed.getAsJsonArray("choices")
+                    if (parsed.has("usage")) {
+                        JsonObject usage = parsed.getAsJsonObject("usage");
+                        if (usage.has("prompt_tokens")) {
+                            lastInputTokens = usage.get("prompt_tokens").getAsInt();
+                        }
+                        if (usage.has("completion_tokens")) {
+                            lastOutputTokens = usage.get("completion_tokens").getAsInt();
+                        }
+                        if (usage.has("total_tokens")) {
+                            lastCallTokens = usage.get("total_tokens").getAsInt();
+                        }
+                    }
+                    int tokens = lastCallTokens > 0 ? lastCallTokens : (lastInputTokens + lastOutputTokens);
+                    lastUsedModel = LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(config.getProvider()) ?
+                            "openrouter/auto" : "gpt-4o-mini";
+                    String text = parsed.getAsJsonArray("choices")
                             .get(0).getAsJsonObject()
                             .getAsJsonObject("message")
                             .get("content").getAsString();
+                    return new LlmResponse(text, tokens);
                 } else {
-                    throw new IOException("OpenAI API error code: " + resp.code());
+                    String errDetail = "HTTP " + resp.code();
+                    if (resp.body() != null) {
+                        try {
+                            String bodyStr = resp.body().string();
+                            JsonObject errJson = JsonParser.parseString(bodyStr).getAsJsonObject();
+                            if (errJson.has("error") && errJson.getAsJsonObject("error").has("message")) {
+                                errDetail = errJson.getAsJsonObject("error").get("message").getAsString();
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                    throw new IOException(config.getProvider() + " API lỗi: " + errDetail);
                 }
             }
         }
@@ -689,11 +1273,81 @@ public class AIAgentOrchestrator {
     }
 
     private void notifyStep(AgentCallback callback, int stepIndex, String title, String agent) {
-        mainHandler.post(() -> callback.onStepChanged(stepIndex, title, agent));
+        notifyStep(callback, stepIndex, 6, title, agent);
+    }
+
+    private void notifyStep(AgentCallback callback, int stepIndex, int totalSteps, String title, String agent) {
+        mainHandler.post(() -> callback.onStepChanged(stepIndex, totalSteps, title, agent));
+    }
+
+    public void regenerateImage(Context ctx, String topic, String platform, int styleIndex, ImageCallback callback) {
+        executorService.execute(() -> {
+            try {
+                LLMConfig config = SecurePreferenceManager.getInstance(ctx).getConfig();
+                boolean useRealApi = !config.isDemoMode() && config.getApiKey() != null && !config.getApiKey().trim().isEmpty();
+                VisualImageService.VisualSpec visualSpec = buildVisualSpec(config, useRealApi, topic);
+                VisualImageService.ImageResult result = VisualImageService.generateOrFetchImage(
+                        ctx, httpClient, visualSpec, topic, platform, styleIndex);
+                String newUri = result.localUri;
+                if (newUri != null && !newUri.isEmpty()) {
+                    mainHandler.post(() -> callback.onSuccess(newUri));
+                } else {
+                    mainHandler.post(() -> callback.onError("Không thể tạo ảnh minh họa mới."));
+                }
+            } catch (Exception e) {
+                mainHandler.post(() -> callback.onError("Lỗi sinh ảnh: " + e.getMessage()));
+            }
+        });
+    }
+
+    private VisualImageService.VisualSpec buildVisualSpec(LLMConfig config, boolean useRealApi, String topic) {
+        if (useRealApi && topic != null && !topic.trim().isEmpty()) {
+            try {
+                String systemPrompt = "You are a visual art director. Return ONLY raw JSON with 2 keys: \"prompt\" and \"keywords\".";
+                String userPrompt = "Topic: \"" + topic + "\"\n"
+                        + "1. \"prompt\": Write a 15-word concrete English scene description for an editorial cover photo directly matching the context and subject of this topic. Include 'no text, no watermark'.\n"
+                        + "2. \"keywords\": 2 to 3 simple English nouns for photo search.\n"
+                        + "Return ONLY JSON: {\"prompt\":\"...\",\"keywords\":\"...\"}";
+                String reply = callLlmApi(config, userPrompt, systemPrompt);
+                if (reply != null) {
+                    int start = reply.indexOf('{');
+                    int end = reply.lastIndexOf('}');
+                    if (start >= 0 && end > start) {
+                        JsonObject json = JsonParser.parseString(reply.substring(start, end + 1)).getAsJsonObject();
+                        String aiPrompt = json.has("prompt") ? json.get("prompt").getAsString().trim() : "";
+                        String keywords = json.has("keywords") ? json.get("keywords").getAsString().trim() : "";
+                        if (!aiPrompt.isEmpty() && !keywords.isEmpty()) {
+                            return new VisualImageService.VisualSpec(aiPrompt, keywords);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // Fallback gracefully to local spec builder
+            }
+        }
+        return VisualImageService.buildLocalVisualSpec(topic);
+    }
+
+    private String formatPromptWithTokens(String prompt) {
+        if (lastInputTokens > 0 || lastOutputTokens > 0) {
+            return "[Token Input: " + lastInputTokens + " | Output: " + lastOutputTokens + "]\n\n" + prompt;
+        }
+        return prompt;
+    }
+
+    private String truncateForLog(String text) {
+        if (text == null) return "";
+        if (text.length() <= 2000) return text;
+        return text.substring(0, 2000) + "\n...(đã rút gọn)";
     }
 
     private void logStep(String step, String agent, String prompt, String output, int tokens, double cost) {
-        AgentLog log = new AgentLog(0, System.currentTimeMillis(), step, agent, prompt, output, tokens, cost, 600);
+        logStepWithDuration(step, agent, prompt, output, tokens, cost, 600);
+    }
+
+    private void logStepWithDuration(String step, String agent, String prompt, String output, int tokens, double cost, long durationMs) {
+        AgentLog log = new AgentLog(0, System.currentTimeMillis(), step, agent, prompt, output, tokens, cost, durationMs,
+                lastUsedModel != null ? lastUsedModel : "gemini-3.1-flash-lite");
         DatabaseHelper.getInstance(context).insertLog(log);
     }
 

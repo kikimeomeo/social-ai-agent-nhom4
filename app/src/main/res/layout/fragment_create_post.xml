@@ -43,6 +43,23 @@
                     android:background="@drawable/bg_soft_underline" />
             </LinearLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenAgentLogs"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginEnd="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="10dp"
+                android:text="📜 Nhật ký"
+                android:textColor="@color/primary_dark"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/bg_soft_fill"
+                app:cornerRadius="14dp"
+                app:strokeWidth="0dp" />
+
             <TextView
                 android:id="@+id/tvStepCounter"
                 android:layout_width="wrap_content"
@@ -469,14 +486,6 @@
                             android:text="Threads (≤ 500 ký tự)"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp" />
-
-                        <com.google.android.material.checkbox.MaterialCheckBox
-                            android:id="@+id/cbLinkedIn"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:checked="false"
-                            android:text="LinkedIn"
-                            android:visibility="gone" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -491,7 +500,7 @@
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minHeight="0dp"
-                    android:text="+ Bắt đầu tạo bài viết"
+                    android:text="Bắt đầu tạo bài viết"
                     android:textColor="@color/white"
                     android:textSize="12sp"
                     android:textStyle="bold"
@@ -523,41 +532,85 @@
                     android:orientation="vertical"
                     android:padding="14dp">
 
+                    <!-- Header: Agent Name + Step Badge (Wide & Spacious, Zero Squeeze) -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:orientation="vertical">
 
+                        <!-- Row 1: Step Badge & Multi-agent Indicator -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvStepCounterBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_soft_pill"
+                                android:backgroundTint="@color/primary_light"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="4dp"
+                                android:text="Bước 1/6"
+                                android:textColor="@color/primary_dark"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <View
+                                android:layout_width="0dp"
+                                android:layout_height="1dp"
+                                android:layout_weight="1" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_soft_pill"
+                                android:backgroundTint="#EFF6FF"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="4dp"
+                                android:text="⚡ Multi-Agent Streaming"
+                                android:textColor="@color/primary"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- Row 2: Active Agent Name on dedicated 100% full-width line -->
                         <TextView
                             android:id="@+id/tvCurrentAgent"
-                            android:layout_width="0dp"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
+                            android:layout_marginTop="8dp"
+                            android:singleLine="true"
+                            android:ellipsize="end"
                             android:text="Master Orchestrator"
                             android:textColor="@color/primary"
-                            android:textSize="12sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
+                        <!-- Row 3: Action Detail on dedicated 100% full-width line -->
                         <TextView
                             android:id="@+id/tvPipelineStatus"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="Đang stream..."
-                            android:textColor="@color/text_muted"
-                            android:textSize="11sp" />
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingExtra="2dp"
+                            android:maxLines="3"
+                            android:text="Đang phân tích brief chiến lược..."
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
                     </LinearLayout>
 
                     <ProgressBar
                         android:id="@+id/pbPipeline"
                         style="?android:attr/progressBarStyleHorizontal"
                         android:layout_width="match_parent"
-                        android:layout_height="5dp"
+                        android:layout_height="6dp"
                         android:layout_marginTop="10dp"
-                        android:indeterminate="true"
-                        android:indeterminateTint="@color/primary"
+                        android:max="100"
+                        android:progress="16"
+                        android:progressTint="@color/primary"
                         android:progressBackgroundTint="@color/bg_soft_fill" />
 
                     <androidx.core.widget.NestedScrollView
@@ -567,13 +620,13 @@
                         android:layout_marginTop="10dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_soft_input"
-                        android:padding="12dp">
+                        android:padding="14dp">
 
                         <TextView
                             android:id="@+id/tvLiveStreamOutput"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:lineSpacingExtra="3dp"
+                            android:lineSpacingExtra="4dp"
                             android:textColor="@color/text_primary"
                             android:textSize="12sp"
                             tools:text="Đang khởi tạo nội dung AI..." />
@@ -581,46 +634,23 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Pipeline Action Controls -->
-            <LinearLayout
+            <!-- Pipeline Action Controls: Wide Cancel Button -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCancelPipeline"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="44dp"
                 android:layout_marginTop="12dp"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCancelPipeline"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="0dp"
-                    android:text="Huỷ ngang"
-                    android:textColor="@color/primary_dark"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    app:backgroundTint="@color/primary_light"
-                    app:cornerRadius="20dp"
-                    app:strokeWidth="0dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSkipToReview"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="0dp"
-                    android:text="Chuyển duyệt"
-                    android:textColor="@color/white"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    app:backgroundTint="@color/primary"
-                    app:cornerRadius="20dp" />
-            </LinearLayout>
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="0dp"
+                android:text="Huỷ tạo bài viết"
+                android:textColor="@color/status_red"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/status_red_bg"
+                app:cornerRadius="22dp"
+                app:strokeColor="@color/status_red"
+                app:strokeWidth="1dp" />
         </LinearLayout>
 
         <!-- ================= BƯỚC 3: DUYỆT & ĐĂNG BÀI (REVIEW SCREEN) ================= -->
@@ -632,6 +662,28 @@
             android:paddingHorizontal="18dp"
             android:paddingTop="6dp"
             android:visibility="gone">
+
+            <!-- Human-in-the-loop Safety Gate Banner -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_soft_pill"
+                android:backgroundTint="@color/status_green_bg"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp">
+
+                <TextView
+                    android:id="@+id/tvHumanGateStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🛡️ Chốt chặn an toàn: AI không tự ý đăng — chỉ xuất bản sau khi bạn bấm xác nhận duyệt"
+                    android:textColor="@color/status_green"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <!-- Channel Switcher Card (Facebook vs Threads only, NO LinkedIn!) -->
             <com.google.android.material.card.MaterialCardView
@@ -745,65 +797,113 @@
                                     android:textStyle="bold" />
                             </LinearLayout>
 
-                            <!-- Quick AI Assistant Rewrite Pills -->
-                            <LinearLayout
+                            <!-- Quick AI Assistant Rewrite Pills (Connected to Real LLM API) -->
+                            <HorizontalScrollView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="10dp"
-                                android:orientation="horizontal">
+                                android:scrollbars="none">
 
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btnRewriteShorter"
-                                    android:layout_width="0dp"
-                                    android:layout_height="30dp"
-                                    android:layout_marginEnd="6dp"
-                                    android:layout_weight="1"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:minHeight="0dp"
-                                    android:paddingHorizontal="4dp"
-                                    android:text="Ngắn hơn"
-                                    android:textColor="@color/primary_dark"
-                                    android:textSize="10sp"
-                                    android:textStyle="bold"
-                                    app:backgroundTint="@color/bg_soft_fill"
-                                    app:cornerRadius="15dp"
-                                    app:strokeWidth="0dp" />
+                                <LinearLayout
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal">
 
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btnRewriteFormal"
-                                    android:layout_width="0dp"
-                                    android:layout_height="30dp"
-                                    android:layout_marginEnd="6dp"
-                                    android:layout_weight="1"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:minHeight="0dp"
-                                    android:paddingHorizontal="4dp"
-                                    android:text="Trang trọng"
-                                    android:textColor="@color/primary_dark"
-                                    android:textSize="10sp"
-                                    android:textStyle="bold"
-                                    app:backgroundTint="@color/bg_soft_fill"
-                                    app:cornerRadius="15dp"
-                                    app:strokeWidth="0dp" />
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnRewriteShorter"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="32dp"
+                                        android:layout_marginEnd="6dp"
+                                        android:insetTop="0dp"
+                                        android:insetBottom="0dp"
+                                        android:minHeight="0dp"
+                                        android:paddingHorizontal="10dp"
+                                        android:text="✂️ Ngắn hơn"
+                                        android:textColor="@color/primary_dark"
+                                        android:textSize="11sp"
+                                        android:textStyle="bold"
+                                        app:backgroundTint="@color/bg_soft_fill"
+                                        app:cornerRadius="16dp"
+                                        app:strokeWidth="0dp" />
 
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btnRewriteHook"
-                                    android:layout_width="0dp"
-                                    android:layout_height="30dp"
-                                    android:layout_weight="1"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:minHeight="0dp"
-                                    android:paddingHorizontal="4dp"
-                                    android:text="Đổi Hook"
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnRewriteFormal"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="32dp"
+                                        android:layout_marginEnd="6dp"
+                                        android:insetTop="0dp"
+                                        android:insetBottom="0dp"
+                                        android:minHeight="0dp"
+                                        android:paddingHorizontal="10dp"
+                                        android:text="👔 Trang trọng hơn"
+                                        android:textColor="@color/primary_dark"
+                                        android:textSize="11sp"
+                                        android:textStyle="bold"
+                                        app:backgroundTint="@color/bg_soft_fill"
+                                        app:cornerRadius="16dp"
+                                        app:strokeWidth="0dp" />
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnRewriteHook"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="32dp"
+                                        android:layout_marginEnd="6dp"
+                                        android:insetTop="0dp"
+                                        android:insetBottom="0dp"
+                                        android:minHeight="0dp"
+                                        android:paddingHorizontal="10dp"
+                                        android:text="🪝 Đổi Hook mở đầu"
+                                        android:textColor="@color/primary_dark"
+                                        android:textSize="11sp"
+                                        android:textStyle="bold"
+                                        app:backgroundTint="@color/bg_soft_fill"
+                                        app:cornerRadius="16dp"
+                                        app:strokeWidth="0dp" />
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnUndoRewrite"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="32dp"
+                                        android:insetTop="0dp"
+                                        android:insetBottom="0dp"
+                                        android:minHeight="0dp"
+                                        android:paddingHorizontal="10dp"
+                                        android:text="↩ Hoàn tác"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="11sp"
+                                        android:textStyle="bold"
+                                        android:visibility="gone"
+                                        app:backgroundTint="@color/bg_soft_alt"
+                                        app:cornerRadius="16dp"
+                                        app:strokeWidth="0dp" />
+                                </LinearLayout>
+                            </HorizontalScrollView>
+
+                            <!-- Inline LLM Rewrite Progress Indicator -->
+                            <LinearLayout
+                                android:id="@+id/layoutRewriteLoading"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:visibility="gone">
+
+                                <ProgressBar
+                                    android:layout_width="14dp"
+                                    android:layout_height="14dp"
+                                    android:indeterminate="true"
+                                    android:indeterminateTint="@color/primary" />
+
+                                <TextView
+                                    android:id="@+id/tvRewriteLoadingText"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="8dp"
+                                    android:text="AI đang kết nối LLM để viết lại..."
                                     android:textColor="@color/primary_dark"
-                                    android:textSize="10sp"
-                                    android:textStyle="bold"
-                                    app:backgroundTint="@color/bg_soft_fill"
-                                    app:cornerRadius="15dp"
-                                    app:strokeWidth="0dp" />
+                                    android:textSize="11sp"
+                                    android:textStyle="bold" />
                             </LinearLayout>
 
                             <!-- Editable Post Content inside soft #EBF7FD box -->
@@ -858,35 +958,164 @@
                                 </LinearLayout>
                             </com.google.android.material.card.MaterialCardView>
 
-                            <!-- Footer row: Prompt + Char counter -->
+                            <!-- Accurate Platform Character Counter -->
+                            <TextView
+                                android:id="@+id/tvCharCounter"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="end"
+                                android:text="0 / 63,206 ký tự (Facebook)"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <!-- Image Header Row: Prompt Badge + Restore Image -->
                             <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
+                                android:layout_marginTop="10dp"
                                 android:gravity="center_vertical"
                                 android:orientation="horizontal">
 
-                                <TextView
-                                    android:id="@+id/tvImagePromptPreview"
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnRestoreImage"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="28dp"
+                                    android:layout_marginEnd="8dp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:minHeight="0dp"
+                                    android:paddingHorizontal="10dp"
+                                    android:text="🖼️ Thêm ảnh AI"
+                                    android:textColor="@color/primary_dark"
+                                    android:textSize="10sp"
+                                    android:textStyle="bold"
+                                    android:visibility="gone"
+                                    app:backgroundTint="@color/bg_soft_fill"
+                                    app:cornerRadius="14dp"
+                                    app:strokeWidth="0dp" />
+
+                                <LinearLayout
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginEnd="8dp"
                                     android:layout_weight="1"
-                                    android:ellipsize="end"
-                                    android:maxLines="1"
-                                    android:text="Prompt ảnh: Minimal tech..."
-                                    android:textColor="@color/text_muted"
-                                    android:textSize="10sp" />
+                                    android:orientation="vertical">
 
-                                <TextView
-                                    android:id="@+id/tvCharCounter"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="450 / 63,206"
-                                    android:textColor="@color/primary"
-                                    android:textSize="10sp"
-                                    android:textStyle="bold" />
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="🎨 Ảnh minh họa bài viết"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="12sp"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        android:id="@+id/tvImageSourceBadge"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="Visual Agent • Đang chờ"
+                                        android:textColor="@color/text_muted"
+                                        android:textSize="10sp" />
+                                </LinearLayout>
                             </LinearLayout>
+
+                            <!-- Unified Generated AI Image / Visual Asset Preview -->
+                            <com.google.android.material.card.MaterialCardView
+                                android:id="@+id/cardReviewImage"
+                                android:layout_width="match_parent"
+                                android:layout_height="196dp"
+                                android:layout_marginTop="8dp"
+                                app:cardCornerRadius="14dp"
+                                app:cardElevation="0dp"
+                                app:strokeColor="@color/card_stroke"
+                                app:strokeWidth="1dp">
+
+                                <FrameLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent">
+
+                                    <ImageView
+                                        android:id="@+id/ivReviewImagePreview"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="match_parent"
+                                        android:contentDescription="Ảnh minh họa bài đăng"
+                                        android:scaleType="centerCrop"
+                                        android:src="@drawable/bg_image_placeholder" />
+
+                                    <LinearLayout
+                                        android:id="@+id/overlayReviewImageLoading"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="match_parent"
+                                        android:background="#AA0F172A"
+                                        android:gravity="center"
+                                        android:orientation="vertical"
+                                        android:visibility="gone">
+
+                                        <ProgressBar
+                                            android:layout_width="26dp"
+                                            android:layout_height="26dp"
+                                            android:indeterminate="true"
+                                            android:indeterminateTint="@color/white" />
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginTop="6dp"
+                                            android:text="Visual Agent đang sinh ảnh mới..."
+                                            android:textColor="@color/white"
+                                            android:textSize="11sp"
+                                            android:textStyle="bold" />
+                                    </LinearLayout>
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnRemoveImage"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="30dp"
+                                        android:layout_gravity="top|end"
+                                        android:layout_margin="10dp"
+                                        android:insetTop="0dp"
+                                        android:insetBottom="0dp"
+                                        android:minHeight="0dp"
+                                        android:paddingHorizontal="10dp"
+                                        android:text="✕ Bỏ ảnh"
+                                        android:textColor="@color/white"
+                                        android:textSize="11sp"
+                                        android:textStyle="bold"
+                                        app:backgroundTint="#B30F172A"
+                                        app:cornerRadius="15dp"
+                                        app:strokeWidth="0dp" />
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnRegenerateImage"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="32dp"
+                                        android:layout_gravity="bottom|end"
+                                        android:layout_margin="10dp"
+                                        android:insetTop="0dp"
+                                        android:insetBottom="0dp"
+                                        android:minHeight="0dp"
+                                        android:paddingHorizontal="10dp"
+                                        android:text="🔄 Sinh lại ảnh"
+                                        android:textColor="@color/white"
+                                        android:textSize="11sp"
+                                        android:textStyle="bold"
+                                        app:backgroundTint="#CC0284C7"
+                                        app:cornerRadius="16dp"
+                                        app:strokeWidth="0dp" />
+                                </FrameLayout>
+                            </com.google.android.material.card.MaterialCardView>
+
+                            <TextView
+                                android:id="@+id/tvImagePromptPreview"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:text="Prompt ảnh: Minimal tech..."
+                                android:textColor="@color/text_muted"
+                                android:textSize="10sp" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
@@ -906,7 +1135,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Đăng ngay (Demo)"
+                            android:text="✅ Duyệt &amp; Đăng ngay"
                             android:textColor="@color/white"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -939,14 +1168,32 @@
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnShareToRealApp"
+                            android:id="@+id/btnOpenPreviewDialog"
                             android:layout_width="0dp"
                             android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Chia sẻ app thật"
+                            android:text="👁️ Xem trước Preview"
+                            android:textColor="@color/primary_dark"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/primary_light"
+                            app:cornerRadius="19dp"
+                            app:strokeWidth="0dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnShareToRealApp"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minHeight="0dp"
+                            android:text="Chia sẻ / API thật"
                             android:textColor="@color/primary_dark"
                             android:textSize="11sp"
                             android:textStyle="bold"
