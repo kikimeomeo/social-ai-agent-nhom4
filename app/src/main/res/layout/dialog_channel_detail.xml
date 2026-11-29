@@ -69,7 +69,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Thông tin kết nối OAuth (F1)"
+        android:text="Thông tin kết nối tài khoản"
         android:textColor="@color/text_primary"
         android:textSize="13sp"
         android:textStyle="bold" />
@@ -81,7 +81,7 @@
         android:layout_marginTop="4dp"
         android:background="@drawable/bg_soft_input"
         android:padding="10dp"
-        android:text="Đang kết nối qua Meta Graph API (Page Access Token)"
+        android:text="Đang kết nối qua Official API"
         android:textColor="@color/text_secondary"
         android:textSize="11sp" />
 
@@ -116,7 +116,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="4dp"
-            android:text="✅ Đồng bộ &amp; Quét bình luận thời gian thực (Inbox F6)"
+            android:text="✅ Đồng bộ &amp; Quét bình luận thời gian thực"
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />
 
@@ -133,7 +133,7 @@
             android:id="@+id/tvCapAnalytics"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="✅ Theo dõi tăng trưởng tương tác &amp; số liệu phân tích (F7)"
+            android:text="✅ Theo dõi tăng trưởng tương tác &amp; số liệu phân tích"
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />
     </LinearLayout>

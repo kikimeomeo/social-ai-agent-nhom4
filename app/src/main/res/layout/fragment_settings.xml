@@ -153,7 +153,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Đăng bài • Đọc bình luận • Trả lời • Số liệu F7"
+                                android:text="Đăng bài • Đọc bình luận • Trả lời • Thống kê tăng trưởng"
                                 android:textColor="@color/text_muted"
                                 android:textSize="9sp" />
                         </LinearLayout>
@@ -273,7 +273,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Đăng bài v1.0 • Đọc replies 12s • Trả lời tự động F6 • Lấy permalink"
+                                android:text="Đăng bài v1.0 • Đọc replies • Trả lời tự động • Lấy permalink"
                                 android:textColor="@color/text_muted"
                                 android:textSize="9sp" />
                         </LinearLayout>

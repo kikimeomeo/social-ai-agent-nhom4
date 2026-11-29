@@ -350,19 +350,19 @@ public class AIAgentOrchestrator {
                 Thread.sleep(300);
                 if (isCancelled) return;
 
-                // Record token metrics in SecurePreferenceManager based on actual API usage
-                int totalNewTokens = fbTokens + threadsTokens + liTokens;
-                if (totalNewTokens == 0) {
-                    totalNewTokens = 420;
+                // Record token metrics in SecurePreferenceManager only when real API is used
+                if (useRealApi) {
+                    int totalNewTokens = fbTokens + threadsTokens + liTokens;
+                    if (totalNewTokens > 0) {
+                        double ratePerToken = 0.00000015; // ~$0.15 per 1M tokens
+                        String currentModel = config.getPostGenerationModel();
+                        if (currentModel != null && (currentModel.contains("gpt-4o") && !currentModel.contains("mini") || currentModel.contains("sonnet"))) {
+                            ratePerToken = 0.000003;
+                        }
+                        double totalNewCost = totalNewTokens * ratePerToken;
+                        prefManager.addTokens(totalNewTokens, totalNewCost);
+                    }
                 }
-
-                double ratePerToken = 0.00000015; // ~$0.15 per 1M tokens
-                String currentModel = config.getPostGenerationModel();
-                if (currentModel != null && (currentModel.contains("gpt-4o") && !currentModel.contains("mini") || currentModel.contains("sonnet"))) {
-                    ratePerToken = 0.000003;
-                }
-                double totalNewCost = totalNewTokens * ratePerToken;
-                prefManager.addTokens(totalNewTokens, totalNewCost);
 
                 // Build Final Post & dispatch to Main Thread
                 // CHỐT CHẶN AN TOÀN (F4): Agent LUÔN đóng gói ở trạng thái DRAFT & userApproved = false,

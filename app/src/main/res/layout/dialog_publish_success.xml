@@ -231,7 +231,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:lineSpacingExtra="2dp"
-            android:text="F6 Background Worker đã kích hoạt: Tự động đo lường tương tác &amp; phản hồi bình luận ngầm."
+            android:text="Tiến trình nền đã kích hoạt: Tự động đo lường tương tác &amp; phản hồi bình luận ngầm."
             android:textColor="@color/primary_dark"
             android:textSize="11sp" />
     </LinearLayout>
