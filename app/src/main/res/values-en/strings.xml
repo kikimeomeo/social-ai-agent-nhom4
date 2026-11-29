@@ -49,9 +49,16 @@
     <string name="inbox_subtitle">Gather feedback from Facebook &amp; Threads</string>
     <string name="filter_all">All</string>
     <string name="filter_facebook">Facebook</string>
+    <string name="filter_threads">Threads</string>
+    <string name="filter_linkedin">LinkedIn</string>
+    <string name="filter_status_all">All</string>
+    <string name="filter_status_unanswered">Unanswered</string>
+    <string name="filter_status_answered">Answered</string>
+    <string name="filter_post_all">All Posts</string>
     <string name="badge_praise">Praise</string>
     <string name="badge_question">Question</string>
-    <string name="badge_negative">Negative / Warning</string>
+    <string name="badge_suggestion">Suggestion</string>
+    <string name="badge_negative">Negative</string>
     <string name="badge_spam">Spam</string>
     <string name="ai_suggested_reply">AI Suggested Reply:</string>
     <string name="safety_alert_title">AI SAFETY WARNING</string>
@@ -61,14 +68,21 @@
     <!-- Analytics Screen -->
     <string name="analytics_title">Growth Analytics</string>
     <string name="analytics_subtitle">Performance and AI weekly recommendations</string>
-    <string name="chart_header">Last 7 Days Engagement</string>
-    <string name="channel_comparison">Dual-Channel Comparison</string>
+    <string name="total_reach">Total Reach</string>
+    <string name="total_likes">Total Likes</string>
+    <string name="total_comments">Total Comments</string>
+    <string name="avg_rate">Engagement Rate</string>
+    <string name="chart_header">Last 7 Days Engagement Chart</string>
+    <string name="follower_chart_header">Follower Growth Over Time</string>
+    <string name="channel_comparison">Facebook Page vs Threads Comparison</string>
     <string name="col_channel">Channel</string>
     <string name="col_reach">Reach</string>
     <string name="col_likes">Likes</string>
     <string name="col_comments">Comments</string>
     <string name="col_rate">Rate</string>
+    <string name="top_performing_post_header">Top Performing Post</string>
     <string name="ai_weekly_report">AI Weekly Summary Report</string>
+    <string name="next_week_advice_header">AI Recommendations for Next Week</string>
 
     <!-- Settings Screen -->
     <string name="settings_title">Settings &amp; BYOK</string>

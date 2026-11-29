@@ -55,16 +55,33 @@ public class SettingsFragment extends Fragment {
     }
 
     private void setupSpinners() {
-        String[] models = new String[] {
-            "gemini-3.1-flash-lite",
-            "gemini-2.5-flash-lite",
-            "gemini-2.0-flash",
-            "gemini-1.5-flash",
-            "gpt-4o",
-            "gpt-4o-mini",
-            "anthropic/claude-3.5-sonnet",
-            "deepseek/deepseek-chat"
-        };
+        updateSpinnersForProvider(LLMConfig.PROVIDER_GEMINI);
+    }
+
+    private void updateSpinnersForProvider(String provider) {
+        String[] models;
+        if (LLMConfig.PROVIDER_OPENAI.equalsIgnoreCase(provider)) {
+            models = new String[] {
+                "gpt-4o-mini",
+                "gpt-4o",
+                "gpt-3.5-turbo"
+            };
+        } else if (LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(provider)) {
+            models = new String[] {
+                "openai/gpt-4o-mini",
+                "anthropic/claude-3.5-sonnet",
+                "deepseek/deepseek-chat",
+                "google/gemini-2.0-flash-lite-001"
+            };
+        } else {
+            models = new String[] {
+                "gemini-3.1-flash-lite",
+                "gemini-2.5-flash-lite",
+                "gemini-2.0-flash",
+                "gemini-1.5-flash"
+            };
+        }
+
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
             requireContext(), android.R.layout.simple_spinner_item, models
         );
@@ -119,6 +136,10 @@ public class SettingsFragment extends Fragment {
         } else {
             binding.rbGemini.setChecked(true);
         }
+        updateSpinnersForProvider(config.getProvider());
+        setSpinnerSelection(binding.spnModelPost, config.getPostGenerationModel());
+        setSpinnerSelection(binding.spnModelComment, config.getCommentClassificationModel());
+        setSpinnerSelection(binding.spnModelImage, config.getImagePromptModel());
 
         if (config.getApiKey() != null && !config.getApiKey().isEmpty()) {
             binding.etApiKey.setText(config.getApiKey());
@@ -177,7 +198,10 @@ public class SettingsFragment extends Fragment {
         });
 
         // Provider Selection Listener
-        binding.rgProvider.setOnCheckedChangeListener((group, checkedId) -> updateHelperLinkText());
+        binding.rgProvider.setOnCheckedChangeListener((group, checkedId) -> {
+            updateHelperLinkText();
+            updateSpinnersForProvider(getSelectedProvider());
+        });
 
         // Helper Link Click Listener (Open Browser to Get Key)
         binding.tvGetApiKeyLink.setOnClickListener(v -> {

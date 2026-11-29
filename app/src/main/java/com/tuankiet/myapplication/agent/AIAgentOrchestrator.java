@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
+import android.widget.Toast;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -254,7 +255,7 @@ public class AIAgentOrchestrator {
                             logStep("❌ Facebook Sub-agent (Lỗi API)", "Facebook Specialist", fbPrompt,
                                     "[LỖI] " + ex.getMessage() + "\n(Đã chuyển sang bản nháp dự phòng)", 0, 0.0);
                             notifyStep(callback, 3, 6, "⚠️ Lỗi gọi API (" + ex.getMessage() + "), dùng bản nháp dự phòng...", "Facebook Agent");
-                            mainHandler.post(() -> android.widget.Toast.makeText(context, "Lỗi API Facebook: " + ex.getMessage(), android.widget.Toast.LENGTH_LONG).show());
+                            mainHandler.post(() -> Toast.makeText(context, "Lỗi API Facebook: " + ex.getMessage(), Toast.LENGTH_LONG).show());
                             fbFull = generateFacebookDraft(topic, tone, language);
                             fbTokens = 580;
                         }
@@ -285,7 +286,7 @@ public class AIAgentOrchestrator {
                             logStep("❌ Threads Sub-agent (Lỗi API)", "Threads Specialist", threadsPrompt,
                                     "[LỖI] " + ex.getMessage() + "\n(Đã chuyển sang bản nháp dự phòng)", 0, 0.0);
                             notifyStep(callback, 4, 6, "⚠️ Lỗi gọi API (" + ex.getMessage() + "), dùng bản nháp dự phòng...", "Threads Agent");
-                            mainHandler.post(() -> android.widget.Toast.makeText(context, "Lỗi API Threads: " + ex.getMessage(), android.widget.Toast.LENGTH_LONG).show());
+                            mainHandler.post(() -> Toast.makeText(context, "Lỗi API Threads: " + ex.getMessage(), Toast.LENGTH_LONG).show());
                             threadsFull = generateThreadsDraft(topic, tone, language);
                             threadsTokens = 420;
                         }
@@ -349,9 +350,18 @@ public class AIAgentOrchestrator {
                 Thread.sleep(300);
                 if (isCancelled) return;
 
-                // Record token metrics in SecurePreferenceManager
-                int totalNewTokens = fbTokens + threadsTokens + liTokens + 350 + 180 + 240;
-                double totalNewCost = totalNewTokens * 0.000004; // ~$0.004 per 1k tokens
+                // Record token metrics in SecurePreferenceManager based on actual API usage
+                int totalNewTokens = fbTokens + threadsTokens + liTokens;
+                if (totalNewTokens == 0) {
+                    totalNewTokens = 420;
+                }
+
+                double ratePerToken = 0.00000015; // ~$0.15 per 1M tokens
+                String currentModel = config.getPostGenerationModel();
+                if (currentModel != null && (currentModel.contains("gpt-4o") && !currentModel.contains("mini") || currentModel.contains("sonnet"))) {
+                    ratePerToken = 0.000003;
+                }
+                double totalNewCost = totalNewTokens * ratePerToken;
                 prefManager.addTokens(totalNewTokens, totalNewCost);
 
                 // Build Final Post & dispatch to Main Thread
@@ -1015,7 +1025,9 @@ public class AIAgentOrchestrator {
                             "https://api.openai.com/v1/chat/completions";
 
                     JsonObject root = new JsonObject();
-                    root.addProperty("model", "gpt-4o-mini");
+                    String validationModel = LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(provider) ?
+                            "openai/gpt-4o-mini" : "gpt-4o-mini";
+                    root.addProperty("model", validationModel);
                     JsonArray msgs = new JsonArray();
                     JsonObject m = new JsonObject();
                     m.addProperty("role", "user");
