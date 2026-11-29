@@ -284,10 +284,10 @@
                             android:id="@+id/tvFollowerCountHeader"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="21,370 người theo dõi"
                             android:textColor="@color/status_green"
                             android:textSize="11sp"
-                            android:textStyle="bold" />
+                            android:textStyle="bold"
+                            tools:text="0 người theo dõi" />
                     </LinearLayout>
 
                     <com.tuankiet.myapplication.ui.custom.CustomAnalyticsChartView

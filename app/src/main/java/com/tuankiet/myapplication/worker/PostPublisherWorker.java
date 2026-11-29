@@ -262,11 +262,6 @@ public class PostPublisherWorker extends Worker {
         // --- 5. HOÀN THÀNH XUẤT BẢN & LƯU VẾT ---
         post.setStatus(Post.STATUS_PUBLISHED);
         post.setPublishError(null);
-        if (post.getReachCount() == 0) {
-            post.setReachCount(180);
-            post.setLikeCount(28);
-            post.setCommentCount(6);
-        }
         dbHelper.updatePost(post);
 
         String mainUrl = post.getThreadsPostUrl();

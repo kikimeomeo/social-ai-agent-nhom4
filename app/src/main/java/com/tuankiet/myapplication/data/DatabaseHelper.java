@@ -809,8 +809,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         String[] days = {"T2", "T3", "T4", "T5", "T6", "T7", "CN"};
         for (int i = 0; i < 7; i++) {
-            int fbVal = i < fbLikes.size() ? (fbLikes.get(i) + (i < fbComments.size() ? fbComments.get(i) : 0)) : (100 + i * 15);
-            int thVal = i < threadsLikes.size() ? (threadsLikes.get(i) + (i < threadsComments.size() ? threadsComments.get(i) : 0)) : (80 + i * 12);
+            int fbVal = i < fbLikes.size() ? (fbLikes.get(i) + (i < fbComments.size() ? fbComments.get(i) : 0)) : 0;
+            int thVal = i < threadsLikes.size() ? (threadsLikes.get(i) + (i < threadsComments.size() ? threadsComments.get(i) : 0)) : 0;
             list.add(new AnalyticsData.DayMetric(days[i], fbVal, thVal));
         }
         return list;
@@ -847,7 +847,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             cursor.close();
         }
 
-        int baseFollowers = 1540;
+        int baseFollowers = 0;
         List<SocialAccount> accounts = getAllAccounts();
         for (SocialAccount acc : accounts) {
             if (acc.getFollowerCount() > 0) {
@@ -859,7 +859,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         String[] days = {"T2", "T3", "T4", "T5", "T6", "T7", "CN"};
         for (int i = 0; i < 7; i++) {
             int count = (i < counts.size() && counts.get(i) > 0) ? counts.get(i) : baseFollowers;
-            list.add(new AnalyticsData.DayMetric(days[i], count, (int)(count * 0.85)));
+            list.add(new AnalyticsData.DayMetric(days[i], count, count));
         }
         return list;
     }

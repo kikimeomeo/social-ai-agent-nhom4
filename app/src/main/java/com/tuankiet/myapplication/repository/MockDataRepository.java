@@ -416,35 +416,26 @@ public class MockDataRepository {
         }
         data.setPendingComments(pendingCount);
 
-        // Dynamic metrics calculation from real DB records
         int fbReach = 0, fbLikes = 0, fbComments = 0;
         int thReach = 0, thLikes = 0, thComments = 0;
 
         for (Post p : posts) {
             if (Post.STATUS_PUBLISHED.equals(p.getStatus())) {
-                if (p.isTargetFacebook() || p.isPublishedFacebook()) {
-                    fbReach += p.getReachCount() > 0 ? p.getReachCount() : 3800;
-                    fbLikes += p.getLikeCount() > 0 ? p.getLikeCount() : 240;
-                    fbComments += p.getCommentCount() > 0 ? p.getCommentCount() : 32;
+                if (p.isPublishedFacebook() || (p.isTargetFacebook() && p.getFbPostUrl() != null && !p.getFbPostUrl().isEmpty())) {
+                    fbReach += p.getReachCount();
+                    fbLikes += p.getLikeCount();
+                    fbComments += p.getCommentCount();
                 }
-                if (p.isTargetThreads() || p.isPublishedThreads()) {
-                    thReach += p.getReachCount() > 0 ? (int)(p.getReachCount() * 0.8) : 2900;
-                    thLikes += p.getLikeCount() > 0 ? (int)(p.getLikeCount() * 1.2) : 310;
-                    thComments += p.getCommentCount() > 0 ? (int)(p.getCommentCount() * 1.5) : 48;
+                if (p.isPublishedThreads() || (p.isTargetThreads() && p.getThreadsPostUrl() != null && !p.getThreadsPostUrl().isEmpty())) {
+                    thReach += p.getReachCount();
+                    thLikes += p.getLikeCount();
+                    thComments += p.getCommentCount();
                 }
             }
         }
 
-        if (fbReach == 0) fbReach = 18500;
-        if (fbLikes == 0) fbLikes = 840;
-        if (fbComments == 0) fbComments = 112;
-
-        if (thReach == 0) thReach = 14200;
-        if (thLikes == 0) thLikes = 1120;
-        if (thComments == 0) thComments = 145;
-
-        double fbRate = fbReach > 0 ? ((fbLikes + fbComments) * 100.0 / fbReach) : 5.15;
-        double thRate = thReach > 0 ? ((thLikes + thComments) * 100.0 / thReach) : 8.91;
+        double fbRate = fbReach > 0 ? ((fbLikes + fbComments) * 100.0 / fbReach) : 0.0;
+        double thRate = thReach > 0 ? ((thLikes + thComments) * 100.0 / thReach) : 0.0;
 
         data.setFacebookReach(fbReach);
         data.setFacebookLikes(fbLikes);
@@ -458,10 +449,8 @@ public class MockDataRepository {
 
         data.setWeeklyEngagement(fbLikes + fbComments + thLikes + thComments);
         data.setTopPerformingPost(dbHelper.getRealTopPerformingPost());
-        data.setWeeklyAiSummary("Hiệu suất tuần này rất khả quan! Kênh Threads đạt tỉ lệ tương tác " +
-                String.format(Locale.US, "%.1f%%", thRate) + " nhờ nội dung ngắn gọn giàu tính thảo luận. Kênh Facebook duy trì " +
-                String.format(Locale.US, "%,d", fbReach) + " lượt Reach.");
-        data.setNextWeekAdvice("Đề xuất tuần tới: Đẩy mạnh 3 bài viết ngắn chủ đề AI Agent trên Threads và bổ sung 1 bài Q&A tương tác cao cho Facebook Page vào tối thứ 5.");
+        data.setWeeklyAiSummary("Hiệu suất tuần này: Tổng Reach Facebook đạt " + fbReach + " và Threads đạt " + thReach + ".");
+        data.setNextWeekAdvice("Đề xuất: Duy trì đăng bài đều đặn trên cả hai kênh.");
 
         List<AnalyticsData.DayMetric> timeline = dbHelper.getAnalyticsHistory();
         data.setWeeklyTimeline(timeline);

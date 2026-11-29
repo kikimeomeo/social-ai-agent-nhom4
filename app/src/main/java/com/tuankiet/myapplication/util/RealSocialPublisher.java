@@ -1388,7 +1388,7 @@ public class RealSocialPublisher {
 
     public static PostMetricsResult fetchRealPostMetricsSync(String postId, SocialPlatform platform, String accessToken) {
         if (accessToken == null || accessToken.trim().isEmpty() || postId == null || postId.trim().isEmpty()) {
-            return new PostMetricsResult(180, 28, 6, 2);
+            return new PostMetricsResult(0, 0, 0, 0);
         }
         String cleanToken = accessToken.trim();
         String cleanPostId = postId.trim();
@@ -1414,7 +1414,7 @@ public class RealSocialPublisher {
                         if (obj.has("shares") && obj.getAsJsonObject("shares").has("count")) {
                             shares = obj.getAsJsonObject("shares").get("count").getAsInt();
                         }
-                        int reach = Math.max(likes + comments + shares + 120, (int) ((likes + comments) * 5.2));
+                        int reach = likes + comments + shares;
                         return new PostMetricsResult(reach, likes, comments, shares);
                     }
                 }
@@ -1427,7 +1427,7 @@ public class RealSocialPublisher {
                         JsonObject obj = JsonParser.parseString(resp.body().string()).getAsJsonObject();
                         int likes = obj.has("like_count") ? obj.get("like_count").getAsInt() : 0;
                         int comments = obj.has("reply_count") ? obj.get("reply_count").getAsInt() : 0;
-                        int reach = Math.max(likes + comments + 80, (int) ((likes + comments) * 4.8));
+                        int reach = likes + comments;
                         return new PostMetricsResult(reach, likes, comments, 0);
                     }
                 }
