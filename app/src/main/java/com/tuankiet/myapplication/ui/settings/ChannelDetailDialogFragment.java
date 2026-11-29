@@ -81,20 +81,20 @@ public class ChannelDetailDialogFragment extends DialogFragment {
 
         if (platform == SocialPlatform.FACEBOOK) {
             binding.ivDetailPlatformIcon.setImageResource(R.drawable.ic_facebook);
-            binding.tvDetailAccountName.setText(target != null ? target.getAccountName() : "AI Tech Vietnam");
-            binding.tvDetailHandle.setText(target != null ? target.getHandle() : "@aitechvn.official");
-            binding.tvCapPublish.setText("✅ Xuất bản bài viết Facebook Page tự động qua Meta Graph API v19.0");
-            binding.tvCapComments.setText("✅ Quét & Đồng bộ bình luận theo thời gian thực (pages_read_engagement)");
-            binding.tvCapReplies.setText("✅ AI Agent tự động phản hồi có kiểm soát (pages_manage_posts)");
+            binding.tvDetailAccountName.setText(target != null ? target.getAccountName() : "Facebook Page");
+            binding.tvDetailHandle.setText(target != null ? target.getHandle() : "Chưa liên kết Page ID");
+            binding.tvCapPublish.setText("✅ Đăng bài Facebook Page tự động qua Meta Graph API v19.0");
+            binding.tvCapComments.setText("✅ Đọc bình luận & theo dõi Mention trên Page (pages_read_engagement)");
+            binding.tvCapReplies.setText("✅ AI Agent tự động trả lời có kiểm soát (pages_manage_posts)");
             binding.tvCapAnalytics.setText("✅ Theo dõi số liệu Reach, Likes, Shares và Biểu đồ tăng trưởng (F7)");
         } else {
             binding.ivDetailPlatformIcon.setImageResource(R.drawable.ic_threads);
-            binding.tvDetailAccountName.setText(target != null ? target.getAccountName() : "AI Tech VN");
-            binding.tvDetailHandle.setText(target != null ? target.getHandle() : "@aitech.vn");
-            binding.tvCapPublish.setText("✅ Xuất bản bài viết Threads Container 2 bước chính thức (Official API v1.0)");
-            binding.tvCapComments.setText("✅ Quét replies tự động mỗi 12 giây (threads_read_replies)");
+            binding.tvDetailAccountName.setText(target != null ? target.getAccountName() : "Meta Threads");
+            binding.tvDetailHandle.setText(target != null ? target.getHandle() : "Chưa liên kết @username");
+            binding.tvCapPublish.setText("✅ Đăng bài Threads Container 2 bước chính thức (Official API v1.0)");
+            binding.tvCapComments.setText("✅ Đọc replies & Mention tự động (threads_read_replies)");
             binding.tvCapReplies.setText("✅ AI Agent tự động trả lời có kiểm soát & chặn tiêu cực (F6)");
-            binding.tvCapAnalytics.setText("✅ Lấy permalink bài viết gốc và đo lường tương tác");
+            binding.tvCapAnalytics.setText("✅ Lấy permalink bài viết gốc và đo lường số liệu tương tác");
         }
 
         boolean isConnected = target != null && target.isConnected();
