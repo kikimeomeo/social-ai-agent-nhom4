@@ -659,6 +659,37 @@ public class AIAgentOrchestrator {
             }
         }
 
+        // 2b. Free Online Visual Layer (Pollinations AI / Wikimedia real photo) when paid image API is unavailable
+        String searchKeywords = VisualImageService.buildSearchKeywords(topic);
+        VisualImageService.VisualSpec onlineSpec = new VisualImageService.VisualSpec(finalImagePrompt, searchKeywords);
+        VisualImageService.ImageResult onlineResult = VisualImageService.generateOrFetchImage(
+                context, httpClient, onlineSpec, topic, safePlatform.getShortName(), variantIndex
+        );
+        if (onlineResult != null && !onlineResult.isFallback
+                && onlineResult.localUri != null && !onlineResult.localUri.trim().isEmpty()) {
+            long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
+            double cost = promptTokens * 0.000004;
+            if (promptTokens > 0) {
+                prefManager.addTokens(promptTokens, cost);
+            }
+            logStepWithDuration(
+                    "Visual Agent (Online Visual)",
+                    "Visual Designer (AI/Stock)",
+                    finalImagePrompt,
+                    onlineResult.promptUsed + " -> " + onlineResult.localUri,
+                    promptTokens,
+                    cost,
+                    durationMs
+            );
+            return new PostIllustrationGenerator.GeneratedIllustration(
+                    onlineResult.localUri,
+                    finalImagePrompt,
+                    "Visual AI • Online",
+                    true,
+                    variantIndex
+            );
+        }
+
         // 3. Fallback: Render high-resolution channel-sized illustration template directly on-device
         PostIllustrationGenerator.GeneratedIllustration templateImg =
                 PostIllustrationGenerator.renderTemplateIllustration(
@@ -806,10 +837,15 @@ public class AIAgentOrchestrator {
     public static final String SYSTEM_PROMPT_COMMENT_AGENT =
             "Bạn là AI Community Analyst chuyên phân loại bình luận và soạn phản hồi an toàn cho Facebook Page và Meta Threads.\n" +
             "Nhiệm vụ:\n" +
-            "1. Phân loại bình luận vào ĐÚNG 1 trong 5 nhóm: QUESTION (Câu hỏi), PRAISE (Khen ngợi), SUGGESTION (Góp ý cải thiện), NEGATIVE (Tiêu cực / phàn nàn / công kích), SPAM (Quảng cáo rác / link lừa đảo).\n" +
+            "1. Phân loại bình luận vào ĐÚNG 1 trong 5 nhóm:\n" +
+            "   - QUESTION: Câu hỏi cần giải đáp hoặc hỏi thông tin.\n" +
+            "   - PRAISE: Khen ngợi, ủng hộ, đồng tình hoặc tương tác tích cực.\n" +
+            "   - SUGGESTION: Góp ý cải thiện, nhận xét nhẹ nhàng/không hợp gu (VD: 'không thích lắm', 'nên sửa...') hoặc bình luận tán gẫu xã giao vô hại (VD: rủ bạn bè vào bình luận).\n" +
+            "   - NEGATIVE: CHỈ dùng khi có thái độ công kích, chửi bới, xúc phạm, tố lừa đảo/đạo nhái hoặc phàn nàn gay gắt gây rủi ro thương hiệu.\n" +
+            "   - SPAM: CHỈ dùng khi thực sự là quảng cáo rác, tuyển CTV, cá độ/vay vốn, rải link lừa đảo hoặc nội dung bot lặp vô nghĩa. KHÔNG gắn SPAM cho bạn bè vào trò chuyện tự nhiên.\n" +
             "2. Xác định is_faq = true CHỈ KHI category là QUESTION và đó là câu hỏi thường gặp đơn giản có thể trả lời rõ ràng từ ngữ cảnh bài viết; đặt false nếu là câu hỏi chuyên sâu, pháp lý, hợp đồng, khiếu nại hoặc mơ hồ.\n" +
             "3. Xác định has_personal_info = true nếu bình luận chứa số điện thoại, email, CCCD/CMND, địa chỉ nhà, số tài khoản hoặc dữ liệu cá nhân nhạy cảm.\n" +
-            "4. Đánh giá confidence (0.0 đến 1.0). Nếu bình luận mơ hồ, mỉa mai, thiếu ngữ cảnh hoặc bạn chưa chắc chắn, đặt confidence < 0.75.\n" +
+            "4. Đánh giá confidence (0.0 đến 1.0). Chỉ đặt confidence < 0.75 khi bình luận thực sự mơ hồ, mỉa mai hoặc quá thiếu ngữ cảnh để xác định ý định.\n" +
             "5. Soạn suggested_reply bằng tiếng Việt ngắn gọn (1-2 câu, đúng ngữ cảnh bài viết, thân thiện, với Threads < 300 ký tự). Nếu SPAM thì suggested_reply là null. Nếu has_personal_info là true thì gợi ý lịch sự mời khách nhắn tin riêng (DM/Inbox), không lặp lại thông tin cá nhân.\n" +
             "CHỈ trả về duy nhất 1 JSON object hợp lệ với cấu trúc:\n" +
             "{\"category\":\"QUESTION|PRAISE|SUGGESTION|NEGATIVE|SPAM\",\"is_faq\":false,\"has_personal_info\":false,\"confidence\":0.92,\"risk_warning\":null,\"suggested_reply\":\"...\"}";
@@ -864,8 +900,15 @@ public class AIAgentOrchestrator {
                 prefManager.addTokens(tokens, tokens * 0.000004);
                 return parsed;
             }
-        } catch (Exception ignored) {
-            // Fallback to deterministic local analyzer below if offline or quota error
+        } catch (Exception ex) {
+            logStep(
+                    "Comment AI Classifier (Fallback)",
+                    "Community AI Agent",
+                    commentText != null ? commentText : "",
+                    "[Fallback cục bộ] " + ex.getMessage(),
+                    0,
+                    0.0
+            );
         }
 
         return CommentSafetyPolicy.analyzeCommentLocally(

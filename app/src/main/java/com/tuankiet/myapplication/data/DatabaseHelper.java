@@ -86,8 +86,6 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "threads_post_url TEXT, " +
                 "publish_error TEXT, " +
                 "retry_count INTEGER DEFAULT 0, " +
-                "content_threads TEXT, " +
-                "target_threads INTEGER DEFAULT 0, " +
                 "published_fb INTEGER DEFAULT 0, " +
                 "published_threads INTEGER DEFAULT 0)");
 
