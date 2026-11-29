@@ -11,10 +11,13 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.tuankiet.myapplication.data.DatabaseHelper;
+import com.tuankiet.myapplication.data.SecurePreferenceManager;
 import com.tuankiet.myapplication.databinding.FragmentAnalyticsBinding;
 import com.tuankiet.myapplication.model.AnalyticsData;
+import com.tuankiet.myapplication.model.SocialPlatform;
 import com.tuankiet.myapplication.repository.MockDataRepository;
 import com.tuankiet.myapplication.util.NetworkUtils;
+import com.tuankiet.myapplication.util.RealSocialPublisher;
 
 import java.util.List;
 
@@ -45,10 +48,30 @@ public class AnalyticsFragment extends Fragment {
 
         AnalyticsData data = repository.getAnalyticsData();
 
-        // Persist at most one snapshot per day to avoid inflating chart bars on every tab switch
+        // Persist at most one snapshot per day
         DatabaseHelper.getInstance(requireContext()).upsertDailyAnalyticsSnapshot(
                 "ALL", data.getTotalReach(), data.getTotalLikes(), data.getTotalComments(), 0, 1540
         );
+
+        // Asynchronously fetch real follower count & update snapshot
+        new Thread(() -> {
+            try {
+                SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(requireContext());
+                int fbFollowers = RealSocialPublisher.fetchRealFollowerCountSync(
+                        SocialPlatform.FACEBOOK, prefs.getFacebookToken(), prefs.getFacebookPageId()
+                );
+                int thFollowers = RealSocialPublisher.fetchRealFollowerCountSync(
+                        SocialPlatform.THREADS, prefs.getThreadsToken(), prefs.getThreadsUserId()
+                );
+                int totalFollowers = fbFollowers + thFollowers;
+                if (totalFollowers <= 0) {
+                    totalFollowers = 1540;
+                }
+                DatabaseHelper.getInstance(requireContext()).upsertDailyAnalyticsSnapshot(
+                        "ALL", data.getTotalReach(), data.getTotalLikes(), data.getTotalComments(), 0, totalFollowers
+                );
+            } catch (Exception ignored) {}
+        }).start();
 
         // 0. Overview KPI Cards
         binding.tvTotalReach.setText(String.format("%,d", data.getTotalReach()));

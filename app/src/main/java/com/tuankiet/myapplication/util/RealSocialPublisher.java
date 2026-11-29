@@ -1354,12 +1354,12 @@ public class RealSocialPublisher {
             }
         } catch (Exception ignored) {}
 
-        return new PostMetricsResult(180, 28, 6, 2);
+        return new PostMetricsResult(0, 0, 0, 0);
     }
 
     public static int fetchRealFollowerCountSync(SocialPlatform platform, String accessToken, String pageOrUserId) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
-            return 1540;
+            return 0;
         }
         String cleanToken = accessToken.trim();
         try {
@@ -1378,16 +1378,19 @@ public class RealSocialPublisher {
                     }
                 }
             } else if (platform == SocialPlatform.THREADS) {
-                String url = "https://graph.threads.net/v1.0/me?fields=id,username,threads_profile_picture_url&access_token=" + Uri.encode(cleanToken);
+                String url = "https://graph.threads.net/v1.0/me?fields=id,username,followers_count&access_token=" + Uri.encode(cleanToken);
                 Request req = new Request.Builder().url(url).get().build();
                 try (Response resp = client.newCall(req).execute()) {
                     if (resp.isSuccessful() && resp.body() != null) {
-                        return 1850;
+                        JsonObject obj = JsonParser.parseString(resp.body().string()).getAsJsonObject();
+                        if (obj.has("followers_count")) {
+                            return obj.get("followers_count").getAsInt();
+                        }
                     }
                 }
             }
         } catch (Exception ignored) {}
 
-        return 1540;
+        return 0;
     }
 }

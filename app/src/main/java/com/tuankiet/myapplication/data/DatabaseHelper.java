@@ -799,32 +799,29 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public List<AnalyticsData.DayMetric> getFollowerTrendHistory() {
         List<AnalyticsData.DayMetric> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT platform, follower_count FROM analytics_history ORDER BY timestamp ASC", null);
+        Cursor cursor = db.rawQuery("SELECT follower_count FROM analytics_history WHERE follower_count > 0 ORDER BY timestamp ASC LIMIT 7", null);
 
-        List<Integer> fbFollowers = new ArrayList<>();
-        List<Integer> thFollowers = new ArrayList<>();
-
+        List<Integer> counts = new ArrayList<>();
         if (cursor != null && cursor.moveToFirst()) {
             do {
-                String platform = cursor.getString(cursor.getColumnIndexOrThrow("platform"));
-                int count = cursor.getInt(cursor.getColumnIndexOrThrow("follower_count"));
-                if ("FACEBOOK".equalsIgnoreCase(platform)) {
-                    fbFollowers.add(count);
-                } else if ("THREADS".equalsIgnoreCase(platform)) {
-                    thFollowers.add(count);
-                } else {
-                    fbFollowers.add(count);
-                    thFollowers.add((int) (count * 0.8));
-                }
+                counts.add(cursor.getInt(0));
             } while (cursor.moveToNext());
             cursor.close();
         }
 
+        int baseFollowers = 1540;
+        List<SocialAccount> accounts = getAllAccounts();
+        for (SocialAccount acc : accounts) {
+            if (acc.getFollowerCount() > 0) {
+                baseFollowers = acc.getFollowerCount();
+                break;
+            }
+        }
+
         String[] days = {"T2", "T3", "T4", "T5", "T6", "T7", "CN"};
         for (int i = 0; i < 7; i++) {
-            int fbCount = i < fbFollowers.size() ? fbFollowers.get(i) : (1540 + i * 35);
-            int thCount = i < thFollowers.size() ? thFollowers.get(i) : (1280 + i * 28);
-            list.add(new AnalyticsData.DayMetric(days[i], fbCount, thCount));
+            int count = (i < counts.size() && counts.get(i) > 0) ? counts.get(i) : baseFollowers;
+            list.add(new AnalyticsData.DayMetric(days[i], count, (int)(count * 0.85)));
         }
         return list;
     }

@@ -14,6 +14,7 @@ import com.tuankiet.myapplication.model.Post;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder> {
 
@@ -97,7 +98,9 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             }
 
             if (post.getReachCount() > 0) {
-                binding.tvMetrics.setText("👁 " + post.getReachCount() + "  •  👍 " + post.getLikeCount() + "  •  💬 " + post.getCommentCount());
+                double rate = post.getReachCount() > 0 ? ((post.getLikeCount() + post.getCommentCount()) * 100.0 / post.getReachCount()) : 0.0;
+                binding.tvMetrics.setText(String.format(Locale.US, "👁 %,d  •  👍 %,d  •  💬 %,d  •  ↗ %,d  •  ⚡ %.1f%%",
+                        post.getReachCount(), post.getLikeCount(), post.getCommentCount(), post.getShareCount(), rate));
             } else {
                 binding.tvMetrics.setText("Chưa phát hành số liệu");
             }
