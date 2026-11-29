@@ -20,6 +20,7 @@ import com.tuankiet.myapplication.data.SecurePreferenceManager;
 import com.tuankiet.myapplication.model.CommentItem;
 import com.tuankiet.myapplication.model.SocialPlatform;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,6 +33,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.FormBody;
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
@@ -1122,43 +1125,104 @@ public class RealSocialPublisher {
         public static PublishResult failure(String errorMessage) {
             return new PublishResult(false, null, null, errorMessage, false);
         }
+
+        public static PublishResult classifyFacebookHttpError(int code, String errBody) {
+            String safeBody = errBody != null ? errBody : "";
+            String lower = safeBody.toLowerCase(Locale.ROOT);
+            if (code == 429 || lower.contains("rate limit") || lower.contains("too many requests") || code >= 500) {
+                return retryable("Facebook API giới hạn tần suất hoặc máy chủ bận (HTTP " + code + "): " + safeBody);
+            } else if (code == 401 || code == 403 || safeBody.contains("OAuthException") || lower.contains("permission")) {
+                return failure("Lỗi xác thực Facebook (HTTP " + code + "): Token hết hạn hoặc thiếu quyền. " + safeBody);
+            } else if (lower.contains("policy") || lower.contains("violation") || lower.contains("blocked")) {
+                return failure("Nội dung vi phạm chính sách của Facebook: " + safeBody);
+            } else {
+                return failure("Meta Graph API từ chối (HTTP " + code + "): " + safeBody);
+            }
+        }
+
+        public static PublishResult classifyThreadsHttpError(int code, String errBody) {
+            String safeBody = errBody != null ? errBody : "";
+            String lower = safeBody.toLowerCase(Locale.ROOT);
+            if (code == 429 || lower.contains("rate limit") || lower.contains("too many requests") || code >= 500) {
+                return retryable("Lỗi kết nối máy chủ Threads (HTTP " + code + "): " + safeBody);
+            } else if (safeBody.contains("threads_content_publish") || code == 401 || code == 403 || safeBody.contains("OAuthException")) {
+                return failure("Thiếu quyền 'threads_content_publish' hoặc Token không hợp lệ (HTTP " + code + "): " + safeBody);
+            } else if (lower.contains("policy") || lower.contains("violation") || lower.contains("blocked")) {
+                return failure("Nội dung vi phạm chính sách của Threads: " + safeBody);
+            } else {
+                return failure("Threads API từ chối (HTTP " + code + "): " + safeBody);
+            }
+        }
+    }
+
+    public static PublishResult classifyFacebookHttpError(int code, String errBody) {
+        return PublishResult.classifyFacebookHttpError(code, errBody);
+    }
+
+    public static PublishResult classifyThreadsHttpError(int code, String errBody) {
+        return PublishResult.classifyThreadsHttpError(code, errBody);
     }
 
     public static PublishResult postToFacebookPageSync(String pageId, String pageAccessToken, String message) {
+        return postToFacebookPageSync(pageId, pageAccessToken, message, null);
+    }
+
+    public static PublishResult postToFacebookPageSync(String pageId, String pageAccessToken, String message, String imageUrl) {
         if (pageId == null || pageId.trim().isEmpty() || pageAccessToken == null || pageAccessToken.trim().isEmpty()) {
             return PublishResult.failure("Thiếu Page ID hoặc Facebook Page Access Token!");
         }
 
-        String url = "https://graph.facebook.com/v19.0/" + pageId.trim() + "/feed";
-        RequestBody body = new FormBody.Builder()
-                .add("message", message != null ? message : "")
-                .add("access_token", pageAccessToken.trim())
-                .build();
+        String cleanPageId = pageId.trim();
+        String cleanToken = pageAccessToken.trim();
+        String safeMsg = message != null ? message : "";
+        String cleanImg = imageUrl != null ? imageUrl.trim() : "";
 
-        Request request = new Request.Builder()
-                .url(url)
-                .post(body)
-                .build();
+        Request request = null;
+        if (cleanImg.startsWith("http://") || cleanImg.startsWith("https://")) {
+            String photoUrl = "https://graph.facebook.com/v19.0/" + cleanPageId + "/photos";
+            RequestBody body = new FormBody.Builder()
+                    .add("url", cleanImg)
+                    .add("caption", safeMsg)
+                    .add("access_token", cleanToken)
+                    .build();
+            request = new Request.Builder().url(photoUrl).post(body).build();
+        } else if (!cleanImg.isEmpty()) {
+            File localFile = resolveLocalImageFile(cleanImg);
+            if (localFile != null && localFile.exists() && localFile.isFile()) {
+                String photoUrl = "https://graph.facebook.com/v19.0/" + cleanPageId + "/photos";
+                MediaType mediaType = MediaType.parse("image/jpeg");
+                MultipartBody multipartBody = new MultipartBody.Builder()
+                        .setType(MultipartBody.FORM)
+                        .addFormDataPart("caption", safeMsg)
+                        .addFormDataPart("access_token", cleanToken)
+                        .addFormDataPart("source", localFile.getName(), RequestBody.create(localFile, mediaType))
+                        .build();
+                request = new Request.Builder().url(photoUrl).post(multipartBody).build();
+            }
+        }
+
+        if (request == null) {
+            String url = "https://graph.facebook.com/v19.0/" + cleanPageId + "/feed";
+            RequestBody body = new FormBody.Builder()
+                    .add("message", safeMsg)
+                    .add("access_token", cleanToken)
+                    .build();
+            request = new Request.Builder().url(url).post(body).build();
+        }
 
         try (Response response = client.newCall(request).execute()) {
             if (response.isSuccessful() && response.body() != null) {
                 String json = response.body().string();
                 JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
-                String postId = obj.has("id") ? obj.get("id").getAsString() : "";
+                String postId = obj.has("post_id")
+                        ? obj.get("post_id").getAsString()
+                        : (obj.has("id") ? obj.get("id").getAsString() : "");
                 String postUrl = "https://www.facebook.com/" + postId;
                 return PublishResult.success(postUrl, postId);
             } else {
                 int code = response.code();
                 String errBody = response.body() != null ? response.body().string() : "";
-                if (code == 429 || errBody.contains("rate limit") || errBody.contains("too many requests") || code >= 500) {
-                    return PublishResult.retryable("Facebook API giới hạn tần suất hoặc máy chủ bận (HTTP " + code + "): " + errBody);
-                } else if (code == 401 || code == 403 || errBody.contains("OAuthException") || errBody.contains("permission")) {
-                    return PublishResult.failure("Lỗi xác thực Facebook (HTTP " + code + "): Token hết hạn hoặc thiếu quyền. " + errBody);
-                } else if (errBody.contains("policy") || errBody.contains("violation") || errBody.contains("blocked")) {
-                    return PublishResult.failure("Nội dung vi phạm chính sách của Facebook: " + errBody);
-                } else {
-                    return PublishResult.failure("Meta Graph API từ chối (HTTP " + code + "): " + errBody);
-                }
+                return classifyFacebookHttpError(code, errBody);
             }
         } catch (IOException e) {
             return PublishResult.retryable("Lỗi kết nối mạng khi đăng lên Facebook: " + e.getMessage());
@@ -1167,7 +1231,23 @@ public class RealSocialPublisher {
         }
     }
 
+    private static File resolveLocalImageFile(String imageUriOrPath) {
+        if (imageUriOrPath == null || imageUriOrPath.trim().isEmpty()) return null;
+        if (imageUriOrPath.startsWith("file://")) {
+            String path = Uri.parse(imageUriOrPath).getPath();
+            return path != null ? new File(path) : null;
+        }
+        if (imageUriOrPath.startsWith("/")) {
+            return new File(imageUriOrPath);
+        }
+        return null;
+    }
+
     public static PublishResult postToThreadsSync(String threadsUserId, String accessToken, String text) {
+        return postToThreadsSync(threadsUserId, accessToken, text, null);
+    }
+
+    public static PublishResult postToThreadsSync(String threadsUserId, String accessToken, String text, String imageUrl) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
             return PublishResult.failure("Thiếu Threads Access Token!");
         }
@@ -1202,11 +1282,17 @@ public class RealSocialPublisher {
             }
 
             String createUrl = "https://graph.threads.net/v1.0/" + userId + "/threads";
-            RequestBody formBody = new FormBody.Builder()
-                    .add("media_type", "TEXT")
+            FormBody.Builder formBuilder = new FormBody.Builder()
                     .add("text", safeText)
-                    .add("access_token", cleanToken)
-                    .build();
+                    .add("access_token", cleanToken);
+            String cleanImg = imageUrl != null ? imageUrl.trim() : "";
+            if (cleanImg.startsWith("http://") || cleanImg.startsWith("https://")) {
+                formBuilder.add("media_type", "IMAGE")
+                        .add("image_url", cleanImg);
+            } else {
+                formBuilder.add("media_type", "TEXT");
+            }
+            RequestBody formBody = formBuilder.build();
             Request createReq = new Request.Builder().url(createUrl).post(formBody).build();
 
             String creationId;
@@ -1221,13 +1307,7 @@ public class RealSocialPublisher {
                 } else {
                     int code = createResp.code();
                     String err = createResp.body() != null ? createResp.body().string() : "";
-                    if (code == 429 || code >= 500) {
-                        return PublishResult.retryable("Lỗi kết nối máy chủ Threads khi tạo container (HTTP " + code + "): " + err);
-                    } else if (err.contains("threads_content_publish") || code == 401 || code == 403) {
-                        return PublishResult.failure("Thiếu quyền 'threads_content_publish' hoặc Token không hợp lệ: " + err);
-                    } else {
-                        return PublishResult.failure("Threads API từ chối tạo bài viết (HTTP " + code + "): " + err);
-                    }
+                    return classifyThreadsHttpError(code, err);
                 }
             }
 

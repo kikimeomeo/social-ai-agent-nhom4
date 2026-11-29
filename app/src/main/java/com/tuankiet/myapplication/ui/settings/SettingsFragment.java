@@ -106,7 +106,14 @@ public class SettingsFragment extends Fragment {
         // 1. Accounts
         refreshAccountDisplay();
 
-        // 1.1 Threads Token
+        // 1.1 Facebook & Threads Tokens
+        String fbToken = prefManager.getFacebookToken();
+        if (fbToken != null && !fbToken.isEmpty()) {
+            binding.etSettingsFbToken.setText(fbToken);
+        } else {
+            binding.etSettingsFbToken.setText("");
+        }
+
         String threadsToken = prefManager.getThreadsToken();
         if (threadsToken != null && !threadsToken.isEmpty()) {
             binding.etSettingsThreadsToken.setText(threadsToken);
@@ -224,6 +231,33 @@ public class SettingsFragment extends Fragment {
             OAuthManager.getInstance(requireContext()).launchOAuth(requireActivity(), SocialPlatform.FACEBOOK);
         });
 
+        binding.btnSaveFbToken.setOnClickListener(v -> {
+            String token = binding.etSettingsFbToken.getText() != null ?
+                    binding.etSettingsFbToken.getText().toString().trim() : "";
+            if (token.isEmpty()) {
+                Toast.makeText(getContext(), "Vui lòng nhập Facebook Page / User Token!", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Toast.makeText(getContext(), "Đang xác thực Facebook Token...", Toast.LENGTH_SHORT).show();
+            OAuthManager.getInstance(requireContext()).connectFacebookWithToken("", token, new OAuthManager.OAuthCallback() {
+                @Override
+                public void onSuccess(SocialPlatform platform, String message) {
+                    if (isAdded()) {
+                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                        refreshAccountDisplay();
+                    }
+                }
+
+                @Override
+                public void onError(String errorMessage) {
+                    if (isAdded()) {
+                        Toast.makeText(getContext(), errorMessage, Toast.LENGTH_LONG).show();
+                        refreshAccountDisplay();
+                    }
+                }
+            });
+        });
+
         binding.btnRefreshFbToken.setOnClickListener(v -> {
             Toast.makeText(getContext(), "Đang kiểm tra kết nối Facebook Page...", Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).checkAndRefreshTokenIfNeeded(SocialPlatform.FACEBOOK, new OAuthManager.OAuthCallback() {
@@ -247,7 +281,8 @@ public class SettingsFragment extends Fragment {
 
         binding.btnDisconnectFb.setOnClickListener(v -> {
             OAuthManager.getInstance(requireContext()).disconnectChannel(SocialPlatform.FACEBOOK);
-            Toast.makeText(getContext(), "Đã ngắt kết nối Facebook Page.", Toast.LENGTH_SHORT).show();
+            binding.etSettingsFbToken.setText("");
+            Toast.makeText(getContext(), "Đã ngắt kết nối và xoá Facebook Token.", Toast.LENGTH_SHORT).show();
             refreshAccountDisplay();
         });
 
@@ -397,9 +432,17 @@ public class SettingsFragment extends Fragment {
                 if (acc.isConnected()) {
                     binding.tvSettingsFbDesc.setText("● Đã kết nối • " + acc.getAccountName());
                     binding.tvSettingsFbDesc.setTextColor(getResources().getColor(R.color.status_green));
+                    String fbToken = prefManager.getFacebookToken();
+                    if (fbToken != null && !fbToken.isEmpty() && binding.etSettingsFbToken.getText().toString().isEmpty()) {
+                        binding.etSettingsFbToken.setText(fbToken);
+                    }
                 } else {
-                    binding.tvSettingsFbDesc.setText("○ Chưa kết nối");
-                    binding.tvSettingsFbDesc.setTextColor(getResources().getColor(R.color.text_muted));
+                    String msg = (acc.getStatusMessage() != null && acc.getStatusMessage().contains("hết hạn"))
+                            ? "○ Token hết hạn • Cần kết nối lại"
+                            : "○ Chưa kết nối";
+                    binding.tvSettingsFbDesc.setText(msg);
+                    binding.tvSettingsFbDesc.setTextColor(getResources().getColor(
+                            msg.contains("hết hạn") ? R.color.status_red : R.color.text_muted));
                 }
             } else if (acc.getPlatform() == SocialPlatform.THREADS) {
                 if (acc.isConnected()) {
