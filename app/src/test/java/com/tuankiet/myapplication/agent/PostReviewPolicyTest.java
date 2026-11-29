@@ -143,12 +143,104 @@ public class PostReviewPolicyTest {
                 "Liên hệ ngay số 0912345678 hoặc email admin@company.vn để nhận tài liệu."
         );
         assertTrue(piiCheck.hasWarning);
+        assertTrue(piiCheck.isHighRisk());
+        assertEquals(PostReviewPolicy.SEVERITY_DANGER, piiCheck.severity);
         assertTrue(piiCheck.warningMessage.contains("PII"));
 
         PostReviewPolicy.SafetyCheckResult scamCheck = PostReviewPolicy.checkPostSafety(
                 "Tham gia ngay khóa học làm giàu cấp tốc cam kết 100% lợi nhuận!"
         );
         assertTrue(scamCheck.hasWarning);
+        assertTrue(scamCheck.isHighRisk());
+        assertEquals(PostReviewPolicy.SEVERITY_DANGER, scamCheck.severity);
+    }
+
+    @Test
+    public void safetyPreCheck_distinguishesYellowWarningFromRedDangerAndCleanText() {
+        // 1. Unsourced statistics -> Yellow warning (SEVERITY_WARNING)
+        PostReviewPolicy.SafetyCheckResult unsourcedStats = PostReviewPolicy.checkPostSafety(
+                "87% doanh nghiệp áp dụng AI tăng 250% hiệu suất trong năm nay."
+        );
+        assertTrue(unsourcedStats.hasWarning);
+        assertFalse(unsourcedStats.isHighRisk());
+        assertEquals(PostReviewPolicy.SEVERITY_WARNING, unsourcedStats.severity);
+
+        // 2. Properly cited statistics -> No warning (SEVERITY_NONE)
+        PostReviewPolicy.SafetyCheckResult citedStats = PostReviewPolicy.checkPostSafety(
+                "Theo báo cáo năm 2026 (nguồn: McKinsey Digital), 87% doanh nghiệp đã thử nghiệm AI."
+        );
+        assertFalse(citedStats.hasWarning);
+        assertEquals(PostReviewPolicy.SEVERITY_NONE, citedStats.severity);
+
+        // 3. Profanity / offensive language -> Red danger (SEVERITY_DANGER)
+        PostReviewPolicy.SafetyCheckResult profanityCheck = PostReviewPolicy.checkPostSafety(
+                "Nội dung rác rưởi và ngu xuẩn không thể chấp nhận."
+        );
+        assertTrue(profanityCheck.hasWarning);
+        assertTrue(profanityCheck.isHighRisk());
+        assertEquals(PostReviewPolicy.SEVERITY_DANGER, profanityCheck.severity);
+    }
+
+    @Test
+    public void charCounter_enforcesNearLimitThresholdsAndNullSafetyAcrossPlatforms() {
+        PostReviewPolicy.CharCountResult nullFb = PostReviewPolicy.evaluateCharCount(null, SocialPlatform.FACEBOOK);
+        assertEquals(0, nullFb.count);
+        assertTrue(nullFb.isEmpty);
+        assertFalse(nullFb.isNearLimit);
+        assertFalse(nullFb.isOverLimit);
+
+        // Threads near-limit starts at 90% of 500 = 450 chars
+        PostReviewPolicy.CharCountResult threads449 = PostReviewPolicy.evaluateCharCount(repeatChar('t', 449), SocialPlatform.THREADS);
+        assertFalse(threads449.isNearLimit);
+        assertFalse(threads449.isOverLimit);
+
+        PostReviewPolicy.CharCountResult threads450 = PostReviewPolicy.evaluateCharCount(repeatChar('t', 450), SocialPlatform.THREADS);
+        assertTrue(threads450.isNearLimit);
+        assertFalse(threads450.isOverLimit);
+        assertEquals(50, threads450.remaining);
+
+        // Facebook near-limit starts at floor(63206 * 0.90) = 56885 chars
+        PostReviewPolicy.CharCountResult fbNear = PostReviewPolicy.evaluateCharCount(repeatChar('f', 56885), SocialPlatform.FACEBOOK);
+        assertTrue(fbNear.isNearLimit);
+        assertFalse(fbNear.isOverLimit);
+    }
+
+    @Test
+    public void hookOptions_generatesParsesThreeDistinctStylesAndReplacesOpeningHookSafely() {
+        java.util.List<PostReviewPolicy.HookOption> demoHooks = PostReviewPolicy.generateDemoHookOptions(
+                "On-Device AI trên Android",
+                "Mở đầu cũ đơn điệu.\n\nThân bài phân tích 3 lợi ích cốt lõi.\n#Android #AI",
+                SocialPlatform.THREADS,
+                "Tiếng Việt"
+        );
+        assertEquals(3, demoHooks.size());
+        assertEquals(PostReviewPolicy.HOOK_STYLE_SHOCK, demoHooks.get(0).styleCode);
+        assertEquals(PostReviewPolicy.HOOK_STYLE_QUESTION, demoHooks.get(1).styleCode);
+        assertEquals(PostReviewPolicy.HOOK_STYLE_DATA, demoHooks.get(2).styleCode);
+
+        String llmJson = "```json\n" +
+                "{\n" +
+                "  \"shock\": \"⚡ Đừng viết thêm 1 dòng code AI nào trước khi biết điều này!\",\n" +
+                "  \"question\": \"❓ Vì sao ứng dụng AI của bạn ngốn pin gấp 3 lần bình thường?\",\n" +
+                "  \"data\": \"📊 Theo Google I/O (nguồn: Android Dev), chạy model cục bộ giảm 60% độ trễ.\"\n" +
+                "}\n" +
+                "```";
+        java.util.List<PostReviewPolicy.HookOption> parsed = PostReviewPolicy.parseHookOptionsOutput(
+                llmJson, "On-Device AI", "Nội dung gốc", SocialPlatform.FACEBOOK, "Tiếng Việt"
+        );
+        assertEquals(3, parsed.size());
+        assertTrue(parsed.get(0).hookText.contains("Đừng viết thêm"));
+        assertTrue(parsed.get(1).hookText.contains("Vì sao"));
+        assertTrue(parsed.get(2).hookText.contains("60%"));
+
+        String originalPost = "Mở đầu cũ đơn điệu.\n\nThân bài phân tích 3 lợi ích cốt lõi.\n#Android #AI";
+        String replaced = PostReviewPolicy.applyHookToPost(
+                originalPost, parsed.get(1).hookText, SocialPlatform.THREADS
+        );
+        assertTrue(replaced.startsWith(parsed.get(1).hookText));
+        assertFalse(replaced.contains("Mở đầu cũ đơn điệu."));
+        assertTrue(replaced.contains("Thân bài phân tích 3 lợi ích cốt lõi."));
+        assertTrue(PostReviewPolicy.countCharacters(replaced) <= PostReviewPolicy.THREADS_CHAR_LIMIT);
     }
 
     // --- 3. Real LLM Rewrite Prompting, Output Sanitization & Partial-Section Replacement ---

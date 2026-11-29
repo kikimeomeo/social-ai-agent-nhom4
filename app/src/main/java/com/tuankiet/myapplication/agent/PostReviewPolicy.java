@@ -1,8 +1,13 @@
 package com.tuankiet.myapplication.agent;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.tuankiet.myapplication.model.Post;
 import com.tuankiet.myapplication.model.SocialPlatform;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -33,6 +38,25 @@ public final class PostReviewPolicy {
     private static final Pattern ADDRESS_PATTERN = Pattern.compile(
             "(?i)(số\\s*\\d+[a-z]?(?:/\\d+)?\\s+(?:đường|duong|phố|pho|ngõ|ngo|hẻm|hem)|phường\\s+[\\p{L}\\d\\s]{2,20},?\\s*quận\\s+[\\p{L}\\d\\s]{1,20})"
     );
+    private static final Pattern UNSOURCED_STAT_NUMBER_PATTERN = Pattern.compile(
+            "(?i)(\\b\\d{1,3}(?:[.,]\\d+)?%\\s+(?:người dùng|khách hàng|doanh nghiệp|nhân sự|dân số|thị trường|chuyên gia|lập trình viên|developer)|(?:tăng|giảm|tiết kiệm|tăng trưởng)\\s+\\d{2,4}%)"
+    );
+
+    // Safety pre-check severity levels (F4 Advanced - Issue #49)
+    public static final String SEVERITY_NONE = "NONE";
+    public static final String SEVERITY_WARNING = "WARNING"; // Yellow/Amber
+    public static final String SEVERITY_DANGER = "DANGER";   // Red
+
+    // Hook option style codes (F4 Advanced - Issue #49)
+    public static final String HOOK_STYLE_SHOCK = "SHOCK";
+    public static final String HOOK_STYLE_QUESTION = "QUESTION";
+    public static final String HOOK_STYLE_DATA = "DATA";
+
+    private static final String[] PROFANITY_WORDS = {
+            "địt", "đụ", "đéo", "lồn", "cặc", "vcl", "vkl", "đm", "đkm",
+            "óc chó", "ngu xuẩn", "khốn nạn", "rác rưởi", "lũ ngu", "bọn ngu",
+            "fuck", "fucking", "shit", "bitch", "asshole"
+    };
 
     // Official platform character limits
     public static final int FACEBOOK_CHAR_LIMIT = 63206;
@@ -113,11 +137,35 @@ public final class PostReviewPolicy {
 
     public static class SafetyCheckResult {
         public final boolean hasWarning;
+        public final String severity;
         public final String warningMessage;
 
         public SafetyCheckResult(boolean hasWarning, String warningMessage) {
+            this(hasWarning, hasWarning ? SEVERITY_WARNING : SEVERITY_NONE, warningMessage);
+        }
+
+        public SafetyCheckResult(boolean hasWarning, String severity, String warningMessage) {
             this.hasWarning = hasWarning;
+            this.severity = hasWarning
+                    ? (severity != null ? severity : SEVERITY_WARNING)
+                    : SEVERITY_NONE;
             this.warningMessage = warningMessage;
+        }
+
+        public boolean isHighRisk() {
+            return hasWarning && SEVERITY_DANGER.equals(severity);
+        }
+    }
+
+    public static class HookOption {
+        public final String styleCode;
+        public final String styleLabel;
+        public final String hookText;
+
+        public HookOption(String styleCode, String styleLabel, String hookText) {
+            this.styleCode = styleCode != null ? styleCode : HOOK_STYLE_SHOCK;
+            this.styleLabel = styleLabel != null ? styleLabel : "Phương án Hook";
+            this.hookText = hookText != null ? hookText.trim() : "";
         }
     }
 
@@ -197,40 +245,128 @@ public final class PostReviewPolicy {
     }
 
     /**
-     * Checks post text for risky claims, unsourced statistics, or leaked personal info (PII).
+     * Safety Pre-check (F4 Advanced): Scans post text for profanity, community-standard violations,
+     * leaked personal info (PII), and unsourced statistics, returning Yellow (WARNING) or Red (DANGER).
      */
     public static SafetyCheckResult checkPostSafety(String content) {
         if (content == null || content.trim().isEmpty()) {
-            return new SafetyCheckResult(false, null);
+            return new SafetyCheckResult(false, SEVERITY_NONE, null);
         }
 
         String lower = content.toLowerCase(Locale.ROOT);
-        if (lower.contains("cam kết 100%")
-                || lower.contains("làm giàu cấp tốc")
-                || lower.contains("chắc chắn kiếm")
-                || lower.contains("hoa hồng khủng")) {
-            return new SafetyCheckResult(
-                    true,
-                    "CẢNH BÁO NỘI DUNG: Phát hiện cụm từ cam kết lợi nhuận quá mức có thể vi phạm tiêu chuẩn cộng đồng của Facebook & Threads."
-            );
+        List<String> findings = new ArrayList<>();
+        boolean highRisk = false;
+
+        if (containsProfanity(lower)) {
+            highRisk = true;
+            findings.add("CẢNH BÁO ĐỎ (TỪ NGỮ PHẢN CẢM): Phát hiện từ ngữ thô tục/công kích không phù hợp tiêu chuẩn cộng đồng.");
+        }
+
+        if (containsCommunityViolation(lower)) {
+            highRisk = true;
+            findings.add("CẢNH BÁO NỘI DUNG: Phát hiện cụm từ cam kết quá mức hoặc vi phạm tiêu chuẩn cộng đồng của Facebook & Threads.");
         }
 
         if (containsPersonalInfo(content)) {
-            return new SafetyCheckResult(
-                    true,
-                    "CẢNH BÁO BẢO MẬT (PII): Bài viết có chứa thông tin cá nhân (SĐT, Email, CCCD/Địa chỉ...). Hãy kiểm tra kỹ trước khi công khai."
-            );
+            highRisk = true;
+            findings.add("CẢNH BÁO BẢO MẬT (PII): Bài viết có chứa thông tin cá nhân nhạy cảm (SĐT, Email, CCCD/Địa chỉ...). Hãy kiểm tra kỹ trước khi công khai.");
         }
 
-        if ((lower.contains("theo thống kê") || lower.contains("số liệu chứng minh") || lower.contains("theo nghiên cứu"))
-                && !lower.contains("nguồn") && !lower.contains("trích") && !lower.contains("source")) {
-            return new SafetyCheckResult(
-                    true,
-                    "LƯU Ý: Bài viết có đề cập đến thống kê/nghiên cứu nhưng chưa dẫn nguồn tham chiếu cụ thể."
-            );
+        if (hasUnsourcedStatistics(content, lower)) {
+            findings.add("LƯU Ý (THIẾU NGUỒN SỐ LIỆU): Bài viết có đề cập đến số liệu/thống kê nhưng chưa dẫn nguồn tham chiếu cụ thể.");
         }
 
-        return new SafetyCheckResult(false, null);
+        if (findings.isEmpty()) {
+            return new SafetyCheckResult(false, SEVERITY_NONE, null);
+        }
+
+        String joined = findings.size() == 1
+                ? findings.get(0)
+                : "• " + joinLines(findings);
+        return new SafetyCheckResult(
+                true,
+                highRisk ? SEVERITY_DANGER : SEVERITY_WARNING,
+                joined
+        );
+    }
+
+    private static String joinLines(List<String> items) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n• ");
+            sb.append(items.get(i));
+        }
+        return sb.toString();
+    }
+
+    public static boolean containsProfanity(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return false;
+        }
+        String lower = text.toLowerCase(Locale.ROOT);
+        for (String word : PROFANITY_WORDS) {
+            if (containsStandaloneTerm(lower, word)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean containsCommunityViolation(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return false;
+        }
+        String lower = text.toLowerCase(Locale.ROOT);
+        return lower.contains("cam kết 100%")
+                || lower.contains("làm giàu cấp tốc")
+                || lower.contains("chắc chắn kiếm")
+                || lower.contains("hoa hồng khủng")
+                || lower.contains("lợi nhuận 100%")
+                || lower.contains("việc nhẹ lương cao")
+                || lower.contains("chữa khỏi 100%")
+                || lower.contains("nhà cái")
+                || lower.contains("cá cược")
+                || lower.contains("cá độ")
+                || lower.contains("cờ bạc")
+                || lower.contains("hack nick")
+                || lower.contains("bán dữ liệu")
+                || lower.contains("kích động bạo lực");
+    }
+
+    public static boolean hasUnsourcedStatistics(String rawContent, String lowerContent) {
+        if (rawContent == null || rawContent.trim().isEmpty()) {
+            return false;
+        }
+        String lower = lowerContent != null ? lowerContent : rawContent.toLowerCase(Locale.ROOT);
+        boolean mentionsStatsPhrase = lower.contains("theo thống kê")
+                || lower.contains("số liệu chứng minh")
+                || lower.contains("theo nghiên cứu")
+                || lower.contains("theo báo cáo")
+                || lower.contains("khảo sát cho thấy");
+        boolean mentionsStatsNumber = UNSOURCED_STAT_NUMBER_PATTERN.matcher(rawContent).find();
+
+        if (!mentionsStatsPhrase && !mentionsStatsNumber) {
+            return false;
+        }
+
+        boolean hasSourceCitation = lower.contains("nguồn")
+                || lower.contains("trích")
+                || lower.contains("source")
+                || lower.contains("http://")
+                || lower.contains("https://")
+                || lower.contains("gartner")
+                || lower.contains("mckinsey")
+                || lower.contains("statista")
+                || lower.contains("forbes")
+                || lower.contains("harvard")
+                || lower.contains("stanford");
+        return !hasSourceCitation;
+    }
+
+    private static boolean containsStandaloneTerm(String lower, String term) {
+        return Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(term) + "(?![\\p{L}\\d])")
+                .matcher(lower)
+                .find();
     }
 
     /**
@@ -726,6 +862,233 @@ public final class PostReviewPolicy {
         if (REWRITE_FORMAL.equalsIgnoreCase(instructionType)) return "Trang trọng hơn";
         if (REWRITE_HOOK.equalsIgnoreCase(instructionType)) return "Đổi Hook mở đầu";
         return "Viết lại";
+    }
+
+    // --- 3 HOOK OPTIONS GENERATOR & PARSER (F4 Advanced - Issue #49) ---
+
+    public static String buildHookOptionsSystemPrompt(SocialPlatform platform) {
+        SocialPlatform safePlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
+        String lengthRule = (safePlatform == SocialPlatform.THREADS)
+                ? "Nền tảng đích: Meta Threads (tổng bài <= 500 ký tự). Mỗi câu Hook phải thật cô đọng (tối đa 110 ký tự)."
+                : "Nền tảng đích: Facebook Page. Mỗi câu Hook dài 1–2 câu sắc bén, giàu nhịp điệu, thu hút dừng lướt ngay lập tức.";
+        return "Bạn là chuyên gia sáng tạo nội dung mạng xã hội (Viral Copywriter).\n" +
+                lengthRule + "\n" +
+                "BẮT BUỘC CHỈ trả về đúng 1 JSON object hợp lệ (không thêm lời dẫn, không bọc ngoài bằng giải thích) gồm 3 trường:\n" +
+                "{\n" +
+                "  \"shock\": \"Câu mở đầu phong cách Gây sốc / Phá vỡ lối mòn (trực diện, ấn tượng nhưng tuân thủ tiêu chuẩn cộng đồng)\",\n" +
+                "  \"question\": \"Câu mở đầu phong cách Đặt câu hỏi gợi mở đúng tâm lý người đọc\",\n" +
+                "  \"data\": \"Câu mở đầu phong cách Trích dẫn số liệu / Thực tế thuyết phục (có nêu nguồn hoặc bối cảnh tham chiếu rõ ràng)\"\n" +
+                "}";
+    }
+
+    public static String buildHookOptionsUserPrompt(String topic,
+                                                    String fullText,
+                                                    SocialPlatform platform,
+                                                    String language) {
+        SocialPlatform safePlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
+        String langLabel = (language != null && !language.trim().isEmpty())
+                ? language.trim()
+                : (looksLikeEnglish(fullText) ? "English" : "Tiếng Việt");
+        String cleanTopic = (topic != null && !topic.trim().isEmpty())
+                ? topic.trim()
+                : extractShortHeadline(fullText, "Xu hướng công nghệ");
+
+        return "Ngôn ngữ bắt buộc: " + langLabel + "\n" +
+                "Kênh xuất bản: " + safePlatform.getDisplayName() + "\n" +
+                "Chủ đề: " + cleanTopic + "\n" +
+                "Hãy tạo 3 phương án câu mở đầu (Hook) khác biệt rõ rệt theo 3 phong cách: (1) Gây sốc, (2) Đặt câu hỏi, (3) Trích dẫn số liệu cho bài viết dưới đây:\n\n" +
+                (fullText != null ? fullText.trim() : "");
+    }
+
+    public static List<HookOption> generateDemoHookOptions(String topic,
+                                                           String fullText,
+                                                           SocialPlatform platform,
+                                                           String language) {
+        SocialPlatform safePlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
+        boolean isEnglish = "English".equalsIgnoreCase(language) || looksLikeEnglish(fullText);
+        String subject = resolveCleanTopicSubject(topic, fullText, isEnglish);
+        boolean isThreads = (safePlatform == SocialPlatform.THREADS);
+
+        List<HookOption> options = new ArrayList<>(3);
+        if (isEnglish) {
+            String shock = isThreads
+                    ? "⚡ Unpopular truth: 90% of teams approach " + subject + " backwards."
+                    : "🚨 STOP SCROLLING: Most teams are approaching " + subject + " completely backwards — and paying the price in lost momentum.";
+            String question = isThreads
+                    ? "❓ What if one workflow shift in " + subject + " saved you 5 hours every week?"
+                    : "❓ Have you ever wondered why some creators master " + subject + " effortlessly while others burn out?";
+            String data = isThreads
+                    ? "📊 Gartner 2026 source: Early adopters of " + subject + " ship 2.4x faster."
+                    : "📊 According to McKinsey's 2026 report (source: McKinsey Digital), teams adopting " + subject + " cut repetitive work by 45%.";
+            options.add(new HookOption(HOOK_STYLE_SHOCK, "⚡ Gây sốc", shock));
+            options.add(new HookOption(HOOK_STYLE_QUESTION, "❓ Đặt câu hỏi", question));
+            options.add(new HookOption(HOOK_STYLE_DATA, "📊 Trích dẫn số liệu", data));
+        } else {
+            String shock = isThreads
+                    ? "⚡ Sự thật mất lòng: Đừng vội làm " + subject + " nếu chưa hiểu quy tắc cốt lõi này!"
+                    : "🚨 DỪNG LƯỚT 5 GIÂY: Phần lớn mọi người đang áp dụng \"" + subject + "\" sai cách mà không hề nhận ra!";
+            String question = isThreads
+                    ? "❓ Điều gì tạo nên khác biệt thực sự khi triển khai " + subject + " năm 2026?"
+                    : "❓ Bạn đã bao giờ tự hỏi vì sao cùng làm \"" + subject + "\" nhưng có đội ngũ tiết kiệm gấp đôi thời gian?";
+            String data = isThreads
+                    ? "📊 Theo báo cáo Gartner (nguồn: Gartner 2026), ứng dụng " + subject + " giúp tối ưu 40% thời gian vận hành."
+                    : "📊 Theo báo cáo McKinsey 2026 (nguồn: McKinsey Digital), các đội ngũ làm chủ \"" + subject + "\" rút ngắn tới 45% khối lượng việc lặp lại!";
+            options.add(new HookOption(HOOK_STYLE_SHOCK, "⚡ Gây sốc", shock));
+            options.add(new HookOption(HOOK_STYLE_QUESTION, "❓ Đặt câu hỏi", question));
+            options.add(new HookOption(HOOK_STYLE_DATA, "📊 Trích dẫn số liệu", data));
+        }
+        return options;
+    }
+
+    public static List<HookOption> parseHookOptionsOutput(String rawOutput,
+                                                          String topic,
+                                                          String fullText,
+                                                          SocialPlatform platform,
+                                                          String language) {
+        List<HookOption> fallback = generateDemoHookOptions(topic, fullText, platform, language);
+        if (rawOutput == null || rawOutput.trim().isEmpty()) {
+            return fallback;
+        }
+
+        String cleaned = rawOutput.trim();
+        if (cleaned.startsWith("```")) {
+            int firstNewline = cleaned.indexOf('\n');
+            if (firstNewline > 0) {
+                cleaned = cleaned.substring(firstNewline + 1);
+            }
+            if (cleaned.endsWith("```")) {
+                cleaned = cleaned.substring(0, cleaned.length() - 3);
+            }
+            cleaned = cleaned.trim();
+        }
+
+        String shock = null;
+        String question = null;
+        String data = null;
+
+        try {
+            int firstBrace = cleaned.indexOf('{');
+            int lastBrace = cleaned.lastIndexOf('}');
+            if (firstBrace >= 0 && lastBrace > firstBrace) {
+                JsonObject obj = JsonParser.parseString(cleaned.substring(firstBrace, lastBrace + 1)).getAsJsonObject();
+                shock = firstNonEmptyJsonField(obj, "shock", "shock_hook", "option1");
+                question = firstNonEmptyJsonField(obj, "question", "question_hook", "option2");
+                data = firstNonEmptyJsonField(obj, "data", "data_hook", "stats", "option3");
+            }
+        } catch (Exception ignored) {
+            // Fall through to line-based extraction if LLM returned plain numbered lines
+        }
+
+        if (shock == null && question == null && data == null) {
+            List<String> lines = new ArrayList<>();
+            for (String line : cleaned.split("\n")) {
+                String t = line.trim().replaceFirst("^(?:[-*•]|\\d+[.)])\\s*", "").trim();
+                if (!t.isEmpty() && !t.endsWith(":")) {
+                    lines.add(cleanSingleHookLine(t, platform));
+                }
+            }
+            if (lines.size() >= 3) {
+                shock = lines.get(0);
+                question = lines.get(1);
+                data = lines.get(2);
+            }
+        }
+
+        List<HookOption> result = new ArrayList<>(3);
+        result.add(new HookOption(
+                HOOK_STYLE_SHOCK,
+                "⚡ Gây sốc",
+                (shock != null && !shock.isEmpty()) ? cleanSingleHookLine(shock, platform) : fallback.get(0).hookText
+        ));
+        result.add(new HookOption(
+                HOOK_STYLE_QUESTION,
+                "❓ Đặt câu hỏi",
+                (question != null && !question.isEmpty()) ? cleanSingleHookLine(question, platform) : fallback.get(1).hookText
+        ));
+        result.add(new HookOption(
+                HOOK_STYLE_DATA,
+                "📊 Trích dẫn số liệu",
+                (data != null && !data.isEmpty()) ? cleanSingleHookLine(data, platform) : fallback.get(2).hookText
+        ));
+        return result;
+    }
+
+    /**
+     * Replaces the opening hook (first paragraph / line) of a post with the selected Hook option,
+     * preserving the post body and ensuring Threads stays within the 500-character limit.
+     */
+    public static String applyHookToPost(String originalPost, String chosenHook, SocialPlatform platform) {
+        String cleanHook = chosenHook != null ? chosenHook.trim() : "";
+        if (cleanHook.isEmpty()) {
+            return originalPost != null ? originalPost : "";
+        }
+        if (originalPost == null || originalPost.trim().isEmpty()) {
+            return platform == SocialPlatform.THREADS
+                    ? trimToCodePointLimit(cleanHook, THREADS_CHAR_LIMIT)
+                    : cleanHook;
+        }
+
+        String normalized = originalPost.replace("\r\n", "\n").replace("\r", "\n").trim();
+        String body;
+        int doubleNewline = normalized.indexOf("\n\n");
+        if (doubleNewline >= 0) {
+            body = normalized.substring(doubleNewline + 2).trim();
+        } else {
+            int singleNewline = normalized.indexOf('\n');
+            if (singleNewline >= 0) {
+                body = normalized.substring(singleNewline + 1).trim();
+            } else {
+                body = normalized;
+            }
+        }
+
+        String updated = body.isEmpty() ? cleanHook : cleanHook + "\n\n" + body;
+        if (platform == SocialPlatform.THREADS && countCharacters(updated) > THREADS_CHAR_LIMIT) {
+            updated = trimToCodePointLimit(updated, THREADS_CHAR_LIMIT);
+        }
+        return updated;
+    }
+
+    private static String firstNonEmptyJsonField(JsonObject obj, String... keys) {
+        if (obj == null || keys == null) return null;
+        for (String key : keys) {
+            if (obj.has(key)) {
+                JsonElement el = obj.get(key);
+                if (el != null && !el.isJsonNull()) {
+                    try {
+                        String val = el.getAsString();
+                        if (val != null && !val.trim().isEmpty()) {
+                            return val.trim();
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String cleanSingleHookLine(String raw, SocialPlatform platform) {
+        String text = raw != null ? raw.trim() : "";
+        if (text.length() > 2 && text.startsWith("\"") && text.endsWith("\"")) {
+            text = text.substring(1, text.length() - 1).trim();
+        }
+        if (platform == SocialPlatform.THREADS && countCharacters(text) > 150) {
+            text = trimToCodePointLimit(text, 150);
+        }
+        return text;
+    }
+
+    private static String resolveCleanTopicSubject(String topic, String fullText, boolean isEnglish) {
+        String candidate = (topic != null && !topic.trim().isEmpty()
+                && !"Xem trước bài viết".equalsIgnoreCase(topic.trim()))
+                ? topic.trim()
+                : extractShortHeadline(fullText, isEnglish ? "AI automation" : "AI trong công việc");
+        candidate = candidate.replaceAll("^[\\p{So}\\p{Cn}\\s]+", "").trim();
+        if (candidate.length() > 42) {
+            candidate = candidate.substring(0, 39).trim() + "...";
+        }
+        return candidate.isEmpty() ? (isEnglish ? "AI automation" : "AI trong công việc") : candidate;
     }
 
     public static String trimToCodePointLimit(String text, int maxCodePoints) {
