@@ -17,21 +17,19 @@ public class AIAgentOrchestratorTest {
 
     @Test
     public void testBuildFacebookUserPrompt_containsRequiredElements() {
-        // Test tĩnh logic tạo prompt riêng cho Facebook Sub-agent
         String topic = "5 Xu hướng AI trong năm 2026";
         String tone = "Chuyên gia";
         String language = "Tiếng Việt";
+        String goal = "Chia sẻ kiến thức";
+        String audience = "Sinh viên";
 
-        String expectedContent = "Hãy viết một bài đăng Facebook Page hoàn chỉnh bằng ngôn ngữ: " + language;
-        assertTrue(expectedContent.contains(topic) == false); // Sanity check
-
-        String prompt = "Hãy viết một bài đăng Facebook Page hoàn chỉnh bằng ngôn ngữ: " + language + ".\n" +
-                "- Chủ đề trọng tâm: " + topic + "\n" +
-                "- Giọng văn (Tone of voice): " + tone;
+        String prompt = AIAgentOrchestrator.formatFacebookUserPrompt(topic, tone, language, goal, audience);
 
         assertTrue(prompt.contains(topic));
         assertTrue(prompt.contains(tone));
         assertTrue(prompt.contains(language));
+        assertTrue(prompt.contains(goal));
+        assertTrue(prompt.contains(audience));
     }
 
     @Test
@@ -39,14 +37,29 @@ public class AIAgentOrchestratorTest {
         String topic = "On-Device AI trên Android";
         String tone = "Hài hước";
         String language = "Tiếng Việt";
+        String goal = "Tăng tương tác";
+        String audience = "Dân IT / Tech";
 
-        String prompt = "Hãy viết một bài đăng Threads (Meta) ngắn gọn, sắc bén bằng ngôn ngữ: " + language + ".\n" +
-                "- Chủ đề trọng tâm: " + topic + "\n" +
-                "- Giọng văn: " + tone + "\n" +
-                "- Yêu cầu: Dưới 500 ký tự";
+        String prompt = AIAgentOrchestrator.formatThreadsUserPrompt(topic, tone, language, goal, audience);
 
         assertTrue(prompt.contains(topic));
+        assertTrue(prompt.contains(goal));
+        assertTrue(prompt.contains(audience));
         assertTrue(prompt.contains("Dưới 500 ký tự"));
+    }
+
+    @Test
+    public void testFormatPrompts_fallbackDefaultsWhenGoalOrAudienceBlank() {
+        String fbPrompt = AIAgentOrchestrator.formatFacebookUserPrompt("AI 2026", "Chuyên gia", "", null, "   ");
+        String threadsPrompt = AIAgentOrchestrator.formatThreadsUserPrompt("AI 2026", "Hài hước", null, "  ", null);
+
+        assertTrue(fbPrompt.contains("Tiếng Việt"));
+        assertTrue(fbPrompt.contains("Tăng tương tác"));
+        assertTrue(fbPrompt.contains("Cộng đồng quan tâm chủ đề"));
+
+        assertTrue(threadsPrompt.contains("Tiếng Việt"));
+        assertTrue(threadsPrompt.contains("Tăng tương tác"));
+        assertTrue(threadsPrompt.contains("Cộng đồng quan tâm chủ đề"));
     }
 
     @Test
