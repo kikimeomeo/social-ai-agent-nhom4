@@ -92,8 +92,8 @@ public class PostPublisherWorker extends Worker {
 
     private Result processPostPublishing(Context context, DatabaseHelper dbHelper, Post post) {
         // --- 1. CHỐNG TRÙNG LẶP (IDEMPOTENCY CHECK) ---
-        if (Post.STATUS_PUBLISHED.equals(post.getStatus())) {
-            Log.i(TAG, "Idempotency check: Post " + post.getId() + " is already published. Skipping.");
+        if (Post.STATUS_PUBLISHED.equals(post.getStatus()) || Post.STATUS_HANDED_OFF.equals(post.getStatus())) {
+            Log.i(TAG, "Idempotency check: Post " + post.getId() + " is already finalized (" + post.getStatus() + "). Skipping.");
             return Result.success(buildOutputData(post));
         }
 
@@ -108,13 +108,23 @@ public class PostPublisherWorker extends Worker {
             return Result.success(buildOutputData(post));
         }
 
-        // Increase retry attempt count
+        // Increase retry attempt count & mark PUBLISHING
         post.setRetryCount(post.getRetryCount() + 1);
+        post.setStatus(Post.STATUS_PUBLISHING);
+        if (post.isTargetFacebook() && !post.isPublishedFacebook()) {
+            post.setFbChannelStatus(Post.STATUS_PUBLISHING);
+        }
+        if (post.isTargetThreads() && !post.isPublishedThreads()) {
+            post.setThreadsChannelStatus(Post.STATUS_PUBLISHING);
+        }
         dbHelper.updatePost(post);
 
         SecurePreferenceManager secPrefs = SecurePreferenceManager.getInstance(context);
+        boolean anyRetryable = false;
+        boolean anyPermanentFailure = false;
+        StringBuilder errorSummary = new StringBuilder();
 
-        // --- 2. XUẤT BẢN LÊN FACEBOOK ---
+        // --- 2. XUẤT BẢN ĐỘC LẬP LÊN FACEBOOK ---
         if (post.isTargetFacebook() && !post.isPublishedFacebook()) {
             String fbToken = secPrefs.getFacebookToken();
             String fbPageId = secPrefs.getFacebookPageId();
@@ -122,7 +132,7 @@ public class PostPublisherWorker extends Worker {
             if (fbToken != null && !fbToken.trim().isEmpty() && fbPageId != null && !fbPageId.trim().isEmpty()) {
                 Log.d(TAG, "Publishing to Facebook Page via Meta Graph API...");
                 RealSocialPublisher.PublishResult fbRes = RealSocialPublisher.postToFacebookPageSync(
-                        fbPageId, fbToken, post.getContentFacebook()
+                        fbPageId, fbToken, post.getContentFacebook(), post.getImageUrl()
                 );
 
                 if (fbRes.success) {
@@ -138,32 +148,37 @@ public class PostPublisherWorker extends Worker {
                     post.setCommentCount(metrics.comments);
                     post.setShareCount(metrics.shares);
 
+                    post.setFbChannelStatus(Post.STATUS_PUBLISHED);
+                    post.setFbError(null);
                     dbHelper.updatePost(post);
                     Log.d(TAG, "Facebook post successful: " + fbRes.postUrl);
                 } else {
                     Log.w(TAG, "Facebook post failed (retryable=" + fbRes.isRetryable + "): " + fbRes.errorMessage);
+                    post.setFbError(fbRes.errorMessage);
                     if (fbRes.isRetryable) {
-                        post.setPublishError("Facebook (chờ thử lại): " + fbRes.errorMessage);
-                        dbHelper.updatePost(post);
-                        return Result.retry();
+                        anyRetryable = true;
+                        post.setFbChannelStatus(Post.STATUS_PENDING);
+                        errorSummary.append("Facebook (chờ thử lại): ").append(fbRes.errorMessage).append("\n");
                     } else {
-                        post.setStatus(Post.STATUS_FAILED);
-                        post.setPublishError("Facebook lỗi: " + fbRes.errorMessage);
-                        dbHelper.updatePost(post);
-                        NotificationHelper.showNotification(context, "⚠️ Lỗi Đăng Facebook", "Bài viết '" + post.getTopic() + "' không thể đăng: " + fbRes.errorMessage);
-                        return Result.failure(new Data.Builder().putString(OUTPUT_ERROR_MESSAGE, fbRes.errorMessage).build());
+                        anyPermanentFailure = true;
+                        post.setFbChannelStatus(Post.STATUS_FAILED);
+                        errorSummary.append("Facebook lỗi: ").append(fbRes.errorMessage).append("\n");
                     }
+                    dbHelper.updatePost(post);
                 }
             } else {
-                // Mock / fallback URL if not configured
-                String mockFbUrl = "https://facebook.com/socialai/posts/" + (System.currentTimeMillis() % 1000000);
-                post.setPublishedFacebook(true);
-                post.setFbPostUrl(mockFbUrl);
+                anyPermanentFailure = true;
+                String missingMsg = "Chưa kết nối Facebook Page hoặc thiếu Page Access Token.";
+                post.setPublishedFacebook(false);
+                post.setFbPostUrl(null);
+                post.setFbChannelStatus(Post.STATUS_FAILED);
+                post.setFbError(missingMsg);
+                errorSummary.append("Facebook: ").append(missingMsg).append("\n");
                 dbHelper.updatePost(post);
             }
         }
 
-        // --- 3. XUẤT BẢN LÊN THREADS ---
+        // --- 3. XUẤT BẢN ĐỘC LẬP LÊN THREADS ---
         if (post.isTargetThreads() && !post.isPublishedThreads()) {
             String threadsToken = secPrefs.getThreadsToken();
             String threadsUserId = secPrefs.getThreadsUserId();
@@ -171,7 +186,7 @@ public class PostPublisherWorker extends Worker {
             if (threadsToken != null && !threadsToken.trim().isEmpty()) {
                 Log.d(TAG, "Publishing to Threads via Official API...");
                 RealSocialPublisher.PublishResult threadsRes = RealSocialPublisher.postToThreadsSync(
-                        threadsUserId, threadsToken, post.getContentThreads()
+                        threadsUserId, threadsToken, post.getContentThreads(), post.getImageUrl()
                 );
 
                 if (threadsRes.success) {
@@ -186,35 +201,62 @@ public class PostPublisherWorker extends Worker {
                     post.setCommentCount(post.getCommentCount() + metrics.comments);
                     post.setShareCount(post.getShareCount() + metrics.shares);
 
+                    post.setThreadsChannelStatus(Post.STATUS_PUBLISHED);
+                    post.setThreadsError(null);
                     dbHelper.saveThreadsPublication(threadsRes.postId, threadsRes.postUrl, post.getContentThreads());
                     dbHelper.updatePost(post);
                     Log.d(TAG, "Threads post successful: " + threadsRes.postUrl);
                 } else {
                     Log.w(TAG, "Threads post failed (retryable=" + threadsRes.isRetryable + "): " + threadsRes.errorMessage);
+                    post.setThreadsError(threadsRes.errorMessage);
                     if (threadsRes.isRetryable) {
-                        post.setPublishError("Threads (chờ thử lại): " + threadsRes.errorMessage);
-                        dbHelper.updatePost(post);
-                        return Result.retry();
+                        anyRetryable = true;
+                        post.setThreadsChannelStatus(Post.STATUS_PENDING);
+                        errorSummary.append("Threads (chờ thử lại): ").append(threadsRes.errorMessage).append("\n");
                     } else {
-                        post.setStatus(Post.STATUS_FAILED);
-                        post.setPublishError("Threads lỗi: " + threadsRes.errorMessage);
-                        dbHelper.updatePost(post);
-                        NotificationHelper.showNotification(context, "⚠️ Lỗi Đăng Threads", "Bài viết '" + post.getTopic() + "' không thể đăng: " + threadsRes.errorMessage);
-                        return Result.failure(new Data.Builder().putString(OUTPUT_ERROR_MESSAGE, threadsRes.errorMessage).build());
+                        anyPermanentFailure = true;
+                        post.setThreadsChannelStatus(Post.STATUS_FAILED);
+                        errorSummary.append("Threads lỗi: ").append(threadsRes.errorMessage).append("\n");
                     }
+                    dbHelper.updatePost(post);
                 }
             } else {
-                String mockThreadsUrl = "https://www.threads.net/@socialai/post/" + (System.currentTimeMillis() % 1000000);
-                post.setPublishedThreads(true);
-                post.setThreadsPostUrl(mockThreadsUrl);
+                anyPermanentFailure = true;
+                String missingMsg = "Chưa kết nối Meta Threads hoặc thiếu Access Token.";
+                post.setPublishedThreads(false);
+                post.setThreadsPostUrl(null);
+                post.setThreadsChannelStatus(Post.STATUS_FAILED);
+                post.setThreadsError(missingMsg);
+                errorSummary.append("Threads: ").append(missingMsg).append("\n");
                 dbHelper.updatePost(post);
             }
         }
 
-        // --- 4. XUẤT BẢN LÊN LINKEDIN (NẾU CÓ) ---
-        if (post.isTargetLinkedIn() && !post.isPublishedLinkedIn()) {
-            post.setPublishedLinkedIn(true);
+        // --- 4. XỬ LÝ TRẠNG THÁI TỔNG HỢP ---
+        if (anyRetryable) {
+            String combinedErr = errorSummary.toString().trim();
+            post.setStatus(Post.STATUS_PENDING);
+            post.setPublishError(combinedErr);
             dbHelper.updatePost(post);
+            return Result.retry();
+        }
+
+        if (anyPermanentFailure) {
+            String combinedErr = errorSummary.toString().trim();
+            post.setStatus(Post.STATUS_FAILED);
+            post.setPublishError(combinedErr);
+            dbHelper.updatePost(post);
+            NotificationHelper.showNotification(
+                    context,
+                    "⚠️ Lỗi Xuất Bản Đa Kênh",
+                    "Bài viết '" + post.getTopic() + "': " + combinedErr
+            );
+            return Result.failure(new Data.Builder()
+                    .putLong(OUTPUT_POST_ID, post.getId())
+                    .putString(OUTPUT_FB_URL, post.getFbPostUrl() != null ? post.getFbPostUrl() : "")
+                    .putString(OUTPUT_THREADS_URL, post.getThreadsPostUrl() != null ? post.getThreadsPostUrl() : "")
+                    .putString(OUTPUT_ERROR_MESSAGE, combinedErr)
+                    .build());
         }
 
         // --- 5. HOÀN THÀNH XUẤT BẢN & LƯU VẾT ---

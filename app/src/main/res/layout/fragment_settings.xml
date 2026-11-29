@@ -153,10 +153,25 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Đăng bài • Đọc bình luận • Trả lời • Số liệu F7"
+                                android:text="Đăng bài • Đọc/trả lời comment • Mention • Số liệu F7"
                                 android:textColor="@color/text_muted"
                                 android:textSize="9sp" />
                         </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnConnectFbOAuth"
+                            android:layout_width="wrap_content"
+                            android:layout_height="28dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minHeight="0dp"
+                            android:paddingHorizontal="10dp"
+                            android:text="OAuth"
+                            android:textColor="@color/white"
+                            android:textSize="9sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/primary"
+                            app:cornerRadius="14dp" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchFbConnection"
@@ -165,6 +180,19 @@
                             android:visibility="gone" />
                     </LinearLayout>
 
+                    <EditText
+                        android:id="@+id/etSettingsFbToken"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_soft_input"
+                        android:hint="Dán Facebook Page / User Access Token..."
+                        android:inputType="textPassword"
+                        android:paddingHorizontal="12dp"
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_muted"
+                        android:textSize="11sp" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -172,7 +200,7 @@
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnConnectFbOAuth"
+                            android:id="@+id/btnSaveFbToken"
                             android:layout_width="0dp"
                             android:layout_height="32dp"
                             android:layout_marginEnd="4dp"
@@ -180,7 +208,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="OAuth"
+                            android:text="Lưu Token"
                             android:textColor="@color/white"
                             android:textSize="10sp"
                             android:textStyle="bold"
@@ -273,7 +301,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Đăng bài v1.0 • Đọc replies 12s • Trả lời tự động F6 • Lấy permalink"
+                                android:text="Đăng bài v1.0 • Đọc/trả lời replies • Mention • Lấy permalink"
                                 android:textColor="@color/text_muted"
                                 android:textSize="9sp" />
                         </LinearLayout>

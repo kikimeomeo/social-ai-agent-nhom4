@@ -53,6 +53,22 @@ public class MainActivity extends AppCompatActivity {
         // Khởi động bộ quét bình luận khi app đang mở kết hợp cơ chế tự động trả lời có kiểm soát
         com.tuankiet.myapplication.util.RealSocialPublisher.startAutoCommentScanner(this);
 
+        // Tự động kiểm tra & làm mới OAuth Token khi khởi động app (F1)
+        OAuthManager.getInstance(this).autoCheckAndRefreshTokensOnStartup(new OAuthManager.OAuthCallback() {
+            @Override
+            public void onSuccess(SocialPlatform platform, String message) {
+                if (homeFragment.isAdded()) homeFragment.loadData();
+                if (settingsFragment.isAdded()) settingsFragment.loadSettings();
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                Toast.makeText(MainActivity.this, errorMessage, Toast.LENGTH_LONG).show();
+                if (homeFragment.isAdded()) homeFragment.loadData();
+                if (settingsFragment.isAdded()) settingsFragment.loadSettings();
+            }
+        });
+
         setupBottomNavigation();
 
         // Default to Home Fragment

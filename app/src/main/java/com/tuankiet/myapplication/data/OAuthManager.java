@@ -13,8 +13,10 @@ import androidx.browser.customtabs.CustomTabsIntent;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.tuankiet.myapplication.BuildConfig;
 import com.tuankiet.myapplication.model.SocialAccount;
 import com.tuankiet.myapplication.model.SocialPlatform;
+import com.tuankiet.myapplication.util.NotificationHelper;
 
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -37,9 +39,23 @@ public class OAuthManager {
         void onError(String errorMessage);
     }
 
-    private static final String META_APP_ID = "987654321012345";
-    private static final String THREADS_APP_ID = "123456789012345";
     private static final String OAUTH_REDIRECT_URI = "socialai://oauth-callback";
+
+    public static String getMetaAppId() {
+        return BuildConfig.META_APP_ID != null ? BuildConfig.META_APP_ID.trim() : "";
+    }
+
+    public static String getMetaAppSecret() {
+        return BuildConfig.META_APP_SECRET != null ? BuildConfig.META_APP_SECRET.trim() : "";
+    }
+
+    public static String getThreadsAppId() {
+        return BuildConfig.THREADS_APP_ID != null ? BuildConfig.THREADS_APP_ID.trim() : "";
+    }
+
+    public static String getThreadsAppSecret() {
+        return BuildConfig.THREADS_APP_SECRET != null ? BuildConfig.THREADS_APP_SECRET.trim() : "";
+    }
 
     private static OAuthManager instance;
     private final Context context;
@@ -65,18 +81,34 @@ public class OAuthManager {
     public void launchOAuth(Activity activity, SocialPlatform platform) {
         String authUrl;
         if (platform == SocialPlatform.FACEBOOK) {
+            String appId = getMetaAppId();
+            if (appId.isEmpty()) {
+                Toast.makeText(activity,
+                        "Chưa cấu hình META_APP_ID trong local.properties. Hãy dán trực tiếp Facebook Page Token ở ô bên dưới để kết nối thật.",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            String responseType = getMetaAppSecret().isEmpty() ? "token" : "code";
             authUrl = "https://www.facebook.com/v19.0/dialog/oauth?" +
-                    "client_id=" + META_APP_ID +
+                    "client_id=" + Uri.encode(appId) +
                     "&redirect_uri=" + Uri.encode(OAUTH_REDIRECT_URI) +
                     "&scope=" + Uri.encode("pages_manage_posts,pages_read_engagement,pages_show_list,pages_read_user_content,public_profile") +
-                    "&response_type=token" +
+                    "&response_type=" + responseType +
                     "&state=facebook";
         } else {
+            String appId = getThreadsAppId();
+            if (appId.isEmpty()) {
+                Toast.makeText(activity,
+                        "Chưa cấu hình THREADS_APP_ID trong local.properties. Hãy dán trực tiếp Threads Access Token ở ô bên dưới để kết nối thật.",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            String responseType = getThreadsAppSecret().isEmpty() ? "token" : "code";
             authUrl = "https://threads.net/oauth/authorize?" +
-                    "client_id=" + THREADS_APP_ID +
+                    "client_id=" + Uri.encode(appId) +
                     "&redirect_uri=" + Uri.encode(OAUTH_REDIRECT_URI) +
                     "&scope=" + Uri.encode("threads_basic,threads_content_publish,threads_read_replies,threads_manage_replies") +
-                    "&response_type=token" +
+                    "&response_type=" + responseType +
                     "&state=threads";
         }
 
@@ -188,8 +220,9 @@ public class OAuthManager {
         httpClient.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                // Xử lý khi chạy kiểm thử hoặc ngoại tuyến
-                saveFacebookFallback(cleanToken, "AI Tech Vietnam", "9876543210", 12450, callback);
+                mainHandler.post(() -> {
+                    if (callback != null) callback.onError("Không thể kết nối Meta Graph API: " + e.getMessage());
+                });
             }
 
             @Override
@@ -198,25 +231,63 @@ public class OAuthManager {
                     try {
                         String json = response.body().string();
                         JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-                        String pageId = "9876543210";
-                        String pageName = "AI Tech Vietnam";
-                        String finalToken = cleanToken;
-                        int followers = 12450;
 
                         if (root.has("data")) {
                             JsonArray data = root.getAsJsonArray("data");
                             if (data.size() > 0) {
                                 JsonObject pageObj = data.get(0).getAsJsonObject();
-                                if (pageObj.has("id")) pageId = pageObj.get("id").getAsString();
-                                if (pageObj.has("name")) pageName = pageObj.get("name").getAsString();
-                                if (pageObj.has("access_token")) finalToken = pageObj.get("access_token").getAsString();
-                                if (pageObj.has("followers_count")) followers = pageObj.get("followers_count").getAsInt();
+                                String pageId = pageObj.has("id") ? pageObj.get("id").getAsString() : "";
+                                String pageName = pageObj.has("name") ? pageObj.get("name").getAsString() : "Facebook Page";
+                                String finalToken = pageObj.has("access_token") ? pageObj.get("access_token").getAsString() : cleanToken;
+                                int followers = pageObj.has("followers_count") ? pageObj.get("followers_count").getAsInt() : 0;
+                                saveFacebookFallback(finalToken, pageName, pageId, followers, callback);
+                                return;
                             }
                         }
-
-                        saveFacebookFallback(finalToken, pageName, pageId, followers, callback);
+                        // User token có 0 page hoặc cần kiểm tra trực tiếp như Page Access Token
+                        fetchFacebookPageDirectProfile(cleanToken, callback);
                     } catch (Exception ex) {
-                        saveFacebookFallback(cleanToken, "AI Tech Vietnam", "9876543210", 12450, callback);
+                        fetchFacebookPageDirectProfile(cleanToken, callback);
+                    }
+                } else {
+                    // Page Access Token không hỗ trợ /me/accounts -> fallback sang /me?fields=id,name,followers_count
+                    fetchFacebookPageDirectProfile(cleanToken, callback);
+                }
+            }
+        });
+    }
+
+    private void fetchFacebookPageDirectProfile(String cleanToken, OAuthCallback callback) {
+        String meUrl = "https://graph.facebook.com/v19.0/me?fields=id,name,followers_count&access_token=" + Uri.encode(cleanToken);
+        Request meReq = new Request.Builder().url(meUrl).get().build();
+        httpClient.newCall(meReq).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                mainHandler.post(() -> {
+                    if (callback != null) callback.onError("Lỗi kết nối Facebook API (/me): " + e.getMessage());
+                });
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                if (response.isSuccessful() && response.body() != null) {
+                    try {
+                        String json = response.body().string();
+                        JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
+                        String pageId = obj.has("id") ? obj.get("id").getAsString() : "";
+                        String pageName = obj.has("name") ? obj.get("name").getAsString() : "Facebook Page";
+                        int followers = obj.has("followers_count") ? obj.get("followers_count").getAsInt() : 0;
+                        if (pageId.isEmpty()) {
+                            mainHandler.post(() -> {
+                                if (callback != null) callback.onError("Không lấy được Page ID từ Facebook Token.");
+                            });
+                            return;
+                        }
+                        saveFacebookFallback(cleanToken, pageName, pageId, followers, callback);
+                    } catch (Exception e) {
+                        mainHandler.post(() -> {
+                            if (callback != null) callback.onError("Lỗi phân tích phản hồi Facebook Page: " + e.getMessage());
+                        });
                     }
                 } else {
                     String err = response.body() != null ? response.body().string() : "Mã lỗi " + response.code();
@@ -317,11 +388,98 @@ public class OAuthManager {
     }
 
     private void exchangeThreadsCode(String code, OAuthCallback callback) {
-        fetchAndSaveThreadsProfile("th_token_" + code, callback);
+        String appId = getThreadsAppId();
+        String appSecret = getThreadsAppSecret();
+        if (appId.isEmpty() || appSecret.isEmpty()) {
+            mainHandler.post(() -> {
+                if (callback != null) callback.onError("Thiếu THREADS_APP_ID / THREADS_APP_SECRET trong local.properties để đổi OAuth code.");
+            });
+            return;
+        }
+
+        RequestBody body = new FormBody.Builder()
+                .add("client_id", appId)
+                .add("client_secret", appSecret)
+                .add("grant_type", "authorization_code")
+                .add("redirect_uri", OAUTH_REDIRECT_URI)
+                .add("code", code)
+                .build();
+        Request request = new Request.Builder()
+                .url("https://graph.threads.net/oauth/access_token")
+                .post(body)
+                .build();
+
+        httpClient.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                mainHandler.post(() -> {
+                    if (callback != null) callback.onError("Lỗi đổi mã OAuth Threads: " + e.getMessage());
+                });
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                if (response.isSuccessful() && response.body() != null) {
+                    try {
+                        JsonObject obj = JsonParser.parseString(response.body().string()).getAsJsonObject();
+                        String token = obj.has("access_token") ? obj.get("access_token").getAsString() : "";
+                        if (!token.isEmpty()) {
+                            fetchAndSaveThreadsProfile(token, callback);
+                            return;
+                        }
+                    } catch (Exception ignored) {}
+                }
+                String err = response.body() != null ? response.body().string() : "Mã lỗi " + response.code();
+                mainHandler.post(() -> {
+                    if (callback != null) callback.onError("Threads OAuth đổi token thất bại: " + err);
+                });
+            }
+        });
     }
 
     private void exchangeFacebookCode(String code, OAuthCallback callback) {
-        fetchAndSaveFacebookProfile("fb_token_" + code, callback);
+        String appId = getMetaAppId();
+        String appSecret = getMetaAppSecret();
+        if (appId.isEmpty() || appSecret.isEmpty()) {
+            mainHandler.post(() -> {
+                if (callback != null) callback.onError("Thiếu META_APP_ID / META_APP_SECRET trong local.properties để đổi OAuth code.");
+            });
+            return;
+        }
+
+        String tokenUrl = "https://graph.facebook.com/v19.0/oauth/access_token?" +
+                "client_id=" + Uri.encode(appId) +
+                "&redirect_uri=" + Uri.encode(OAUTH_REDIRECT_URI) +
+                "&client_secret=" + Uri.encode(appSecret) +
+                "&code=" + Uri.encode(code);
+        Request request = new Request.Builder().url(tokenUrl).get().build();
+
+        httpClient.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                mainHandler.post(() -> {
+                    if (callback != null) callback.onError("Lỗi đổi mã OAuth Facebook: " + e.getMessage());
+                });
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                if (response.isSuccessful() && response.body() != null) {
+                    try {
+                        JsonObject obj = JsonParser.parseString(response.body().string()).getAsJsonObject();
+                        String token = obj.has("access_token") ? obj.get("access_token").getAsString() : "";
+                        if (!token.isEmpty()) {
+                            fetchAndSaveFacebookProfile(token, callback);
+                            return;
+                        }
+                    } catch (Exception ignored) {}
+                }
+                String err = response.body() != null ? response.body().string() : "Mã lỗi " + response.code();
+                mainHandler.post(() -> {
+                    if (callback != null) callback.onError("Facebook OAuth đổi token thất bại: " + err);
+                });
+            }
+        });
     }
 
     /**
@@ -344,6 +502,53 @@ public class OAuthManager {
             return;
         }
         fetchAndSaveThreadsProfile(accessToken.trim(), callback);
+    }
+
+    /**
+     * Tự động kiểm tra và làm mới Token khi khởi động app (F1).
+     * Nếu token hết hạn hoặc bị thu hồi sẽ cập nhật trạng thái và báo người dùng kết nối lại.
+     */
+    public void autoCheckAndRefreshTokensOnStartup(OAuthCallback callback) {
+        SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(context);
+        String fbToken = prefs.getFacebookToken();
+        if (fbToken != null && !fbToken.trim().isEmpty()) {
+            checkAndRefreshTokenIfNeeded(SocialPlatform.FACEBOOK, new OAuthCallback() {
+                @Override
+                public void onSuccess(SocialPlatform platform, String message) {
+                    if (callback != null) callback.onSuccess(platform, message);
+                }
+
+                @Override
+                public void onError(String errorMessage) {
+                    NotificationHelper.showNotification(
+                            context,
+                            "⚠️ Facebook Token hết hạn",
+                            "Vui lòng vào Cài đặt -> Kênh của tôi để kết nối lại Facebook Page."
+                    );
+                    if (callback != null) callback.onError(errorMessage);
+                }
+            });
+        }
+
+        String threadsToken = prefs.getThreadsToken();
+        if (threadsToken != null && !threadsToken.trim().isEmpty()) {
+            checkAndRefreshTokenIfNeeded(SocialPlatform.THREADS, new OAuthCallback() {
+                @Override
+                public void onSuccess(SocialPlatform platform, String message) {
+                    if (callback != null) callback.onSuccess(platform, message);
+                }
+
+                @Override
+                public void onError(String errorMessage) {
+                    NotificationHelper.showNotification(
+                            context,
+                            "⚠️ Threads Token hết hạn",
+                            "Vui lòng vào Cài đặt -> Kênh của tôi để kết nối lại Meta Threads."
+                    );
+                    if (callback != null) callback.onError(errorMessage);
+                }
+            });
+        }
     }
 
     /**

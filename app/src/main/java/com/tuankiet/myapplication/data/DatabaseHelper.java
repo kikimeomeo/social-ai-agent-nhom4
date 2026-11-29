@@ -20,7 +20,7 @@ import java.util.Locale;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "social_ai.db";
-    private static final int DATABASE_VERSION = 5;
+    private static final int DATABASE_VERSION = 6;
 
     private static DatabaseHelper instance;
 
@@ -89,7 +89,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "publish_error TEXT, " +
                 "retry_count INTEGER DEFAULT 0, " +
                 "published_fb INTEGER DEFAULT 0, " +
-                "published_threads INTEGER DEFAULT 0)");
+                "published_threads INTEGER DEFAULT 0, " +
+                "fb_channel_status TEXT, " +
+                "threads_channel_status TEXT, " +
+                "fb_error TEXT, " +
+                "threads_error TEXT)");
 
         // Table Comments
         db.execSQL("CREATE TABLE comments (" +
@@ -197,6 +201,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             db.execSQL("UPDATE agent_logs SET step_name = 'Threads Sub-agent', agent_role = 'Threads Concise Writer' " +
                     "WHERE step_name = 'LinkedIn Sub-agent'");
         }
+        if (oldVersion < 6) {
+            addColumnIfMissing(db, "posts", "fb_channel_status", "TEXT");
+            addColumnIfMissing(db, "posts", "threads_channel_status", "TEXT");
+            addColumnIfMissing(db, "posts", "fb_error", "TEXT");
+            addColumnIfMissing(db, "posts", "threads_error", "TEXT");
+        }
     }
 
     private static void addColumnIfMissing(SQLiteDatabase db, String table, String columnName, String columnType) {
@@ -270,6 +280,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         cv.put("retry_count", post.getRetryCount());
         cv.put("published_fb", post.isPublishedFacebook() ? 1 : 0);
         cv.put("published_threads", post.isPublishedThreads() ? 1 : 0);
+        cv.put("fb_channel_status", post.getFbChannelStatus());
+        cv.put("threads_channel_status", post.getThreadsChannelStatus());
+        cv.put("fb_error", post.getFbError());
+        cv.put("threads_error", post.getThreadsError());
         long id = db.insert("posts", null, cv);
         if (id > 0 && post.getId() == 0) {
             post.setId(id);
@@ -338,6 +352,26 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         int colRetry = cursor.getColumnIndex("retry_count");
         if (colRetry != -1 && !cursor.isNull(colRetry)) {
             post.setRetryCount(cursor.getInt(colRetry));
+        }
+
+        int colFbChStatus = cursor.getColumnIndex("fb_channel_status");
+        if (colFbChStatus != -1 && !cursor.isNull(colFbChStatus)) {
+            post.setFbChannelStatus(cursor.getString(colFbChStatus));
+        }
+
+        int colThChStatus = cursor.getColumnIndex("threads_channel_status");
+        if (colThChStatus != -1 && !cursor.isNull(colThChStatus)) {
+            post.setThreadsChannelStatus(cursor.getString(colThChStatus));
+        }
+
+        int colFbErr = cursor.getColumnIndex("fb_error");
+        if (colFbErr != -1 && !cursor.isNull(colFbErr)) {
+            post.setFbError(cursor.getString(colFbErr));
+        }
+
+        int colThErr = cursor.getColumnIndex("threads_error");
+        if (colThErr != -1 && !cursor.isNull(colThErr)) {
+            post.setThreadsError(cursor.getString(colThErr));
         }
 
         return post;
@@ -417,6 +451,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         cv.put("retry_count", post.getRetryCount());
         cv.put("published_fb", post.isPublishedFacebook() ? 1 : 0);
         cv.put("published_threads", post.isPublishedThreads() ? 1 : 0);
+        cv.put("fb_channel_status", post.getFbChannelStatus());
+        cv.put("threads_channel_status", post.getThreadsChannelStatus());
+        cv.put("fb_error", post.getFbError());
+        cv.put("threads_error", post.getThreadsError());
         db.update("posts", cv, "id = ?", new String[]{String.valueOf(post.getId())});
     }
 

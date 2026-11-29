@@ -1,10 +1,13 @@
 package com.tuankiet.myapplication.ui.home;
 
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -83,6 +86,14 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 binding.tvStatusBadge.setText("Đã Đăng");
                 binding.tvStatusBadge.setTextColor(Color.parseColor("#10B981"));
                 binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#ECFDF5"));
+            } else if (Post.STATUS_PUBLISHING.equals(status)) {
+                binding.tvStatusBadge.setText("Đang Đăng...");
+                binding.tvStatusBadge.setTextColor(Color.parseColor("#0284C7"));
+                binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#E0F2FE"));
+            } else if (Post.STATUS_HANDED_OFF.equals(status)) {
+                binding.tvStatusBadge.setText("Đã Bàn Giao");
+                binding.tvStatusBadge.setTextColor(Color.parseColor("#7C3AED"));
+                binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#F5F3FF"));
             } else if (Post.STATUS_PENDING.equals(status)) {
                 binding.tvStatusBadge.setText("Hàng Đợi (Offline)");
                 binding.tvStatusBadge.setTextColor(Color.parseColor("#2563EB"));
@@ -95,6 +106,42 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 binding.tvStatusBadge.setText("Thất Bại");
                 binding.tvStatusBadge.setTextColor(Color.parseColor("#EF4444"));
                 binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#FEF2F2"));
+            }
+
+            // Per-channel status & Quick open URL buttons
+            StringBuilder channelSummary = new StringBuilder();
+            if (post.isTargetFacebook()) {
+                channelSummary.append("FB: ").append(formatChannelLabel(post.getFbChannelStatus()));
+            }
+            if (post.isTargetThreads()) {
+                if (channelSummary.length() > 0) channelSummary.append("  •  ");
+                channelSummary.append("Threads: ").append(formatChannelLabel(post.getThreadsChannelStatus()));
+            }
+
+            boolean hasFbUrl = isValidHttpUrl(post.getFbPostUrl());
+            boolean hasThreadsUrl = isValidHttpUrl(post.getThreadsPostUrl());
+
+            if (channelSummary.length() > 0 || hasFbUrl || hasThreadsUrl) {
+                binding.layoutPostFooter.setVisibility(View.VISIBLE);
+                binding.tvChannelStatus.setText(channelSummary.toString());
+            } else {
+                binding.layoutPostFooter.setVisibility(View.GONE);
+            }
+
+            if (hasFbUrl) {
+                binding.btnOpenFbUrl.setVisibility(View.VISIBLE);
+                binding.btnOpenFbUrl.setOnClickListener(v -> openExternalUrl(v, post.getFbPostUrl()));
+            } else {
+                binding.btnOpenFbUrl.setVisibility(View.GONE);
+                binding.btnOpenFbUrl.setOnClickListener(null);
+            }
+
+            if (hasThreadsUrl) {
+                binding.btnOpenThreadsUrl.setVisibility(View.VISIBLE);
+                binding.btnOpenThreadsUrl.setOnClickListener(v -> openExternalUrl(v, post.getThreadsPostUrl()));
+            } else {
+                binding.btnOpenThreadsUrl.setVisibility(View.GONE);
+                binding.btnOpenThreadsUrl.setOnClickListener(null);
             }
 
             if (post.getReachCount() > 0) {
@@ -123,6 +170,28 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 }
             }
             return "";
+        }
+
+        private String formatChannelLabel(String channelStatus) {
+            if (Post.STATUS_PUBLISHED.equals(channelStatus)) return "Đã đăng";
+            if (Post.STATUS_PUBLISHING.equals(channelStatus)) return "Đang đăng";
+            if (Post.STATUS_HANDED_OFF.equals(channelStatus)) return "Đã bàn giao";
+            if (Post.STATUS_PENDING.equals(channelStatus)) return "Chờ mạng";
+            if (Post.STATUS_FAILED.equals(channelStatus)) return "Lỗi";
+            return "Nháp";
+        }
+
+        private boolean isValidHttpUrl(String url) {
+            return url != null && (url.startsWith("http://") || url.startsWith("https://"));
+        }
+
+        private void openExternalUrl(View anchor, String url) {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                anchor.getContext().startActivity(intent);
+            } catch (Exception e) {
+                Toast.makeText(anchor.getContext(), "Không thể mở liên kết bài viết.", Toast.LENGTH_SHORT).show();
+            }
         }
     }
 }

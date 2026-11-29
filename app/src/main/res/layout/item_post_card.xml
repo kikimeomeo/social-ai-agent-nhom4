@@ -68,6 +68,59 @@
             android:textSize="11sp"
             tools:text="👁 7,700 • 👍 550 • 💬 73 • ↗ 24 • ⚡ 8.1%" />
 
+        <!-- Row 3: Per-channel status & Quick open original URL buttons -->
+        <LinearLayout
+            android:id="@+id/layoutPostFooter"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvChannelStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp"
+                tools:text="FB: Đã đăng • Threads: Đang chờ" />
+
+            <TextView
+                android:id="@+id/btnOpenFbUrl"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_soft_pill"
+                android:backgroundTint="#EFF6FF"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="3dp"
+                android:text="🔗 Facebook"
+                android:textColor="#1877F2"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/btnOpenThreadsUrl"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_soft_pill"
+                android:backgroundTint="#F3F4F6"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="3dp"
+                android:text="🔗 Threads"
+                android:textColor="#111827"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Hidden legacy bound views preserved for PostAdapter -->
         <TextView android:id="@+id/tvToneBadge" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
         <ImageView android:id="@+id/ivFbIcon" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
         <ImageView android:id="@+id/ivThreadsIcon" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
