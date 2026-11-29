@@ -62,4 +62,59 @@ public class PostPublisherLogicUnitTest {
         boolean shouldSkip = Post.STATUS_PUBLISHED.equals(post.getStatus());
         assertTrue("Already published post must be skipped to avoid duplicate posts", shouldSkip);
     }
+
+    @Test
+    public void testFacebookHttpErrorClassification_RetryableVsPermanent() {
+        RealSocialPublisher.PublishResult rateLimit = RealSocialPublisher.PublishResult.classifyFacebookHttpError(429, "Too many requests");
+        assertFalse(rateLimit.success);
+        assertTrue("HTTP 429 must be retryable", rateLimit.isRetryable);
+
+        RealSocialPublisher.PublishResult serverErr = RealSocialPublisher.PublishResult.classifyFacebookHttpError(503, "Service Unavailable");
+        assertFalse(serverErr.success);
+        assertTrue("HTTP 5xx must be retryable", serverErr.isRetryable);
+
+        RealSocialPublisher.PublishResult authErr = RealSocialPublisher.PublishResult.classifyFacebookHttpError(401, "OAuthException: Expired");
+        assertFalse(authErr.success);
+        assertFalse("HTTP 401/OAuthException must be permanent failure", authErr.isRetryable);
+
+        RealSocialPublisher.PublishResult permErr = RealSocialPublisher.PublishResult.classifyFacebookHttpError(403, "Missing permission");
+        assertFalse(permErr.success);
+        assertFalse("HTTP 403 must be permanent failure", permErr.isRetryable);
+
+        RealSocialPublisher.PublishResult policyErr = RealSocialPublisher.PublishResult.classifyFacebookHttpError(400, "Content policy violation");
+        assertFalse(policyErr.success);
+        assertFalse("Policy violation must be permanent failure", policyErr.isRetryable);
+    }
+
+    @Test
+    public void testThreadsHttpErrorClassification_RetryableVsPermanent() {
+        RealSocialPublisher.PublishResult rateLimit = RealSocialPublisher.PublishResult.classifyThreadsHttpError(429, "Rate limit exceeded");
+        assertFalse(rateLimit.success);
+        assertTrue("HTTP 429 must be retryable", rateLimit.isRetryable);
+
+        RealSocialPublisher.PublishResult serverErr = RealSocialPublisher.PublishResult.classifyThreadsHttpError(502, "Bad Gateway");
+        assertFalse(serverErr.success);
+        assertTrue("HTTP 5xx must be retryable", serverErr.isRetryable);
+
+        RealSocialPublisher.PublishResult scopeErr = RealSocialPublisher.PublishResult.classifyThreadsHttpError(400, "Missing threads_content_publish");
+        assertFalse(scopeErr.success);
+        assertFalse("Missing scope must be permanent failure", scopeErr.isRetryable);
+    }
+
+    @Test
+    public void testIndependentChannelStatusLifecycle() {
+        Post post = new Post();
+        post.setStatus(Post.STATUS_PUBLISHING);
+        post.setFbChannelStatus(Post.STATUS_PUBLISHED);
+        post.setThreadsChannelStatus(Post.STATUS_FAILED);
+        post.setThreadsError("Token expired");
+
+        assertEquals(Post.STATUS_PUBLISHING, post.getStatus());
+        assertEquals(Post.STATUS_PUBLISHED, post.getFbChannelStatus());
+        assertEquals(Post.STATUS_FAILED, post.getThreadsChannelStatus());
+        assertEquals("Token expired", post.getThreadsError());
+
+        post.setStatus(Post.STATUS_HANDED_OFF);
+        assertEquals(Post.STATUS_HANDED_OFF, post.getStatus());
+    }
 }
