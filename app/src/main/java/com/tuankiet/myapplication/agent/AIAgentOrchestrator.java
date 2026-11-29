@@ -64,6 +64,11 @@ public class AIAgentOrchestrator {
         void onError(String error);
     }
 
+    public interface HookOptionsCallback {
+        void onSuccess(java.util.List<PostReviewPolicy.HookOption> options, boolean usedRealLlm, String providerName);
+        void onError(String error);
+    }
+
     public interface ImageGenerationCallback {
         void onSuccess(PostIllustrationGenerator.GeneratedIllustration illustration);
         void onError(String error);
@@ -588,6 +593,86 @@ public class AIAgentOrchestrator {
                 mainHandler.post(() -> callback.onError(
                         "Lỗi gọi AI viết lại (" + actionLabel + "): " + e.getMessage()
                 ));
+            }
+        });
+    }
+
+    /**
+     * Generates 3 distinct Hook options (Shocking, Question, Data-driven) for F4 Preview (#49).
+     */
+    public void generateHookOptions(String fullText,
+                                    String topic,
+                                    SocialPlatform platform,
+                                    String language,
+                                    HookOptionsCallback callback) {
+        if (callback == null) return;
+        final String safeFull = fullText != null ? fullText.trim() : "";
+        if (safeFull.isEmpty()) {
+            mainHandler.post(() -> callback.onError("Nội dung đang trống, vui lòng nhập nội dung trước khi tạo gợi ý Hook!"));
+            return;
+        }
+
+        final SocialPlatform targetPlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
+        executorService.execute(() -> {
+            long startMs = System.currentTimeMillis();
+            try {
+                SecurePreferenceManager prefManager = SecurePreferenceManager.getInstance(context);
+                LLMConfig config = prefManager.getConfig();
+                boolean isDemo = config.isDemoMode();
+                String apiKey = config.getApiKey() != null ? config.getApiKey().trim() : "";
+
+                if (!isDemo) {
+                    if (apiKey.isEmpty()) {
+                        mainHandler.post(() -> callback.onError(
+                                "Chưa cấu hình API Key LLM! Vui lòng vào Cài đặt để nhập API Key (" + config.getProvider() + ") hoặc bật Chế độ Demo."
+                        ));
+                        return;
+                    }
+
+                    String systemPrompt = PostReviewPolicy.buildHookOptionsSystemPrompt(targetPlatform);
+                    String userPrompt = PostReviewPolicy.buildHookOptionsUserPrompt(
+                            topic, safeFull, targetPlatform, language
+                    );
+
+                    LlmResponse response = callLlmApiWithMeta(config, userPrompt, systemPrompt);
+                    java.util.List<PostReviewPolicy.HookOption> parsedOptions =
+                            PostReviewPolicy.parseHookOptionsOutput(response.text, topic, safeFull, targetPlatform, language);
+
+                    int tokens = response.totalTokens > 0 ? response.totalTokens : 260;
+                    double cost = tokens * 0.000004;
+                    long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
+                    logStepWithDuration(
+                            "AI Hook Generator (3 Styles)",
+                            "Hook Specialist (" + config.getProvider() + ")",
+                            userPrompt,
+                            parsedOptions.get(0).hookText,
+                            tokens,
+                            cost,
+                            durationMs
+                    );
+                    prefManager.addTokens(tokens, cost);
+
+                    final String provider = config.getProvider();
+                    mainHandler.post(() -> callback.onSuccess(parsedOptions, true, provider));
+                    return;
+                }
+
+                Thread.sleep(380);
+                java.util.List<PostReviewPolicy.HookOption> demoOptions =
+                        PostReviewPolicy.generateDemoHookOptions(topic, safeFull, targetPlatform, language);
+                long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
+                logStepWithDuration(
+                        "AI Hook Generator (Demo 3 Styles)",
+                        "Demo Hook Specialist",
+                        "[" + targetPlatform.getShortName() + "] 3 Hook Options",
+                        demoOptions.get(0).hookText,
+                        0,
+                        0.0,
+                        durationMs
+                );
+                mainHandler.post(() -> callback.onSuccess(demoOptions, false, "Chế độ Demo"));
+            } catch (Exception e) {
+                mainHandler.post(() -> callback.onError("Lỗi gọi AI tạo 3 phương án Hook: " + e.getMessage()));
             }
         });
     }
