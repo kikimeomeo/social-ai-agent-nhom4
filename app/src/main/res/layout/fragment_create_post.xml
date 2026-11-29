@@ -425,6 +425,152 @@
                                 app:chipStrokeWidth="0dp"
                                 app:ensureMinTouchTargetSize="false" />
                         </com.google.android.material.chip.ChipGroup>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="Mục tiêu bài viết"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupGoal"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            app:chipSpacingHorizontal="6dp"
+                            app:chipSpacingVertical="6dp"
+                            app:selectionRequired="true"
+                            app:singleLine="false"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipGoalEngagement"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="Tăng tương tác"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipGoalKnowledge"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Chia sẻ kiến thức"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipGoalSales"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Bán hàng / CTA"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+                        </com.google.android.material.chip.ChipGroup>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Đối tượng độc giả"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupAudience"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            app:chipSpacingHorizontal="6dp"
+                            app:chipSpacingVertical="6dp"
+                            app:selectionRequired="true"
+                            app:singleLine="false"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipAudienceTech"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="Dân IT / Tech"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipAudienceStudents"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Sinh viên"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipAudienceBusiness"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Doanh nghiệp"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+                        </com.google.android.material.chip.ChipGroup>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 

@@ -173,7 +173,21 @@ public class CreatePostFragment extends Fragment {
 
             String language = (binding.chipLangEn != null && binding.chipLangEn.isChecked()) ? "English" : "Tiếng Việt";
 
-            startPipeline(topic, tone, language, targetFb, targetThreads, false);
+            String goal = "Tăng tương tác";
+            if (binding.chipGoalKnowledge != null && binding.chipGoalKnowledge.isChecked()) {
+                goal = "Chia sẻ kiến thức";
+            } else if (binding.chipGoalSales != null && binding.chipGoalSales.isChecked()) {
+                goal = "Bán hàng / CTA";
+            }
+
+            String targetAudience = "Dân IT / Tech";
+            if (binding.chipAudienceStudents != null && binding.chipAudienceStudents.isChecked()) {
+                targetAudience = "Sinh viên";
+            } else if (binding.chipAudienceBusiness != null && binding.chipAudienceBusiness.isChecked()) {
+                targetAudience = "Doanh nghiệp";
+            }
+
+            startPipeline(topic, tone, language, goal, targetAudience, targetFb, targetThreads, false);
         });
     }
 
@@ -208,14 +222,14 @@ public class CreatePostFragment extends Fragment {
         });
     }
 
-    private void startPipeline(String topic, String tone, String language, boolean targetFb, boolean targetThreads, boolean targetLi) {
+    private void startPipeline(String topic, String tone, String language, String goal, String targetAudience, boolean targetFb, boolean targetThreads, boolean targetLi) {
         goToStep(2);
         streamFbContent = "";
         streamThreadsContent = "";
         binding.pbPipeline.setProgress(16);
-        binding.tvLiveStreamOutput.setText("Bắt đầu khởi tạo AI Multi-Agent Pipeline...\nNgôn ngữ: " + language + "\n");
+        binding.tvLiveStreamOutput.setText("Bắt đầu khởi tạo AI Multi-Agent Pipeline...\nMục tiêu: " + goal + " • Độc giả: " + targetAudience + " • Ngôn ngữ: " + language + "\n");
 
-        orchestrator.generatePost(topic, tone, language, targetFb, targetThreads, targetLi, new AIAgentOrchestrator.AgentCallback() {
+        orchestrator.generatePost(topic, tone, language, goal, targetAudience, targetFb, targetThreads, targetLi, new AIAgentOrchestrator.AgentCallback() {
             @Override
             public void onStepChanged(int stepIndex, String stepTitle, String agentName) {
                 onStepChanged(stepIndex, 6, stepTitle, agentName);
