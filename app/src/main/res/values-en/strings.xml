@@ -50,7 +50,6 @@
     <string name="filter_all">All</string>
     <string name="filter_facebook">Facebook</string>
     <string name="filter_threads">Threads</string>
-    <string name="filter_linkedin">LinkedIn</string>
     <string name="filter_status_all">All</string>
     <string name="filter_status_unanswered">Unanswered</string>
     <string name="filter_status_answered">Answered</string>
@@ -64,6 +63,7 @@
     <string name="safety_alert_title">AI SAFETY WARNING</string>
     <string name="safety_alert_msg">This comment shows negative sentiment or brand risk. Auto-reply has been locked to prevent misinformation. Please review and reply manually.</string>
     <string name="btn_send_reply">Send Reply</string>
+    <string name="sync_status_auto">Automatic background sync</string>
 
     <!-- Analytics Screen -->
     <string name="analytics_title">Growth Analytics</string>
@@ -84,10 +84,10 @@
     <string name="ai_weekly_report">AI Weekly Summary Report</string>
     <string name="next_week_advice_header">AI Recommendations for Next Week</string>
 
-    <!-- Settings Screen -->
+    <!-- Settings & Dialogs -->
     <string name="settings_title">Settings &amp; BYOK</string>
     <string name="settings_channels">Social Media Accounts</string>
-    <string name="settings_llm">LLM Configuration (BYOK)</string>
+    <string name="settings_llm">Cấu Hình LLM (BYOK)</string>
     <string name="demo_mode">Demo Mode (No Key Required)</string>
     <string name="demo_mode_desc">Simulate real data and smooth streaming without consuming tokens</string>
     <string name="llm_provider">LLM Provider</string>
@@ -96,4 +96,8 @@
     <string name="token_stats">Cost &amp; Token Monitor</string>
     <string name="tokens_used">Tokens Consumed:</string>
     <string name="cost_estimate">Estimated Cost:</string>
+    <string name="connection_info_title">Account Connection Info</string>
+    <string name="connection_active_msg">Connected via Official API</string>
+    <string name="channel_capabilities_title">Supported channel features:</string>
+    <string name="publish_background_active">Background progress active: Automatic engagement measurement &amp; background comment reply.</string>
 </resources>

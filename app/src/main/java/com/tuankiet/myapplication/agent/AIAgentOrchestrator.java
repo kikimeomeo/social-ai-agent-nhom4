@@ -211,10 +211,8 @@ public class AIAgentOrchestrator {
                 boolean useRealApi = !config.isDemoMode() && config.getApiKey() != null && !config.getApiKey().trim().isEmpty();
                 if (!useRealApi) {
                     lastUsedModel = "demo-mock-engine";
-                } else if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
-                    lastUsedModel = PRIMARY_GEMINI_MODEL;
-                } else if (LLMConfig.PROVIDER_OPENAI.equalsIgnoreCase(config.getProvider())) {
-                    lastUsedModel = "gpt-4o-mini";
+                } else {
+                    lastUsedModel = config.getPostGenerationModel();
                 }
 
                 // Step 1: Orchestrator Synthesizes Brief
@@ -1320,7 +1318,7 @@ public class AIAgentOrchestrator {
                         + "1. \"prompt\": Write a 15-word concrete English scene description for an editorial cover photo directly matching the context and subject of this topic. Include 'no text, no watermark'.\n"
                         + "2. \"keywords\": 2 to 3 simple English nouns for photo search.\n"
                         + "Return ONLY JSON: {\"prompt\":\"...\",\"keywords\":\"...\"}";
-                String reply = callLlmApi(config, userPrompt, systemPrompt);
+                String reply = callLlmApi(config, userPrompt, systemPrompt, config.getImagePromptModel());
                 if (reply != null) {
                     int start = reply.indexOf('{');
                     int end = reply.lastIndexOf('}');

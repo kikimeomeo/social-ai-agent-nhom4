@@ -49,7 +49,6 @@
     <string name="filter_all">Tất cả</string>
     <string name="filter_facebook">Facebook</string>
     <string name="filter_threads">Threads</string>
-    <string name="filter_linkedin">LinkedIn</string>
     <string name="filter_status_all">Tất cả</string>
     <string name="filter_status_unanswered">Chưa trả lời</string>
     <string name="filter_status_answered">Đã trả lời</string>
@@ -63,6 +62,7 @@
     <string name="safety_alert_title">CẢNH BÁO AN TOÀN AI</string>
     <string name="safety_alert_msg">Comment này có dấu hiệu tiêu cực hoặc rủi ro thương hiệu. Hệ thống đã khóa tự động trả lời để tránh phát ngôn sai lệch. Bạn vui lòng tự xem xét và phản hồi thủ công.</string>
     <string name="btn_send_reply">Gửi phản hồi</string>
+    <string name="sync_status_auto">Đồng bộ nền định kỳ tự động</string>
 
     <!-- Analytics Screen -->
     <string name="analytics_title">Thống Kê Tăng Trưởng</string>
@@ -83,7 +83,7 @@
     <string name="ai_weekly_report">Báo Cáo Tuần Do AI Tóm Tắt</string>
     <string name="next_week_advice_header">Đề Xuất Tuần Tới Từ AI</string>
 
-    <!-- Settings Screen -->
+    <!-- Settings & Dialogs -->
     <string name="settings_title">Cài Đặt &amp; BYOK</string>
     <string name="settings_channels">Tài Khoản Mạng Xã Hội</string>
     <string name="settings_llm">Cấu Hình LLM (BYOK)</string>
@@ -95,4 +95,8 @@
     <string name="token_stats">Giám Sát Chi Phí &amp; Token</string>
     <string name="tokens_used">Token đã tiêu thụ:</string>
     <string name="cost_estimate">Chi phí ước tính:</string>
+    <string name="connection_info_title">Thông tin kết nối tài khoản</string>
+    <string name="connection_active_msg">Đang kết nối qua Official API</string>
+    <string name="channel_capabilities_title">Các chức năng được hỗ trợ trên kênh:</string>
+    <string name="publish_background_active">Tiến trình nền đã kích hoạt: Tự động đo lường tương tác &amp; phản hồi bình luận ngầm.</string>
 </resources>
