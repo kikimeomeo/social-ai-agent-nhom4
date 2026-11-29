@@ -23,6 +23,7 @@ import com.tuankiet.myapplication.agent.AIAgentOrchestrator;
 import com.tuankiet.myapplication.agent.PostReviewPolicy;
 import com.tuankiet.myapplication.databinding.FragmentCreatePostBinding;
 import com.tuankiet.myapplication.model.Post;
+import com.tuankiet.myapplication.model.SocialAccount;
 import com.tuankiet.myapplication.model.SocialPlatform;
 import com.tuankiet.myapplication.repository.MockDataRepository;
 import com.tuankiet.myapplication.ui.preview.PreviewDialogFragment;
@@ -33,7 +34,7 @@ public class CreatePostFragment extends Fragment {
     private FragmentCreatePostBinding binding;
     private AIAgentOrchestrator orchestrator;
     private Post currentPost;
-    private int currentReviewPlatform = 0; // 0: Facebook, 1: Threads, 2: LinkedIn
+    private int currentReviewPlatform = 0; // 0: Facebook, 1: Threads
     private boolean isViewingFacebookTab = true;
     private boolean isSyncingReviewEditor = false;
     private boolean isRewriteBusy = false;
@@ -158,8 +159,7 @@ public class CreatePostFragment extends Fragment {
 
             boolean targetFb = binding.cbFacebook.isChecked();
             boolean targetThreads = binding.cbThreads.isChecked();
-            boolean targetLi = binding.cbLinkedIn.isChecked();
-            if (!targetFb && !targetThreads && !targetLi) {
+            if (!targetFb && !targetThreads) {
                 Toast.makeText(getContext(), "⚠️ Vui lòng chọn ít nhất 1 kênh đăng!", Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -173,7 +173,7 @@ public class CreatePostFragment extends Fragment {
 
             String language = (binding.chipLangEn != null && binding.chipLangEn.isChecked()) ? "English" : "Tiếng Việt";
 
-            startPipeline(topic, tone, language, targetFb, targetThreads, targetLi);
+            startPipeline(topic, tone, language, targetFb, targetThreads, false);
         });
     }
 
@@ -249,9 +249,7 @@ public class CreatePostFragment extends Fragment {
 
             @Override
             public void onStreamLinkedInChunk(String fullCurrentText) {
-                if (binding == null) return;
-                binding.tvLiveStreamOutput.setText("[LinkedIn Agent Output]:\n\n" + fullCurrentText);
-                binding.scrollStream.fullScroll(View.FOCUS_DOWN);
+                // Deprecated channel kept in interface for compatibility
             }
 
             @Override
@@ -408,8 +406,7 @@ public class CreatePostFragment extends Fragment {
 
                 @Override
                 public void onStreamLinkedInChunk(String fullCurrentText) {
-                    if (binding == null) return;
-                    binding.tvLiveStreamOutput.setText("[LinkedIn Retry Output]:\n\n" + fullCurrentText);
+                    // Deprecated channel kept in interface for compatibility
                 }
 
                 @Override
@@ -429,44 +426,15 @@ public class CreatePostFragment extends Fragment {
             });
         });
 
-        binding.btnRegenerateImage.setOnClickListener(v -> {
-            if (currentPost == null) return;
-            currentImageStyleIndex = (currentImageStyleIndex + 1) % 10;
-            Toast.makeText(getContext(), "AI đang tìm & tạo ảnh minh họa mới...", Toast.LENGTH_SHORT).show();
-            String platformName = (currentReviewPlatform == 0) ? "Facebook" : "Threads";
-            orchestrator.regenerateImage(requireContext(), currentPost.getTopic(), platformName, currentImageStyleIndex, new AIAgentOrchestrator.ImageCallback() {
-                @Override
-                public void onSuccess(String newImageUrl) {
-                    if (binding == null) return;
-                    currentPost.setImageUrl(newImageUrl);
-                    binding.cardReviewImage.setVisibility(View.VISIBLE);
-                    binding.btnRestoreImage.setVisibility(View.GONE);
-                    try {
-                        binding.ivReviewImage.setImageURI(null);
-                        binding.ivReviewImage.setImageURI(android.net.Uri.parse(newImageUrl));
-                    } catch (Exception ignored) {}
-                    Toast.makeText(getContext(), "🖼️ Đã cập nhật ảnh minh họa mới!", Toast.LENGTH_SHORT).show();
-                }
-
-                @Override
-                public void onError(String error) {
-                    Toast.makeText(getContext(), error, Toast.LENGTH_SHORT).show();
-                }
-            });
-        });
-
         binding.btnRemoveImage.setOnClickListener(v -> {
             if (currentPost == null) return;
             currentPost.setImageUrl("");
-            binding.cardReviewImage.setVisibility(View.GONE);
-            binding.btnRestoreImage.setVisibility(View.VISIBLE);
-            binding.tvImagePromptPreview.setText("Đã gỡ ảnh (Đăng bài thuần chữ)");
+            currentPost.setUserApproved(false);
+            bindReviewImage(currentPost, null);
             Toast.makeText(getContext(), "Đã gỡ ảnh đính kèm", Toast.LENGTH_SHORT).show();
         });
 
-        binding.btnRestoreImage.setOnClickListener(v -> {
-            binding.btnRegenerateImage.performClick();
-        });
+        binding.btnRestoreImage.setOnClickListener(v -> triggerRegenerateImage());
 
         // ĐĂNG THẬT LÊN CÁC APP TRÊN MÁY (BottomSheet chuyên nghiệp, tự tách nội dung đúng kênh)
         binding.btnShareToRealApp.setOnClickListener(v -> {
@@ -578,7 +546,6 @@ public class CreatePostFragment extends Fragment {
 
     private SocialPlatform getActiveReviewPlatform() {
         if (currentReviewPlatform == 1) return SocialPlatform.THREADS;
-        if (currentReviewPlatform == 2) return SocialPlatform.LINKEDIN;
         return SocialPlatform.FACEBOOK;
     }
 
@@ -699,6 +666,8 @@ public class CreatePostFragment extends Fragment {
         SocialPlatform platform = getActiveReviewPlatform();
         int nextVariant = currentPost.getImageVariantIndex() + 1;
 
+        binding.cardReviewImage.setVisibility(View.VISIBLE);
+        binding.btnRestoreImage.setVisibility(View.GONE);
         setReviewImageLoading(true);
         orchestrator.regeneratePostImage(
                 currentPost.getTopic(),
@@ -744,6 +713,18 @@ public class CreatePostFragment extends Fragment {
 
     private void bindReviewImage(Post post, String customSourceLabel) {
         if (binding == null || post == null || !isAdded()) return;
+        boolean hasImage = post.getImageUrl() != null && !post.getImageUrl().trim().isEmpty();
+        if (!hasImage) {
+            binding.cardReviewImage.setVisibility(View.GONE);
+            binding.btnRestoreImage.setVisibility(View.VISIBLE);
+            binding.tvImageSourceBadge.setText("Không đính kèm ảnh (Thuần chữ)");
+            binding.tvImagePromptPreview.setText("Đã gỡ ảnh (Bấm 'Thêm ảnh AI' nếu muốn tạo lại)");
+            setReviewImageLoading(false);
+            return;
+        }
+
+        binding.cardReviewImage.setVisibility(View.VISIBLE);
+        binding.btnRestoreImage.setVisibility(View.GONE);
         binding.tvImagePromptPreview.setText(
                 post.getImagePrompt() != null && !post.getImagePrompt().trim().isEmpty()
                         ? "Prompt ảnh: " + post.getImagePrompt().trim()
@@ -804,10 +785,10 @@ public class CreatePostFragment extends Fragment {
         }
 
         new AlertDialog.Builder(requireContext())
-                .setTitle("🛡️ Xác nhận duyệt bài (Human-in-the-loop)")
+                .setTitle("Xác nhận duyệt và đăng bài")
                 .setMessage(summary.toString())
                 .setNegativeButton("Quay lại chỉnh sửa", null)
-                .setPositiveButton("✅ Xác nhận duyệt & Đăng", (dialog, which) -> {
+                .setPositiveButton("Xác nhận duyệt & Đăng", (dialog, which) -> {
                     currentPost.setUserApproved(true);
                     executeApprovedDemoOrOfflinePublish();
                 })
@@ -861,8 +842,8 @@ public class CreatePostFragment extends Fragment {
         if (isOnline) {
             // Xuất bản trực tiếp qua WorkManager với theo dõi trạng thái Realtime
             AlertDialog progressDialog = new AlertDialog.Builder(requireContext())
-                    .setTitle("🚀 Đang Xuất Bản Đa Kênh (F5)")
-                    .setMessage("WorkManager đang điều phối xuất bản đồng thời và kiểm tra chống trùng lặp (Idempotency)...\n\nVui lòng đợi trong giây lát.")
+                    .setTitle("Đang đăng bài")
+                    .setMessage("Hệ thống đang đăng bài lên các kênh đã chọn, vui lòng đợi trong giây lát...")
                     .setCancelable(false)
                     .create();
             progressDialog.show();
@@ -888,29 +869,25 @@ public class CreatePostFragment extends Fragment {
                                 com.tuankiet.myapplication.worker.CommentSyncWorker.scheduleSimulatedSync(requireContext(), 12);
 
                                 StringBuilder sb = new StringBuilder();
-                                sb.append("🎉 ĐÃ XUẤT BẢN THÀNH CÔNG ĐA KÊNH!\n\n");
-                                sb.append("• Idempotency Key: ").append(updatedPost.getIdempotencyKey()).append("\n\n");
+                                sb.append("Đã đăng bài thành công lên các kênh đã chọn!\n\n");
 
                                 String primaryUrl = null;
                                 if (updatedPost.isTargetFacebook()) {
                                     String fbUrl = updatedPost.getFbPostUrl() != null ? updatedPost.getFbPostUrl() : "https://facebook.com/socialai/posts/" + System.currentTimeMillis() % 100000;
-                                    sb.append("• Facebook Page: ✅ ĐÃ ĐĂNG\n  URL: ").append(fbUrl).append("\n\n");
+                                    sb.append("• Facebook Page: Đã đăng\n  URL: ").append(fbUrl).append("\n\n");
                                     if (primaryUrl == null) primaryUrl = fbUrl;
                                 }
                                 if (updatedPost.isTargetThreads()) {
                                     String thUrl = updatedPost.getThreadsPostUrl() != null ? updatedPost.getThreadsPostUrl() : "https://www.threads.net/@socialai/post/" + System.currentTimeMillis() % 100000;
-                                    sb.append("• Threads: ✅ ĐÃ ĐĂNG\n  URL: ").append(thUrl).append("\n\n");
+                                    sb.append("• Threads: Đã đăng\n  URL: ").append(thUrl).append("\n\n");
                                     if (primaryUrl == null) primaryUrl = thUrl;
                                 }
-                                if (updatedPost.isTargetLinkedIn()) {
-                                    sb.append("• LinkedIn: ✅ ĐÃ ĐĂNG\n\n");
-                                }
 
-                                sb.append("Bài viết đã được lưu vết trong SQLite và bắt đầu theo dõi bình luận tự động (F6).");
+                                sb.append("Bài viết đã được lưu và hệ thống bắt đầu theo dõi bình luận tự động.");
 
                                 final String finalUrl = primaryUrl;
                                 AlertDialog.Builder builder = new AlertDialog.Builder(requireContext())
-                                        .setTitle("🎉 Đã Duyệt & Xuất Bản Thành Công (F5)")
+                                        .setTitle("Đăng bài thành công")
                                         .setMessage(sb.toString())
                                         .setCancelable(false);
 
@@ -944,8 +921,8 @@ public class CreatePostFragment extends Fragment {
                                 if (errorMsg == null || errorMsg.isEmpty()) errorMsg = "Lỗi xác thực hoặc máy chủ từ chối xuất bản bài viết.";
 
                                 new AlertDialog.Builder(requireContext())
-                                        .setTitle("⚠️ Lỗi Xuất Bản Đa Kênh (F5)")
-                                        .setMessage("Không thể hoàn tất đăng bài:\n\n" + errorMsg + "\n\nBài viết đã được đánh dấu trạng thái THẤT BẠI. Bạn có thể kiểm tra cấu hình tài khoản hoặc thử lại sau.")
+                                        .setTitle("Không thể đăng bài")
+                                        .setMessage("Không thể hoàn tất đăng bài:\n\n" + errorMsg + "\n\nBạn có thể kiểm tra cấu hình tài khoản hoặc thử lại sau.")
                                         .setPositiveButton("Đã hiểu", (dialog, which) -> {
                                             if (getActivity() instanceof MainActivity) {
                                                 ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
@@ -965,11 +942,9 @@ public class CreatePostFragment extends Fragment {
             com.tuankiet.myapplication.worker.PostPublisherWorker.scheduleOfflinePublisher(requireContext());
 
             new AlertDialog.Builder(requireContext())
-                    .setTitle("📡 Chế độ Ngoại Tuyến (Offline Queue)")
+                    .setTitle("Đã lưu vào hàng đợi ngoại tuyến")
                     .setMessage("Thiết bị hiện đang mất kết nối Internet.\n\n"
-                            + "• Mã chống trùng lặp (Idempotency Key):\n  " + currentPost.getIdempotencyKey() + "\n\n"
-                            + "• Quy chuẩn F5: Android WorkManager đã lưu bài viết vào hàng đợi ngoại tuyến với ràng buộc mạng CONNECTED và Exponential Backoff Retry.\n\n"
-                            + "Ngay khi có mạng trở lại, hệ thống sẽ tự động xuất bản ngầm lên Facebook & Threads mà không làm trùng bài!")
+                            + "Bài viết đã được lưu vào hàng đợi. Ngay khi có mạng trở lại, hệ thống sẽ tự động đăng lên các kênh đã chọn.")
                     .setPositiveButton("Về trang Tổng quan", (dialog, which) -> {
                         if (getActivity() instanceof MainActivity) {
                             ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
@@ -986,18 +961,6 @@ public class CreatePostFragment extends Fragment {
         binding.btnUndoRewrite.setVisibility(View.GONE);
         bindReviewImage(post, null);
 
-        if (post.getImageUrl() != null && !post.getImageUrl().isEmpty()) {
-            binding.cardReviewImage.setVisibility(View.VISIBLE);
-            binding.btnRestoreImage.setVisibility(View.GONE);
-            try {
-                binding.ivReviewImage.setImageURI(null);
-                binding.ivReviewImage.setImageURI(android.net.Uri.parse(post.getImageUrl()));
-            } catch (Exception ignored) {}
-        } else {
-            binding.cardReviewImage.setVisibility(View.GONE);
-            binding.btnRestoreImage.setVisibility(View.VISIBLE);
-        }
-
         if (post.isTargetFacebook()) {
             currentReviewPlatform = 0;
         } else if (post.isTargetThreads()) {
@@ -1013,25 +976,35 @@ public class CreatePostFragment extends Fragment {
         updateReviewTabContent();
     }
 
+    private String resolveConnectedAuthorLabel(SocialPlatform platform, String fallbackLabel) {
+        if (getContext() == null) return fallbackLabel;
+        for (SocialAccount acc : MockDataRepository.getInstance(requireContext()).getAccounts()) {
+            if (acc.getPlatform() == platform) {
+                if (platform == SocialPlatform.THREADS && acc.getHandle() != null && !acc.getHandle().trim().isEmpty()) {
+                    return acc.getHandle().trim() + " (Threads)";
+                }
+                if (acc.getAccountName() != null && !acc.getAccountName().trim().isEmpty()) {
+                    return acc.getAccountName().trim() + (platform == SocialPlatform.FACEBOOK ? " (Facebook Page)" : " (Threads)");
+                }
+            }
+        }
+        return fallbackLabel;
+    }
+
     private void updateReviewTabContent() {
         if (currentPost == null || binding == null) return;
 
         String contentToShow;
         if (currentReviewPlatform == 0) {
             binding.ivReviewPlatformIcon.setImageResource(R.drawable.ic_facebook);
-            binding.tvReviewAuthorName.setText("AI Tech Vietnam (Facebook Page)");
+            binding.tvReviewAuthorName.setText(resolveConnectedAuthorLabel(SocialPlatform.FACEBOOK, "Facebook Page"));
             binding.tvReviewSubInfo.setText("Vừa xong • 🌐 Công khai");
             contentToShow = currentPost.getContentFacebook();
-        } else if (currentReviewPlatform == 1) {
+        } else {
             binding.ivReviewPlatformIcon.setImageResource(R.drawable.ic_threads);
-            binding.tvReviewAuthorName.setText("@aitech_vietnam (Threads)");
+            binding.tvReviewAuthorName.setText(resolveConnectedAuthorLabel(SocialPlatform.THREADS, "Threads Account"));
             binding.tvReviewSubInfo.setText("Vừa xong • 🧵 Cuộc trò chuyện mở");
             contentToShow = currentPost.getContentThreads();
-        } else {
-            binding.ivReviewPlatformIcon.setImageResource(R.drawable.ic_linkedin);
-            binding.tvReviewAuthorName.setText("Nguyen Van A (Tech Lead)");
-            binding.tvReviewSubInfo.setText("Vừa xong • 👔 Kết nối mạng lưới");
-            contentToShow = currentPost.getContentLinkedIn();
         }
 
         isSyncingReviewEditor = true;
@@ -1046,9 +1019,15 @@ public class CreatePostFragment extends Fragment {
                 com.tuankiet.myapplication.databinding.DialogThreadsPublishBinding.inflate(getLayoutInflater());
         threadsDialog.setContentView(dialogBinding.getRoot());
 
-        String savedToken = com.tuankiet.myapplication.data.SecurePreferenceManager.getInstance(requireContext()).getThreadsToken();
+        com.tuankiet.myapplication.data.SecurePreferenceManager prefs =
+                com.tuankiet.myapplication.data.SecurePreferenceManager.getInstance(requireContext());
+        String savedToken = prefs.getThreadsToken();
         if (savedToken != null && !savedToken.isEmpty()) {
             dialogBinding.etThreadsAccessToken.setText(savedToken);
+        }
+        String savedUserId = prefs.getThreadsUserId();
+        if (savedUserId != null && !savedUserId.isEmpty() && !"me".equals(savedUserId)) {
+            dialogBinding.etThreadsUserId.setText(savedUserId);
         }
 
         dialogBinding.btnCancelThreadsDialog.setOnClickListener(d -> threadsDialog.dismiss());
@@ -1061,8 +1040,16 @@ public class CreatePostFragment extends Fragment {
                 return;
             }
 
-            // Save token for next time
-            com.tuankiet.myapplication.data.SecurePreferenceManager.getInstance(requireContext()).saveThreadsToken(token);
+            // Preserve existing authenticated profile metadata instead of overwriting with defaults
+            String effectiveUserId = !userId.isEmpty() ? userId : prefs.getThreadsUserId();
+            if (effectiveUserId == null || effectiveUserId.trim().isEmpty()) {
+                effectiveUserId = "me";
+            }
+            String existingUsername = prefs.getThreadsUsername();
+            if (existingUsername == null || existingUsername.trim().isEmpty()) {
+                existingUsername = "threads_user";
+            }
+            prefs.saveThreadsAccount(effectiveUserId, existingUsername, token, prefs.getThreadsRefreshToken(), 60L * 86400L);
 
             Toast.makeText(getContext(), "Đang gửi bài viết lên Official Threads API...", Toast.LENGTH_SHORT).show();
             final android.content.Context appContext =
@@ -1119,9 +1106,9 @@ public class CreatePostFragment extends Fragment {
                             }
 
                             if (finalSaved) {
-                                message += "\n\nĐã lưu kết quả xuất bản vào cơ sở dữ liệu SQLite.";
+                                message += "\n\nĐã lưu kết quả xuất bản vào bộ nhớ ứng dụng.";
                             } else {
-                                message += "\n\nKhông thể lưu kết quả vào cơ sở dữ liệu SQLite."
+                                message += "\n\nKhông thể lưu kết quả vào bộ nhớ ứng dụng."
                                         + "\nBài viết vẫn đã được Meta xác nhận xuất bản."
                                         + "\nVui lòng không đăng lại ngay để tránh trùng bài.";
                             }
@@ -1243,7 +1230,10 @@ public class CreatePostFragment extends Fragment {
         // Facebook
         if (post.isTargetFacebook()) {
             dialogBinding.cardSuccessFacebook.setVisibility(View.VISIBLE);
-            dialogBinding.tvSuccessFacebookUrl.setText("https://facebook.com/socialai/posts/" + randSeed);
+            String fbUrl = (post.getFbPostUrl() != null && !post.getFbPostUrl().trim().isEmpty())
+                    ? post.getFbPostUrl()
+                    : "https://facebook.com/socialai/posts/" + randSeed;
+            dialogBinding.tvSuccessFacebookUrl.setText(fbUrl);
             dialogBinding.tvSuccessFacebookUrl.setOnClickListener(v -> {
                 try {
                     Intent browser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(dialogBinding.tvSuccessFacebookUrl.getText().toString()));
@@ -1257,7 +1247,10 @@ public class CreatePostFragment extends Fragment {
         // Threads
         if (post.isTargetThreads()) {
             dialogBinding.cardSuccessThreads.setVisibility(View.VISIBLE);
-            dialogBinding.tvSuccessThreadsUrl.setText("https://threads.net/@socialai/post/" + (randSeed + 12));
+            String threadsUrl = (post.getThreadsPostUrl() != null && !post.getThreadsPostUrl().trim().isEmpty())
+                    ? post.getThreadsPostUrl()
+                    : "https://threads.net/@socialai/post/" + (randSeed + 12);
+            dialogBinding.tvSuccessThreadsUrl.setText(threadsUrl);
             dialogBinding.tvSuccessThreadsUrl.setOnClickListener(v -> {
                 try {
                     Intent browser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(dialogBinding.tvSuccessThreadsUrl.getText().toString()));
@@ -1266,20 +1259,6 @@ public class CreatePostFragment extends Fragment {
             });
         } else {
             dialogBinding.cardSuccessThreads.setVisibility(View.GONE);
-        }
-
-        // LinkedIn
-        if (post.isTargetLinkedIn()) {
-            dialogBinding.cardSuccessLinkedIn.setVisibility(View.VISIBLE);
-            dialogBinding.tvSuccessLinkedInUrl.setText("https://linkedin.com/feed/update/urn:li:activity:" + (randSeed + 55));
-            dialogBinding.tvSuccessLinkedInUrl.setOnClickListener(v -> {
-                try {
-                    Intent browser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(dialogBinding.tvSuccessLinkedInUrl.getText().toString()));
-                    startActivity(browser);
-                } catch (Exception ignored) {}
-            });
-        } else {
-            dialogBinding.cardSuccessLinkedIn.setVisibility(View.GONE);
         }
 
         dialogBinding.btnSuccessGoDashboard.setOnClickListener(v -> {
