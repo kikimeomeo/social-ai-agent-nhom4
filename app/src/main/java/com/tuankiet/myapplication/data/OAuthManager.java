@@ -39,7 +39,7 @@ public class OAuthManager {
         void onError(String errorMessage);
     }
 
-    private static final String OAUTH_REDIRECT_URI = "socialai://oauth-callback";
+    private static final String OAUTH_REDIRECT_URI = "https://kikimeomeo.github.io/social-ai-agent-nhom4/oauth-callback.html";
 
     public static String getMetaAppId() {
         return BuildConfig.META_APP_ID != null ? BuildConfig.META_APP_ID.trim() : "";
