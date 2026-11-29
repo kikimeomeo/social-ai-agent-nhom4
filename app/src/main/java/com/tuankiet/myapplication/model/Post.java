@@ -4,6 +4,8 @@ import java.io.Serializable;
 
 public class Post implements Serializable {
     public static final String STATUS_PUBLISHED = "PUBLISHED";
+    public static final String STATUS_PUBLISHING = "PUBLISHING";
+    public static final String STATUS_HANDED_OFF = "HANDED_OFF";
     public static final String STATUS_DRAFT = "DRAFT";
     public static final String STATUS_FAILED = "FAILED";
     public static final String STATUS_PENDING = "PENDING_QUEUE";
@@ -36,6 +38,10 @@ public class Post implements Serializable {
     private String threadsPostUrl;
     private String publishError;
     private int retryCount;
+    private String fbChannelStatus;
+    private String threadsChannelStatus;
+    private String fbError;
+    private String threadsError;
 
     public Post() {
         this.status = STATUS_DRAFT;
@@ -287,6 +293,46 @@ public class Post implements Serializable {
 
     public void setImageVariantIndex(int imageVariantIndex) {
         this.imageVariantIndex = imageVariantIndex;
+    }
+
+    public String getFbChannelStatus() {
+        if (fbChannelStatus != null && !fbChannelStatus.trim().isEmpty()) {
+            return fbChannelStatus;
+        }
+        if (isPublishedFacebook) return STATUS_PUBLISHED;
+        return getStatus();
+    }
+
+    public void setFbChannelStatus(String fbChannelStatus) {
+        this.fbChannelStatus = fbChannelStatus;
+    }
+
+    public String getThreadsChannelStatus() {
+        if (threadsChannelStatus != null && !threadsChannelStatus.trim().isEmpty()) {
+            return threadsChannelStatus;
+        }
+        if (isPublishedThreads) return STATUS_PUBLISHED;
+        return getStatus();
+    }
+
+    public void setThreadsChannelStatus(String threadsChannelStatus) {
+        this.threadsChannelStatus = threadsChannelStatus;
+    }
+
+    public String getFbError() {
+        return fbError;
+    }
+
+    public void setFbError(String fbError) {
+        this.fbError = fbError;
+    }
+
+    public String getThreadsError() {
+        return threadsError;
+    }
+
+    public void setThreadsError(String threadsError) {
+        this.threadsError = threadsError;
     }
 }
 
