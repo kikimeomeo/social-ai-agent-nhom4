@@ -1308,7 +1308,7 @@ public class AIAgentOrchestrator {
                         + "1. \"prompt\": Write a 15-word concrete English scene description for an editorial cover photo directly matching the context and subject of this topic. Include 'no text, no watermark'.\n"
                         + "2. \"keywords\": 2 to 3 simple English nouns for photo search.\n"
                         + "Return ONLY JSON: {\"prompt\":\"...\",\"keywords\":\"...\"}";
-                String reply = callLlmApi(config, userPrompt, systemPrompt);
+                String reply = callLlmApi(config, userPrompt, systemPrompt, config.getImagePromptModel());
                 if (reply != null) {
                     int start = reply.indexOf('{');
                     int end = reply.lastIndexOf('}');

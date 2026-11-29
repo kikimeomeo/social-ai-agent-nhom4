@@ -64,6 +64,14 @@ public class AnalyticsFragment extends Fragment {
             binding.customChartView.setData(data.getWeeklyTimeline());
         }
 
+        // 1.1 Follower Growth Chart Data (Item 27)
+        List<AnalyticsData.DayMetric> followerHistory = DatabaseHelper.getInstance(requireContext()).getFollowerTrendHistory();
+        if (followerHistory != null && !followerHistory.isEmpty()) {
+            binding.followerChartView.setData(followerHistory);
+            AnalyticsData.DayMetric latest = followerHistory.get(followerHistory.size() - 1);
+            binding.tvFollowerCountHeader.setText(String.format("%,d người theo dõi", latest.getTotal()));
+        }
+
         // 2. Comparison Table
         binding.tvFbReach.setText(String.format("%,d", data.getFacebookReach()));
         binding.tvFbLikes.setText(String.format("%,d", data.getFacebookLikes()));

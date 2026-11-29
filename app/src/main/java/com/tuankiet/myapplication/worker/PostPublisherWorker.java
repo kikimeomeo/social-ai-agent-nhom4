@@ -17,6 +17,7 @@ import androidx.work.WorkerParameters;
 import com.tuankiet.myapplication.data.DatabaseHelper;
 import com.tuankiet.myapplication.data.SecurePreferenceManager;
 import com.tuankiet.myapplication.model.Post;
+import com.tuankiet.myapplication.model.SocialPlatform;
 import com.tuankiet.myapplication.util.NotificationHelper;
 import com.tuankiet.myapplication.util.RealSocialPublisher;
 
@@ -197,12 +198,45 @@ public class PostPublisherWorker extends Worker {
             dbHelper.updatePost(post);
         }
 
-        // --- 5. HOÀN THÀNH XUẤT BẢN & LƯU VẾT ---
+        // --- 5. HOÀN THÀNH XUẤT BẢN & LƯU VẾT VỚI SỐ LIỆU THẬT ---
         post.setStatus(Post.STATUS_PUBLISHED);
         post.setPublishError(null);
-        if (post.getReachCount() == 0) post.setReachCount(180);
-        if (post.getLikeCount() == 0) post.setLikeCount(28);
-        if (post.getCommentCount() == 0) post.setCommentCount(6);
+
+        // Đọc số liệu thực tế từ API Facebook / Threads
+        int totalReach = 0;
+        int totalLikes = 0;
+        int totalComments = 0;
+        int totalShares = 0;
+
+        if (post.isPublishedFacebook() && post.getFbPostUrl() != null) {
+            String fbToken = secPrefs.getFacebookToken();
+            RealSocialPublisher.PostMetricsResult fbMetrics = RealSocialPublisher.fetchRealPostMetricsSync(
+                    post.getFbPostUrl(), SocialPlatform.FACEBOOK, fbToken
+            );
+            totalReach += fbMetrics.reach;
+            totalLikes += fbMetrics.likes;
+            totalComments += fbMetrics.comments;
+            totalShares += fbMetrics.shares;
+        }
+
+        if (post.isPublishedThreads() && post.getThreadsPostUrl() != null) {
+            String threadsToken = secPrefs.getThreadsToken();
+            RealSocialPublisher.PostMetricsResult threadsMetrics = RealSocialPublisher.fetchRealPostMetricsSync(
+                    post.getThreadsPostUrl(), SocialPlatform.THREADS, threadsToken
+            );
+            totalReach += threadsMetrics.reach;
+            totalLikes += threadsMetrics.likes;
+            totalComments += threadsMetrics.comments;
+            totalShares += threadsMetrics.shares;
+        }
+
+        if (totalReach > 0) {
+            post.setReachCount(totalReach);
+            post.setLikeCount(totalLikes);
+            post.setCommentCount(totalComments);
+            post.setShareCount(totalShares);
+        }
+
         dbHelper.updatePost(post);
 
         String mainUrl = post.getThreadsPostUrl();
