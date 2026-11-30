@@ -520,4 +520,13 @@
     <string name="message_demo_mode_disabled_uses_your_api_key" formatted="false">Demo mode disabled (uses your API key)</string>
     <string name="message_token_expired_reconnect_your_account" formatted="false">○ Token expired • Reconnect your account</string>
     <string name="message_not_connected_2" formatted="false">○ Not connected</string>
+    <string name="brief_goal_label">Post Goal</string>
+    <string name="brief_goal_engagement">Boost Engagement</string>
+    <string name="brief_goal_knowledge">Share Knowledge</string>
+    <string name="brief_goal_sales">Sales / CTA</string>
+    <string name="brief_audience_label">Target Audience</string>
+    <string name="brief_audience_tech">IT / Tech Community</string>
+    <string name="brief_audience_students">Students</string>
+    <string name="brief_audience_business">Businesses</string>
+    <string name="message_brief_stream_summary">Goal: %1$s • Audience: %2$s • Language: %3$s</string>
 </resources>

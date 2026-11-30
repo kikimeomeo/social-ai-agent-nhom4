@@ -519,4 +519,13 @@
     <string name="message_demo_mode_disabled_uses_your_api_key" formatted="false">Đã TẮT Chế độ Demo (Sử dụng API Key thực tế)</string>
     <string name="message_token_expired_reconnect_your_account" formatted="false">○ Token hết hạn • Cần kết nối lại</string>
     <string name="message_not_connected_2" formatted="false">○ Chưa kết nối</string>
+    <string name="brief_goal_label">Mục tiêu bài viết</string>
+    <string name="brief_goal_engagement">Tăng tương tác</string>
+    <string name="brief_goal_knowledge">Chia sẻ kiến thức</string>
+    <string name="brief_goal_sales">Bán hàng / CTA</string>
+    <string name="brief_audience_label">Đối tượng độc giả</string>
+    <string name="brief_audience_tech">Dân IT / Tech</string>
+    <string name="brief_audience_students">Sinh viên</string>
+    <string name="brief_audience_business">Doanh nghiệp</string>
+    <string name="message_brief_stream_summary">Mục tiêu: %1$s • Độc giả: %2$s • Ngôn ngữ: %3$s</string>
 </resources>

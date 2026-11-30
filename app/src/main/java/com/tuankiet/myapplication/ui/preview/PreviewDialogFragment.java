@@ -157,6 +157,8 @@ public class PreviewDialogFragment extends DialogFragment {
         copy.setTopic(src.getTopic());
         copy.setTone(src.getTone());
         copy.setLanguage(src.getLanguage());
+        copy.setGoal(src.getGoal());
+        copy.setTargetAudience(src.getTargetAudience());
         copy.setContentFacebook(src.getContentFacebook());
         copy.setContentThreads(src.getContentThreads());
         copy.setContentLinkedIn(src.getContentLinkedIn());

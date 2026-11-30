@@ -425,6 +425,152 @@
                                 app:chipStrokeWidth="0dp"
                                 app:ensureMinTouchTargetSize="false" />
                         </com.google.android.material.chip.ChipGroup>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="@string/brief_goal_label"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupGoal"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            app:chipSpacingHorizontal="6dp"
+                            app:chipSpacingVertical="6dp"
+                            app:selectionRequired="true"
+                            app:singleLine="false"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipGoalEngagement"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="@string/brief_goal_engagement"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipGoalKnowledge"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/brief_goal_knowledge"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipGoalSales"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/brief_goal_sales"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+                        </com.google.android.material.chip.ChipGroup>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/brief_audience_label"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupAudience"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            app:chipSpacingHorizontal="6dp"
+                            app:chipSpacingVertical="6dp"
+                            app:selectionRequired="true"
+                            app:singleLine="false"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipAudienceTech"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="@string/brief_audience_tech"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipAudienceStudents"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/brief_audience_students"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipAudienceBusiness"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/brief_audience_business"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+                        </com.google.android.material.chip.ChipGroup>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 

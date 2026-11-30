@@ -176,25 +176,49 @@ public class AIAgentOrchestrator {
     }
 
     public String buildFacebookUserPrompt(String topic, String tone) {
-        return buildFacebookUserPrompt(topic, tone, "Tiếng Việt");
+        return buildFacebookUserPrompt(topic, tone, "Tiếng Việt", "", "");
     }
 
     public String buildFacebookUserPrompt(String topic, String tone, String language) {
+        return buildFacebookUserPrompt(topic, tone, language, "", "");
+    }
+
+    public String buildFacebookUserPrompt(String topic, String tone, String language, String goal, String targetAudience) {
+        return formatFacebookUserPrompt(topic, tone, language, goal, targetAudience);
+    }
+
+    public static String formatFacebookUserPrompt(String topic, String tone, String language, String goal, String targetAudience) {
         String langLabel = (language != null && !language.trim().isEmpty()) ? language : "Tiếng Việt";
+        String goalLabel = (goal != null && !goal.trim().isEmpty()) ? goal.trim() : "Tăng tương tác";
+        String audienceLabel = (targetAudience != null && !targetAudience.trim().isEmpty()) ? targetAudience.trim() : "Cộng đồng quan tâm chủ đề";
         return "Hãy viết một bài đăng Facebook Page hoàn chỉnh bằng ngôn ngữ: " + langLabel + ".\n" +
                 "- Chủ đề trọng tâm: " + topic + "\n" +
+                "- Mục tiêu bài viết: " + goalLabel + "\n" +
+                "- Đối tượng độc giả: " + audienceLabel + "\n" +
                 "- Giọng văn (Tone of voice): " + tone + "\n" +
                 "- Yêu cầu: Có hook mở đầu bắt mắt, emoji sinh động, danh sách luận điểm ngắn gọn, câu hỏi thảo luận kêu gọi tương tác và hashtags phù hợp. Không dùng markdown phức tạp.";
     }
 
     public String buildThreadsUserPrompt(String topic, String tone) {
-        return buildThreadsUserPrompt(topic, tone, "Tiếng Việt");
+        return buildThreadsUserPrompt(topic, tone, "Tiếng Việt", "", "");
     }
 
     public String buildThreadsUserPrompt(String topic, String tone, String language) {
+        return buildThreadsUserPrompt(topic, tone, language, "", "");
+    }
+
+    public String buildThreadsUserPrompt(String topic, String tone, String language, String goal, String targetAudience) {
+        return formatThreadsUserPrompt(topic, tone, language, goal, targetAudience);
+    }
+
+    public static String formatThreadsUserPrompt(String topic, String tone, String language, String goal, String targetAudience) {
         String langLabel = (language != null && !language.trim().isEmpty()) ? language : "Tiếng Việt";
+        String goalLabel = (goal != null && !goal.trim().isEmpty()) ? goal.trim() : "Tăng tương tác";
+        String audienceLabel = (targetAudience != null && !targetAudience.trim().isEmpty()) ? targetAudience.trim() : "Cộng đồng quan tâm chủ đề";
         return "Hãy viết một bài đăng Threads (Meta) ngắn gọn, sắc bén bằng ngôn ngữ: " + langLabel + ".\n" +
                 "- Chủ đề trọng tâm: " + topic + "\n" +
+                "- Mục tiêu bài viết: " + goalLabel + "\n" +
+                "- Đối tượng độc giả: " + audienceLabel + "\n" +
                 "- Giọng văn: " + tone + "\n" +
                 "- Yêu cầu: Dưới 500 ký tự, đi thẳng vào góc nhìn thực tế, chân thật, tự nhiên như chia sẻ cá nhân, đặt câu hỏi thảo luận tự nhiên ở cuối bài. Không dùng bullet points cứng nhắc.";
     }
@@ -204,10 +228,14 @@ public class AIAgentOrchestrator {
     }
 
     public void generatePost(String topic, String tone, boolean targetFb, boolean targetLi, AgentCallback callback) {
-        generatePost(topic, tone, "Tiếng Việt", targetFb, false, targetLi, callback);
+        generatePost(topic, tone, "Tiếng Việt", "", "", targetFb, false, targetLi, callback);
     }
 
     public void generatePost(String topic, String tone, String language, boolean targetFb, boolean targetThreads, boolean targetLi, AgentCallback callback) {
+        generatePost(topic, tone, language, "", "", targetFb, targetThreads, targetLi, callback);
+    }
+
+    public void generatePost(String topic, String tone, String language, String goal, String targetAudience, boolean targetFb, boolean targetThreads, boolean targetLi, AgentCallback callback) {
         isCancelled = false;
         executorService.execute(() -> {
             try {
@@ -225,9 +253,13 @@ public class AIAgentOrchestrator {
                 Thread.sleep(400);
                 if (isCancelled) return;
 
-                String brief = "Brief: Topic '" + topic + "', Phong cách: '" + tone + "', Ngôn ngữ: '" + language + "'. Kênh: " +
+                String briefGoal = (goal != null && !goal.trim().isEmpty()) ? goal.trim() : "Tăng tương tác";
+                String briefAudience = (targetAudience != null && !targetAudience.trim().isEmpty()) ? targetAudience.trim() : "Cộng đồng quan tâm chủ đề";
+                String brief = "Brief: Topic '" + topic + "', Mục tiêu: '" + briefGoal + "', Độc giả: '" + briefAudience + "', Phong cách: '" + tone + "', Ngôn ngữ: '" + language + "'. Kênh: " +
                         (targetFb ? "Facebook " : "") + (targetThreads ? "Threads " : "") + (targetLi ? "LinkedIn" : "");
-                logStep("Orchestrator Synthesis", "Master Orchestrator", "Topic: " + topic + ", Tone: " + tone + ", Lang: " + language, brief, 0, 0.0);
+                logStep("Orchestrator Synthesis", "Master Orchestrator",
+                        "Topic: " + topic + ", Goal: " + briefGoal + ", Audience: " + briefAudience + ", Tone: " + tone + ", Lang: " + language,
+                        brief, 0, 0.0);
 
                 // Step 2: Outline Architect Builds Structure
                 notifyStep(callback, 2, 6, "Outline Architect đang xây dựng khung dàn ý đa kênh...", "Outline Architect");
@@ -247,7 +279,7 @@ public class AIAgentOrchestrator {
                 // Step 3: Facebook Sub-agent Stream
                 if (targetFb) {
                     notifyStep(callback, 3, 6, "Facebook Sub-agent đang viết bài & tạo hook...", "Facebook Agent");
-                    String fbPrompt = buildFacebookUserPrompt(topic, tone, language);
+                    String fbPrompt = buildFacebookUserPrompt(topic, tone, language, briefGoal, briefAudience);
                     boolean fbApiFailed = false;
                     if (useRealApi) {
                         try {
@@ -278,7 +310,7 @@ public class AIAgentOrchestrator {
                 // Step 4: Threads Sub-agent Stream
                 if (targetThreads) {
                     notifyStep(callback, 4, 6, "Threads Sub-agent đang tối ưu bài ngắn (≤ 500 ký tự)...", "Threads Agent");
-                    String threadsPrompt = buildThreadsUserPrompt(topic, tone, language);
+                    String threadsPrompt = buildThreadsUserPrompt(topic, tone, language, briefGoal, briefAudience);
                     boolean threadsApiFailed = false;
                     if (useRealApi) {
                         try {
@@ -374,6 +406,8 @@ public class AIAgentOrchestrator {
                 post.setTopic(topic);
                 post.setTone(tone);
                 post.setLanguage(language);
+                post.setGoal(briefGoal);
+                post.setTargetAudience(briefAudience);
                 post.setContentFacebook(targetFb ? fbFull : "");
                 post.setContentThreads(targetThreads ? threadsFull : "");
                 post.setContentLinkedIn(targetLi ? liFull : "");
@@ -419,7 +453,7 @@ public class AIAgentOrchestrator {
                     String newFb;
                     if (useRealApi) {
                         try {
-                            newFb = callLlmApi(config, buildFacebookUserPrompt(currentPost.getTopic(), currentPost.getTone(), currentPost.getLanguage()), SYSTEM_PROMPT_FACEBOOK_AGENT, config.getPostGenerationModel());
+                            newFb = callLlmApi(config, buildFacebookUserPrompt(currentPost.getTopic(), currentPost.getTone(), currentPost.getLanguage(), currentPost.getGoal(), currentPost.getTargetAudience()), SYSTEM_PROMPT_FACEBOOK_AGENT, config.getPostGenerationModel());
                         } catch (Exception ex) {
                             newFb = generateFacebookDraft(currentPost.getTopic(), currentPost.getTone(), currentPost.getLanguage());
                         }
@@ -433,7 +467,7 @@ public class AIAgentOrchestrator {
                     String newThreads;
                     if (useRealApi) {
                         try {
-                            newThreads = callLlmApi(config, buildThreadsUserPrompt(currentPost.getTopic(), currentPost.getTone(), currentPost.getLanguage()), SYSTEM_PROMPT_THREADS_AGENT, config.getPostGenerationModel());
+                            newThreads = callLlmApi(config, buildThreadsUserPrompt(currentPost.getTopic(), currentPost.getTone(), currentPost.getLanguage(), currentPost.getGoal(), currentPost.getTargetAudience()), SYSTEM_PROMPT_THREADS_AGENT, config.getPostGenerationModel());
                         } catch (Exception ex) {
                             newThreads = generateThreadsDraft(currentPost.getTopic(), currentPost.getTone(), currentPost.getLanguage());
                         }
