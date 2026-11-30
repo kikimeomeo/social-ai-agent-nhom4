@@ -94,7 +94,7 @@ public class CreatePostFragment extends Fragment {
         int textInactive = getResources().getColor(R.color.text_muted);
 
         if (binding.tvStepCounter != null) {
-            binding.tvStepCounter.setText("Bước " + step + "/3");
+            binding.tvStepCounter.setText(getString(com.tuankiet.myapplication.R.string.message_step) + step + "/3");
         }
         applyPillTab(binding.tvStepLabel1, step == 1, activeColor, textInactive);
         applyPillTab(binding.tvStepLabel2, step == 2, activeColor, textInactive);
@@ -116,15 +116,15 @@ public class CreatePostFragment extends Fragment {
     // --- STEP 1: NHẬP LIỆU ---
     private void setupStep1() {
         binding.chipSuggest1.setOnClickListener(v -> {
-            binding.etTopic.setText("5 Xu hướng Trí tuệ Nhân tạo định hình 2026");
+            binding.etTopic.setText(getString(com.tuankiet.myapplication.R.string.message_5_ai_trends_shaping_2026));
             if (binding.tilTopic != null) binding.tilTopic.setError(null);
         });
         binding.chipSuggest2.setOnClickListener(v -> {
-            binding.etTopic.setText("Tại sao On-Device AI là tương lai của Android Developer?");
+            binding.etTopic.setText(getString(com.tuankiet.myapplication.R.string.message_why_on_device_ai_is_the_future_for_android_developers));
             if (binding.tilTopic != null) binding.tilTopic.setError(null);
         });
         binding.chipSuggest3.setOnClickListener(v -> {
-            binding.etTopic.setText("Ứng dụng kiến trúc Multi-Agent trong tự động hóa Social Media");
+            binding.etTopic.setText(getString(com.tuankiet.myapplication.R.string.message_using_ai_agents_to_automate_social_media));
             if (binding.tilTopic != null) binding.tilTopic.setError(null);
         });
 
@@ -148,10 +148,10 @@ public class CreatePostFragment extends Fragment {
             String topic = binding.etTopic.getText() != null ? binding.etTopic.getText().toString().trim() : "";
             if (topic.isEmpty()) {
                 if (binding.tilTopic != null) {
-                    binding.tilTopic.setError("Vui lòng nhập chủ đề bài viết!");
+                    binding.tilTopic.setError(getString(com.tuankiet.myapplication.R.string.message_please_enter_a_post_topic_2));
                 }
                 binding.etTopic.requestFocus();
-                Toast.makeText(getContext(), "Vui lòng nhập chủ đề bài viết!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_please_enter_a_post_topic), Toast.LENGTH_SHORT).show();
                 return;
             } else {
                 if (binding.tilTopic != null) binding.tilTopic.setError(null);
@@ -160,7 +160,7 @@ public class CreatePostFragment extends Fragment {
             boolean targetFb = binding.cbFacebook.isChecked();
             boolean targetThreads = binding.cbThreads.isChecked();
             if (!targetFb && !targetThreads) {
-                Toast.makeText(getContext(), "⚠️ Vui lòng chọn ít nhất 1 kênh đăng!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_select_at_least_one_channel), Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -181,7 +181,7 @@ public class CreatePostFragment extends Fragment {
     private void setupStep2() {
         binding.btnCancelPipeline.setOnClickListener(v -> {
             orchestrator.cancel();
-            Toast.makeText(getContext(), "Đã hủy sinh bài viết", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_generation_cancelled), Toast.LENGTH_SHORT).show();
             goToStep(1);
         });
     }
@@ -190,7 +190,7 @@ public class CreatePostFragment extends Fragment {
         if (binding == null) return;
         StringBuilder sb = new StringBuilder();
         if (!streamFbContent.isEmpty()) {
-            sb.append("🟢 [Facebook Sub-agent - Đang tạo nội dung]\n\n")
+            sb.append(getString(com.tuankiet.myapplication.R.string.message_facebook_creating_content_n_n))
               .append(streamFbContent)
               .append("\n\n");
         }
@@ -198,7 +198,7 @@ public class CreatePostFragment extends Fragment {
             if (!streamFbContent.isEmpty()) {
                 sb.append("────────────────────────────────────────\n\n");
             }
-            sb.append("🔵 [Threads Sub-agent - Tối ưu < 500 ký tự]\n\n")
+            sb.append(getString(com.tuankiet.myapplication.R.string.message_threads_optimizing_for_500_characters_n_n))
               .append(streamThreadsContent)
               .append("\n");
         }
@@ -213,7 +213,7 @@ public class CreatePostFragment extends Fragment {
         streamFbContent = "";
         streamThreadsContent = "";
         binding.pbPipeline.setProgress(16);
-        binding.tvLiveStreamOutput.setText("Bắt đầu khởi tạo AI Multi-Agent Pipeline...\nNgôn ngữ: " + language + "\n");
+        binding.tvLiveStreamOutput.setText(getString(com.tuankiet.myapplication.R.string.message_starting_ai_generation_nlanguage) + language + "\n");
 
         orchestrator.generatePost(topic, tone, language, targetFb, targetThreads, targetLi, new AIAgentOrchestrator.AgentCallback() {
             @Override
@@ -226,7 +226,7 @@ public class CreatePostFragment extends Fragment {
                 if (binding == null) return;
                 binding.tvCurrentAgent.setText(agentName);
                 if (binding.tvStepCounterBadge != null) {
-                    binding.tvStepCounterBadge.setText("Bước " + stepIndex + "/" + totalSteps);
+                    binding.tvStepCounterBadge.setText(getString(com.tuankiet.myapplication.R.string.message_step) + stepIndex + "/" + totalSteps);
                 }
                 binding.tvPipelineStatus.setText(stepTitle);
                 int percent = (stepIndex * 100) / totalSteps;
@@ -326,7 +326,7 @@ public class CreatePostFragment extends Fragment {
                 binding.etReviewContent.setSelection(binding.etReviewContent.getText().length());
                 previousReviewTextBeforeRewrite = null;
                 binding.btnUndoRewrite.setVisibility(View.GONE);
-                Toast.makeText(getContext(), "↩ Đã khôi phục phiên bản trước khi viết lại", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_previous_version_restored), Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -368,7 +368,7 @@ public class CreatePostFragment extends Fragment {
 
         binding.btnRetryCurrentChannel.setOnClickListener(v -> {
             if (currentPost == null) return;
-            Toast.makeText(getContext(), "Đang yêu cầu AI viết lại kênh này...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_requesting_a_rewrite), Toast.LENGTH_SHORT).show();
             goToStep(2);
             streamFbContent = "";
             streamThreadsContent = "";
@@ -383,7 +383,7 @@ public class CreatePostFragment extends Fragment {
                     if (binding == null) return;
                     binding.tvCurrentAgent.setText(agentName);
                     if (binding.tvStepCounterBadge != null) {
-                        binding.tvStepCounterBadge.setText("Bước " + stepIndex + "/" + totalSteps);
+                        binding.tvStepCounterBadge.setText(getString(com.tuankiet.myapplication.R.string.message_step) + stepIndex + "/" + totalSteps);
                     }
                     binding.tvPipelineStatus.setText(stepTitle);
                     int percent = (stepIndex * 100) / totalSteps;
@@ -431,7 +431,7 @@ public class CreatePostFragment extends Fragment {
             currentPost.setImageUrl("");
             currentPost.setUserApproved(false);
             bindReviewImage(currentPost, null);
-            Toast.makeText(getContext(), "Đã gỡ ảnh đính kèm", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_attachment_removed), Toast.LENGTH_SHORT).show();
         });
 
         binding.btnRestoreImage.setOnClickListener(v -> triggerRegenerateImage());
@@ -446,7 +446,7 @@ public class CreatePostFragment extends Fragment {
                     ? currentPost.getContentThreads() : currentTabContent;
 
             if (fbContent.trim().isEmpty() && threadsContent.trim().isEmpty()) {
-                Toast.makeText(getContext(), "Nội dung bài viết đang trống!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_the_post_is_empty), Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -504,7 +504,7 @@ public class CreatePostFragment extends Fragment {
                 Intent shareIntent = new Intent(Intent.ACTION_SEND)
                         .setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, currentTabContent);
-                startActivity(Intent.createChooser(shareIntent, "Đăng bài SocialAI lên:"));
+                startActivity(Intent.createChooser(shareIntent, getString(com.tuankiet.myapplication.R.string.message_share_socialai_post_to)));
             });
 
             sheetDialog.show();
@@ -530,7 +530,7 @@ public class CreatePostFragment extends Fragment {
                 currentPost.setStatus(Post.STATUS_DRAFT);
                 currentPost.setUserApproved(false);
                 MockDataRepository.getInstance(requireContext()).updatePost(currentPost);
-                Toast.makeText(getContext(), "Đã lưu bản nháp offline thành công!", Toast.LENGTH_LONG).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_offline_draft_saved), Toast.LENGTH_LONG).show();
                 if (getActivity() instanceof MainActivity) {
                     ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
                 }
@@ -579,7 +579,7 @@ public class CreatePostFragment extends Fragment {
                 ? binding.etReviewContent.getText().toString()
                 : "";
         if (fullText.trim().isEmpty()) {
-            Toast.makeText(getContext(), "Nội dung bài viết đang trống!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_the_post_is_empty), Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -596,9 +596,9 @@ public class CreatePostFragment extends Fragment {
         String selectedSection = hasPartialSelection ? fullText.substring(selStart, selEnd) : null;
         SocialPlatform activePlatform = getActiveReviewPlatform();
         String actionName = PostReviewPolicy.getInstructionDisplayName(instructionType);
-        String scopeLabel = hasPartialSelection ? "đoạn đã chọn" : "bài viết (" + activePlatform.getShortName() + ")";
+        String scopeLabel = hasPartialSelection ? getString(com.tuankiet.myapplication.R.string.message_selected_text) : getString(com.tuankiet.myapplication.R.string.message_post_3) + activePlatform.getShortName() + ")";
 
-        setReviewRewriteLoading(true, "AI đang xử lý \"" + actionName + "\" cho " + scopeLabel + "...");
+        setReviewRewriteLoading(true, getString(com.tuankiet.myapplication.R.string.message_ai_is_processing) + actionName + "\" cho " + scopeLabel + "...");
 
         orchestrator.rewriteSection(
                 fullText,
@@ -629,8 +629,8 @@ public class CreatePostFragment extends Fragment {
                         updateCharCounterAndSafety(finalUpdated);
 
                         String toastMsg = usedRealLlm
-                                ? "✨ " + providerName + " đã cập nhật \"" + actionName + "\"!"
-                                : "✨ Đã cập nhật \"" + actionName + "\" (Chế độ Demo)";
+                                ? "✨ " + providerName + getString(com.tuankiet.myapplication.R.string.message_updated) + actionName + "\"!"
+                                : getString(com.tuankiet.myapplication.R.string.message_updated_2) + actionName + getString(com.tuankiet.myapplication.R.string.message_demo_mode);
                         Toast.makeText(getContext(), toastMsg, Toast.LENGTH_SHORT).show();
                     }
 
@@ -687,8 +687,8 @@ public class CreatePostFragment extends Fragment {
                         bindReviewImage(currentPost, illustration.sourceLabel);
 
                         String msg = illustration.generatedByRealImageApi
-                                ? "🎨 Đã sinh ảnh minh họa AI mới thành công!"
-                                : "🎨 Đã tạo ảnh minh họa mới (" + illustration.sourceLabel + ")!";
+                                ? getString(com.tuankiet.myapplication.R.string.message_new_ai_illustration_generated)
+                                : getString(com.tuankiet.myapplication.R.string.message_new_illustration_created) + illustration.sourceLabel + ")!";
                         Toast.makeText(getContext(), msg, Toast.LENGTH_SHORT).show();
                     }
 
@@ -707,7 +707,7 @@ public class CreatePostFragment extends Fragment {
         if (binding == null) return;
         binding.overlayReviewImageLoading.setVisibility(loading ? View.VISIBLE : View.GONE);
         binding.btnRegenerateImage.setEnabled(!loading);
-        binding.btnRegenerateImage.setText(loading ? "Đang sinh..." : "🔄 Sinh lại ảnh");
+        binding.btnRegenerateImage.setText(loading ? getString(com.tuankiet.myapplication.R.string.message_generating) : getString(com.tuankiet.myapplication.R.string.ui_generate_image_again));
         binding.btnPublishNow.setEnabled(!loading && !isRewriteBusy);
     }
 
@@ -717,8 +717,8 @@ public class CreatePostFragment extends Fragment {
         if (!hasImage) {
             binding.cardReviewImage.setVisibility(View.GONE);
             binding.btnRestoreImage.setVisibility(View.VISIBLE);
-            binding.tvImageSourceBadge.setText("Không đính kèm ảnh (Thuần chữ)");
-            binding.tvImagePromptPreview.setText("Đã gỡ ảnh (Bấm 'Thêm ảnh AI' nếu muốn tạo lại)");
+            binding.tvImageSourceBadge.setText(getString(com.tuankiet.myapplication.R.string.message_no_image_attached_text_only));
+            binding.tvImagePromptPreview.setText(getString(com.tuankiet.myapplication.R.string.message_image_removed_tap_add_ai_image_to_generate_again));
             setReviewImageLoading(false);
             return;
         }
@@ -727,8 +727,8 @@ public class CreatePostFragment extends Fragment {
         binding.btnRestoreImage.setVisibility(View.GONE);
         binding.tvImagePromptPreview.setText(
                 post.getImagePrompt() != null && !post.getImagePrompt().trim().isEmpty()
-                        ? "Prompt ảnh: " + post.getImagePrompt().trim()
-                        : "Prompt ảnh: Minimal 3D tech illustration"
+                        ? getString(com.tuankiet.myapplication.R.string.message_image_prompt_2) + post.getImagePrompt().trim()
+                        : getString(com.tuankiet.myapplication.R.string.message_image_prompt_minimal_3d_tech_illustration)
         );
         String sourceLabel = (customSourceLabel != null && !customSourceLabel.isEmpty())
                 ? customSourceLabel
@@ -762,7 +762,7 @@ public class CreatePostFragment extends Fragment {
         }
 
         StringBuilder summary = new StringBuilder();
-        summary.append("Bạn xác nhận đã duyệt nội dung & ảnh minh họa để hệ thống tiến hành đăng bài?\n\n");
+        summary.append(getString(com.tuankiet.myapplication.R.string.message_do_you_approve_the_content_and_illustration_for_publishing_n_n));
         if (currentPost.isTargetFacebook()) {
             PostReviewPolicy.CharCountResult fbCount = PostReviewPolicy.evaluateCharCount(
                     currentPost.getContentFacebook(), SocialPlatform.FACEBOOK);
@@ -778,17 +778,17 @@ public class CreatePostFragment extends Fragment {
                     currentPost.getContentLinkedIn(), SocialPlatform.LINKEDIN);
             summary.append("• LinkedIn: ").append(liCount.formattedCounter).append(" ✅\n");
         }
-        summary.append("• Ảnh minh họa: Concept #").append(currentPost.getImageVariantIndex() + 1).append("\n");
+        summary.append(getString(com.tuankiet.myapplication.R.string.message_illustration_concept)).append(currentPost.getImageVariantIndex() + 1).append("\n");
 
         if (gate.hasSafetyWarning && gate.safetyWarningMessage != null) {
-            summary.append("\n⚠️ CẢNH BÁO AN TOÀN NỘI DUNG:\n").append(gate.safetyWarningMessage);
+            summary.append(getString(com.tuankiet.myapplication.R.string.message_n_content_safety_warning_n)).append(gate.safetyWarningMessage);
         }
 
         new AlertDialog.Builder(requireContext())
-                .setTitle("Xác nhận duyệt và đăng bài")
+                .setTitle(getString(com.tuankiet.myapplication.R.string.message_approve_and_publish))
                 .setMessage(summary.toString())
-                .setNegativeButton("Quay lại chỉnh sửa", null)
-                .setPositiveButton("Xác nhận duyệt & Đăng", (dialog, which) -> {
+                .setNegativeButton(getString(com.tuankiet.myapplication.R.string.message_back_to_editing), null)
+                .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_approve_and_publish_2), (dialog, which) -> {
                     currentPost.setUserApproved(true);
                     executeApprovedDemoOrOfflinePublish();
                 })
@@ -797,12 +797,12 @@ public class CreatePostFragment extends Fragment {
 
     private void showPublishBlockedDialog(PostReviewPolicy.PublishGateResult gate) {
         AlertDialog.Builder builder = new AlertDialog.Builder(requireContext())
-                .setTitle("⛔ Chặn xuất bản — Cần chỉnh sửa")
+                .setTitle(getString(com.tuankiet.myapplication.R.string.message_please_edit_before_publishing))
                 .setMessage(gate.blockReason)
-                .setPositiveButton("Đóng & Sửa bài", null);
+                .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_close_and_edit), null);
 
         if (PostReviewPolicy.CODE_THREADS_LIMIT_EXCEEDED.equals(gate.code)) {
-            builder.setNeutralButton("✂️ Dùng AI rút gọn Threads", (d, w) -> {
+            builder.setNeutralButton(getString(com.tuankiet.myapplication.R.string.message_shorten_with_ai_for_threads), (d, w) -> {
                 TabLayout.Tab threadsTab = binding != null ? binding.tabPlatformReview.getTabAt(1) : null;
                 if (threadsTab != null) {
                     threadsTab.select();
@@ -842,8 +842,8 @@ public class CreatePostFragment extends Fragment {
         if (isOnline) {
             // Xuất bản trực tiếp qua WorkManager với theo dõi trạng thái Realtime
             AlertDialog progressDialog = new AlertDialog.Builder(requireContext())
-                    .setTitle("Đang đăng bài")
-                    .setMessage("Hệ thống đang đăng bài lên các kênh đã chọn, vui lòng đợi trong giây lát...")
+                    .setTitle(getString(com.tuankiet.myapplication.R.string.message_publishing))
+                    .setMessage(getString(com.tuankiet.myapplication.R.string.message_publishing_to_your_selected_channels_please_wait))
                     .setCancelable(false)
                     .create();
             progressDialog.show();
@@ -869,30 +869,30 @@ public class CreatePostFragment extends Fragment {
                                 com.tuankiet.myapplication.worker.CommentSyncWorker.scheduleSimulatedSync(requireContext(), 12);
 
                                 StringBuilder sb = new StringBuilder();
-                                sb.append("Đã đăng bài thành công lên các kênh đã chọn!\n\n");
+                                sb.append(getString(com.tuankiet.myapplication.R.string.message_published_to_your_selected_channels_n_n));
 
                                 String primaryUrl = null;
                                 if (updatedPost.isTargetFacebook()) {
                                     String fbUrl = updatedPost.getFbPostUrl() != null ? updatedPost.getFbPostUrl() : "https://facebook.com/socialai/posts/" + System.currentTimeMillis() % 100000;
-                                    sb.append("• Facebook Page: Đã đăng\n  URL: ").append(fbUrl).append("\n\n");
+                                    sb.append(getString(com.tuankiet.myapplication.R.string.message_facebook_page_published_n_url)).append(fbUrl).append("\n\n");
                                     if (primaryUrl == null) primaryUrl = fbUrl;
                                 }
                                 if (updatedPost.isTargetThreads()) {
                                     String thUrl = updatedPost.getThreadsPostUrl() != null ? updatedPost.getThreadsPostUrl() : "https://www.threads.net/@socialai/post/" + System.currentTimeMillis() % 100000;
-                                    sb.append("• Threads: Đã đăng\n  URL: ").append(thUrl).append("\n\n");
+                                    sb.append(getString(com.tuankiet.myapplication.R.string.message_threads_published_n_url)).append(thUrl).append("\n\n");
                                     if (primaryUrl == null) primaryUrl = thUrl;
                                 }
 
-                                sb.append("Bài viết đã được lưu và hệ thống bắt đầu theo dõi bình luận tự động.");
+                                sb.append(getString(com.tuankiet.myapplication.R.string.message_the_post_is_saved_and_comment_monitoring_has_started));
 
                                 final String finalUrl = primaryUrl;
                                 AlertDialog.Builder builder = new AlertDialog.Builder(requireContext())
-                                        .setTitle("Đăng bài thành công")
+                                        .setTitle(getString(com.tuankiet.myapplication.R.string.message_post_published))
                                         .setMessage(sb.toString())
                                         .setCancelable(false);
 
                                 if (finalUrl != null && (finalUrl.startsWith("http://") || finalUrl.startsWith("https://"))) {
-                                    builder.setPositiveButton("Mở bài viết gốc", (dialog, which) -> {
+                                    builder.setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_open_original_post), (dialog, which) -> {
                                         try {
                                             Intent openUrl = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(finalUrl));
                                             startActivity(openUrl);
@@ -901,13 +901,13 @@ public class CreatePostFragment extends Fragment {
                                             ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
                                         }
                                     });
-                                    builder.setNegativeButton("Về Tổng quan", (dialog, which) -> {
+                                    builder.setNegativeButton(getString(com.tuankiet.myapplication.R.string.message_go_to_overview), (dialog, which) -> {
                                         if (getActivity() instanceof MainActivity) {
                                             ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
                                         }
                                     });
                                 } else {
-                                    builder.setPositiveButton("Xem trên trang Tổng quan", (dialog, which) -> {
+                                    builder.setPositiveButton(getString(com.tuankiet.myapplication.R.string.ui_view_overview), (dialog, which) -> {
                                         if (getActivity() instanceof MainActivity) {
                                             ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
                                         }
@@ -918,12 +918,12 @@ public class CreatePostFragment extends Fragment {
                             } else {
                                 String errorMsg = workInfo.getOutputData().getString(com.tuankiet.myapplication.worker.PostPublisherWorker.OUTPUT_ERROR_MESSAGE);
                                 if (errorMsg == null || errorMsg.isEmpty()) errorMsg = updatedPost.getPublishError();
-                                if (errorMsg == null || errorMsg.isEmpty()) errorMsg = "Lỗi xác thực hoặc máy chủ từ chối xuất bản bài viết.";
+                                if (errorMsg == null || errorMsg.isEmpty()) errorMsg = getString(com.tuankiet.myapplication.R.string.message_authentication_failed_or_the_server_rejected_the_post);
 
                                 new AlertDialog.Builder(requireContext())
-                                        .setTitle("Không thể đăng bài")
-                                        .setMessage("Không thể hoàn tất đăng bài:\n\n" + errorMsg + "\n\nBạn có thể kiểm tra cấu hình tài khoản hoặc thử lại sau.")
-                                        .setPositiveButton("Đã hiểu", (dialog, which) -> {
+                                        .setTitle(getString(com.tuankiet.myapplication.R.string.message_unable_to_publish))
+                                        .setMessage(getString(com.tuankiet.myapplication.R.string.message_unable_to_finish_publishing_n_n) + errorMsg + getString(com.tuankiet.myapplication.R.string.message_n_ncheck_your_account_settings_or_try_again_later))
+                                        .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_ok), (dialog, which) -> {
                                             if (getActivity() instanceof MainActivity) {
                                                 ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
                                             }
@@ -942,10 +942,10 @@ public class CreatePostFragment extends Fragment {
             com.tuankiet.myapplication.worker.PostPublisherWorker.scheduleOfflinePublisher(requireContext());
 
             new AlertDialog.Builder(requireContext())
-                    .setTitle("Đã lưu vào hàng đợi ngoại tuyến")
-                    .setMessage("Thiết bị hiện đang mất kết nối Internet.\n\n"
-                            + "Bài viết đã được lưu vào hàng đợi. Ngay khi có mạng trở lại, hệ thống sẽ tự động đăng lên các kênh đã chọn.")
-                    .setPositiveButton("Về trang Tổng quan", (dialog, which) -> {
+                    .setTitle(getString(com.tuankiet.myapplication.R.string.message_added_to_the_offline_queue))
+                    .setMessage(getString(com.tuankiet.myapplication.R.string.message_your_device_is_offline_n_n)
+                            + getString(com.tuankiet.myapplication.R.string.message_your_post_is_queued_and_will_be_published_when_you_reconnect))
+                    .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_go_to_overview_2), (dialog, which) -> {
                         if (getActivity() instanceof MainActivity) {
                             ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
                         }
@@ -998,12 +998,12 @@ public class CreatePostFragment extends Fragment {
         if (currentReviewPlatform == 0) {
             binding.ivReviewPlatformIcon.setImageResource(R.drawable.ic_facebook);
             binding.tvReviewAuthorName.setText(resolveConnectedAuthorLabel(SocialPlatform.FACEBOOK, "Facebook Page"));
-            binding.tvReviewSubInfo.setText("Vừa xong • 🌐 Công khai");
+            binding.tvReviewSubInfo.setText(getString(com.tuankiet.myapplication.R.string.ui_just_now_public));
             contentToShow = currentPost.getContentFacebook();
         } else {
             binding.ivReviewPlatformIcon.setImageResource(R.drawable.ic_threads);
             binding.tvReviewAuthorName.setText(resolveConnectedAuthorLabel(SocialPlatform.THREADS, "Threads Account"));
-            binding.tvReviewSubInfo.setText("Vừa xong • 🧵 Cuộc trò chuyện mở");
+            binding.tvReviewSubInfo.setText(getString(com.tuankiet.myapplication.R.string.message_just_now_open_conversation));
             contentToShow = currentPost.getContentThreads();
         }
 
@@ -1036,7 +1036,7 @@ public class CreatePostFragment extends Fragment {
             String userId = dialogBinding.etThreadsUserId.getText().toString().trim();
 
             if (token.isEmpty()) {
-                Toast.makeText(getContext(), "Vui lòng dán Threads User Access Token!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_please_paste_your_threads_user_access_token), Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -1051,7 +1051,7 @@ public class CreatePostFragment extends Fragment {
             }
             prefs.saveThreadsAccount(effectiveUserId, existingUsername, token, prefs.getThreadsRefreshToken(), 60L * 86400L);
 
-            Toast.makeText(getContext(), "Đang gửi bài viết lên Official Threads API...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_publishing_to_threads), Toast.LENGTH_SHORT).show();
             final android.content.Context appContext =
                     requireContext().getApplicationContext();
             com.tuankiet.myapplication.util.RealSocialPublisher.postToThreadsViaApi(userId, token, content, new com.tuankiet.myapplication.util.RealSocialPublisher.ApiPublishCallback() {
@@ -1096,33 +1096,33 @@ public class CreatePostFragment extends Fragment {
                             boolean hasLink = realPostUrl != null
                                     && !realPostUrl.trim().isEmpty();
 
-                            String message = "Meta đã xác nhận xuất bản bài viết.\n\n"
-                                    + "ID bài đăng Threads: " + postId;
+                            String message = getString(com.tuankiet.myapplication.R.string.message_meta_confirmed_that_the_post_was_published_n_n)
+                                    + getString(com.tuankiet.myapplication.R.string.message_threads_post_id) + postId;
 
                             if (hasLink) {
-                                message += "\n\nĐường dẫn bài viết: " + realPostUrl;
+                                message += getString(com.tuankiet.myapplication.R.string.message_n_npost_link) + realPostUrl;
                             } else {
-                                message += "\n\nChưa lấy được đường dẫn bài viết từ Threads API.";
+                                message += getString(com.tuankiet.myapplication.R.string.message_n_nthe_post_link_is_not_available_yet);
                             }
 
                             if (finalSaved) {
-                                message += "\n\nĐã lưu kết quả xuất bản vào bộ nhớ ứng dụng.";
+                                message += getString(com.tuankiet.myapplication.R.string.message_n_npublishing_result_saved_on_this_device);
                             } else {
-                                message += "\n\nKhông thể lưu kết quả vào bộ nhớ ứng dụng."
-                                        + "\nBài viết vẫn đã được Meta xác nhận xuất bản."
-                                        + "\nVui lòng không đăng lại ngay để tránh trùng bài.";
+                                message += getString(com.tuankiet.myapplication.R.string.message_n_nunable_to_save_the_result_on_this_device)
+                                        + getString(com.tuankiet.myapplication.R.string.message_nmeta_has_already_confirmed_publication)
+                                        + getString(com.tuankiet.myapplication.R.string.message_nplease_avoid_publishing_again_immediately_to_prevent_duplicates);
                             }
 
                             androidx.appcompat.app.AlertDialog.Builder builder =
                                     new androidx.appcompat.app.AlertDialog.Builder(
                                             requireContext()
                                     )
-                                            .setTitle("KẾT QUẢ XUẤT BẢN THREADS")
+                                            .setTitle(getString(com.tuankiet.myapplication.R.string.message_threads_publishing_result))
                                             .setMessage(message);
 
                             if (hasLink) {
                                 builder.setPositiveButton(
-                                        "Mở bài viết",
+                                        getString(com.tuankiet.myapplication.R.string.message_open_post_2),
                                         (dialog, which) -> {
                                             Intent intent = new Intent(
                                                     Intent.ACTION_VIEW,
@@ -1132,9 +1132,9 @@ public class CreatePostFragment extends Fragment {
                                         }
                                 );
 
-                                builder.setNegativeButton("Đóng", null);
+                                builder.setNegativeButton(getString(com.tuankiet.myapplication.R.string.ui_close), null);
                             } else {
-                                builder.setPositiveButton("Đóng", null);
+                                builder.setPositiveButton(getString(com.tuankiet.myapplication.R.string.ui_close), null);
                             }
 
                             builder.show();
@@ -1147,9 +1147,9 @@ public class CreatePostFragment extends Fragment {
                 public void onError(String errorMessage) {
                     if (getContext() == null) return;
                     new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                            .setTitle("⚠️ Chi tiết lỗi từ Threads API")
+                            .setTitle(getString(com.tuankiet.myapplication.R.string.message_threads_publishing_error))
                             .setMessage(errorMessage)
-                            .setPositiveButton("Đóng", null)
+                            .setPositiveButton(getString(com.tuankiet.myapplication.R.string.ui_close), null)
                             .show();
                 }
             });
@@ -1179,25 +1179,25 @@ public class CreatePostFragment extends Fragment {
             String token = dialogBinding.etMetaAccessToken.getText().toString().trim();
 
             if (pageId.isEmpty() || token.isEmpty()) {
-                Toast.makeText(getContext(), "Vui lòng nhập Page ID và Page Token!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_please_enter_the_page_id_and_page_token), Toast.LENGTH_SHORT).show();
                 return;
             }
 
             prefs.saveFacebookPageCredentials(pageId, token);
 
-            Toast.makeText(getContext(), "Đang gửi request lên Meta Graph API...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_publishing_to_facebook), Toast.LENGTH_SHORT).show();
             com.tuankiet.myapplication.util.RealSocialPublisher.postToFacebookPageViaApi(pageId, token, content, new com.tuankiet.myapplication.util.RealSocialPublisher.ApiPublishCallback() {
                 @Override
                 public void onSuccess(String realPostUrl, String postId) {
                     metaDialog.dismiss();
                     new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                            .setTitle("🎉 Đăng Facebook Thành Công!")
-                            .setMessage("Bài viết đã xuất hiện trên Fanpage của bạn!\n\nLink bài viết: " + realPostUrl)
-                            .setPositiveButton("Mở bài viết ngay", (di, w) -> {
+                            .setTitle(getString(com.tuankiet.myapplication.R.string.message_published_to_facebook))
+                            .setMessage(getString(com.tuankiet.myapplication.R.string.message_your_post_is_available_on_your_page_n_npost_link) + realPostUrl)
+                            .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_open_post), (di, w) -> {
                                 Intent openBrowser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(realPostUrl));
                                 startActivity(openBrowser);
                             })
-                            .setNegativeButton("Đóng", null)
+                            .setNegativeButton(getString(com.tuankiet.myapplication.R.string.ui_close), null)
                             .show();
                 }
 
@@ -1205,9 +1205,9 @@ public class CreatePostFragment extends Fragment {
                 public void onError(String errorMessage) {
                     if (getContext() == null) return;
                     new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                            .setTitle("⚠️ Chi tiết lỗi từ Facebook Graph API")
+                            .setTitle(getString(com.tuankiet.myapplication.R.string.message_facebook_publishing_error))
                             .setMessage(errorMessage)
-                            .setPositiveButton("Đóng", null)
+                            .setPositiveButton(getString(com.tuankiet.myapplication.R.string.ui_close), null)
                             .show();
                 }
             });

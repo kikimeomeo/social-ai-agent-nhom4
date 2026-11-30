@@ -222,7 +222,7 @@ public class AIAgentOrchestrator {
 
                 String brief = "Brief: Topic '" + topic + "', Phong cách: '" + tone + "', Ngôn ngữ: '" + language + "'. Kênh: " +
                         (targetFb ? "Facebook " : "") + (targetThreads ? "Threads " : "") + (targetLi ? "LinkedIn" : "");
-                logStep("Orchestrator Synthesis", "Master Orchestrator", "Topic: " + topic + ", Tone: " + tone + ", Lang: " + language, brief, 350, 0.0014);
+                logStep("Orchestrator Synthesis", "Master Orchestrator", "Topic: " + topic + ", Tone: " + tone + ", Lang: " + language, brief, 0, 0.0);
 
                 // Step 2: Outline Architect Builds Structure
                 notifyStep(callback, 2, 6, "Outline Architect đang xây dựng khung dàn ý đa kênh...", "Outline Architect");
@@ -230,7 +230,7 @@ public class AIAgentOrchestrator {
                 if (isCancelled) return;
 
                 logStep("Outline Architect", "Outline Specialist", "Dàn ý cho: " + topic,
-                        "1. Hook mở đầu thu hút\n2. Luận điểm thực tiễn\n3. Giá trị cốt lõi\n4. Kêu gọi tương tác (CTA)", 180, 0.0007);
+                        "1. Hook mở đầu thu hút\n2. Luận điểm thực tiễn\n3. Giá trị cốt lõi\n4. Kêu gọi tương tác (CTA)", 0, 0.0);
 
                 String fbFull = "";
                 String threadsFull = "";
@@ -247,7 +247,7 @@ public class AIAgentOrchestrator {
                     if (useRealApi) {
                         try {
                             fbFull = callLlmApi(config, fbPrompt, SYSTEM_PROMPT_FACEBOOK_AGENT, config.getPostGenerationModel());
-                            fbTokens = lastCallTokens > 0 ? lastCallTokens : 580;
+                            fbTokens = Math.max(0, lastCallTokens);
                         } catch (Exception ex) {
                             fbApiFailed = true;
                             logStep("❌ Facebook Sub-agent (Lỗi API)", "Facebook Specialist", fbPrompt,
@@ -255,11 +255,11 @@ public class AIAgentOrchestrator {
                             notifyStep(callback, 3, 6, "⚠️ Lỗi gọi API (" + ex.getMessage() + "), dùng bản nháp dự phòng...", "Facebook Agent");
                             mainHandler.post(() -> Toast.makeText(context, "Lỗi API Facebook: " + ex.getMessage(), Toast.LENGTH_LONG).show());
                             fbFull = generateFacebookDraft(topic, tone, language);
-                            fbTokens = 580;
+                            fbTokens = 0;
                         }
                     } else {
                         fbFull = generateFacebookDraft(topic, tone, language);
-                        fbTokens = 580;
+                        fbTokens = 0;
                     }
 
                     streamText(fbFull, callback, true);
@@ -278,7 +278,7 @@ public class AIAgentOrchestrator {
                     if (useRealApi) {
                         try {
                             threadsFull = callLlmApi(config, threadsPrompt, SYSTEM_PROMPT_THREADS_AGENT, config.getPostGenerationModel());
-                            threadsTokens = lastCallTokens > 0 ? lastCallTokens : 420;
+                            threadsTokens = Math.max(0, lastCallTokens);
                         } catch (Exception ex) {
                             threadsApiFailed = true;
                             logStep("❌ Threads Sub-agent (Lỗi API)", "Threads Specialist", threadsPrompt,
@@ -286,11 +286,11 @@ public class AIAgentOrchestrator {
                             notifyStep(callback, 4, 6, "⚠️ Lỗi gọi API (" + ex.getMessage() + "), dùng bản nháp dự phòng...", "Threads Agent");
                             mainHandler.post(() -> Toast.makeText(context, "Lỗi API Threads: " + ex.getMessage(), Toast.LENGTH_LONG).show());
                             threadsFull = generateThreadsDraft(topic, tone, language);
-                            threadsTokens = 420;
+                            threadsTokens = 0;
                         }
                     } else {
                         threadsFull = generateThreadsDraft(topic, tone, language);
-                        threadsTokens = 420;
+                        threadsTokens = 0;
                     }
 
                     streamThreadsChunk(threadsFull, callback);
@@ -308,17 +308,17 @@ public class AIAgentOrchestrator {
                     if (useRealApi) {
                         try {
                             liFull = callLlmApi(config, liPrompt, SYSTEM_PROMPT_LINKEDIN_AGENT, config.getPostGenerationModel());
-                            liTokens = lastCallTokens > 0 ? lastCallTokens : 720;
+                            liTokens = Math.max(0, lastCallTokens);
                         } catch (Exception ex) {
                             liApiFailed = true;
                             logStep("❌ LinkedIn Sub-agent (Lỗi API)", "LinkedIn Strategist", liPrompt,
                                     "[LỖI] " + ex.getMessage(), 0, 0.0);
                             liFull = generateLinkedInDraft(topic, tone, language);
-                            liTokens = 720;
+                            liTokens = 0;
                         }
                     } else {
                         liFull = generateLinkedInDraft(topic, tone, language);
-                        liTokens = 720;
+                        liTokens = 0;
                     }
 
                     streamText(liFull, callback, false);
@@ -341,7 +341,7 @@ public class AIAgentOrchestrator {
                         topic, primaryVisualContent, primaryVisualPlatform, null, 0
                 );
                 logStep("Visual Agent", "Visual Designer", illustration.imagePrompt,
-                        "Generated visual illustration.", 240, 0.001);
+                        "Generated visual illustration.", 0, 0.0);
 
                 // Step 6: Packaging Engine Checks Rules & Packages Post
                 notifyStep(callback, 6, 6, "Packaging Engine đang kiểm tra quy tắc kênh & đóng gói...", "Packaging Engine");
@@ -405,10 +405,8 @@ public class AIAgentOrchestrator {
                 boolean useRealApi = !config.isDemoMode() && config.getApiKey() != null && !config.getApiKey().trim().isEmpty();
                 if (!useRealApi) {
                     lastUsedModel = "demo-mock-engine";
-                } else if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
-                    lastUsedModel = PRIMARY_GEMINI_MODEL;
-                } else if (LLMConfig.PROVIDER_OPENAI.equalsIgnoreCase(config.getProvider())) {
-                    lastUsedModel = "gpt-4o-mini";
+                } else {
+                    lastUsedModel = config.getPostGenerationModel();
                 }
 
                 if (platformIndex == 0) {
@@ -517,7 +515,7 @@ public class AIAgentOrchestrator {
                         return;
                     }
 
-                    int tokens = response.totalTokens > 0 ? response.totalTokens : 280;
+                    int tokens = Math.max(0, response.totalTokens);
                     double cost = tokens * 0.000004;
                     long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
                     logStepWithDuration(
@@ -609,9 +607,9 @@ public class AIAgentOrchestrator {
                 String promptReq = PostReviewPolicy.buildImagePromptUserPrompt(
                         topic, postContent, safePlatform, previousPrompt, variantIndex
                 );
-                LlmResponse promptResp = callLlmApiWithMeta(config, promptReq, SYSTEM_PROMPT_VISUAL_AGENT);
+                LlmResponse promptResp = callLlmApiWithMeta(config, promptReq, SYSTEM_PROMPT_VISUAL_AGENT, config.getImagePromptModel());
                 finalImagePrompt = PostReviewPolicy.sanitizeImagePromptOutput(promptResp.text, fallbackPrompt);
-                promptTokens = promptResp.totalTokens > 0 ? promptResp.totalTokens : 140;
+                promptTokens = Math.max(0, promptResp.totalTokens);
             } catch (Exception ignored) {
                 finalImagePrompt = fallbackPrompt;
             }
@@ -643,8 +641,8 @@ public class AIAgentOrchestrator {
                 String prefix = safePlatform == SocialPlatform.THREADS ? "threads_ai_" : "fb_ai_";
                 String savedUri = PostIllustrationGenerator.saveImageBytes(context, generatedBytes, prefix);
                 if (savedUri != null) {
-                    int totalTokens = promptTokens + 240;
-                    double cost = totalTokens * 0.000004 + 0.015;
+                    int totalTokens = promptTokens;
+                    double cost = totalTokens * 0.000004;
                     long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
                     logStepWithDuration(
                             "Visual Agent (AI Image)",
@@ -891,7 +889,7 @@ public class AIAgentOrchestrator {
                         "Hãy phân loại vào 5 nhóm và soạn gợi ý trả lời theo đúng định dạng JSON:";
 
                 String rawJson = callLlmApi(config, prompt, SYSTEM_PROMPT_COMMENT_AGENT, config.getCommentClassificationModel());
-                int tokens = lastCallTokens > 0 ? lastCallTokens : 220;
+                int tokens = Math.max(0, lastCallTokens);
                 CommentSafetyPolicy.CommentAnalysis parsed = CommentSafetyPolicy.parseLlmAnalysisJson(
                         rawJson, platform, safeTitle, clippedContext, authorName, commentText
                 );

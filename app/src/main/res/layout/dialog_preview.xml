@@ -17,7 +17,7 @@
             android:id="@+id/tvPreviewTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="👁️ Xem trước &amp; Duyệt bài đăng"
+            android:text="@string/ui_preview_and_review_post"
             android:textColor="@color/text_primary"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -39,7 +39,7 @@
                 android:id="@+id/tvSafetyGateBanner"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="🛡️ Chốt chặn an toàn: AI tuyệt đối không tự ý đăng bài khi bạn chưa bấm Xác nhận duyệt."
+                android:text="@string/ui_posts_are_published_only_after_your_approval"
                 android:textColor="@color/status_green"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -90,7 +90,7 @@
                 android:id="@+id/ivPreviewPlatformIcon"
                 android:layout_width="28dp"
                 android:layout_height="28dp"
-                android:contentDescription="Biểu tượng nền tảng"
+                android:contentDescription="@string/ui_platform_icon"
                 android:src="@drawable/ic_facebook" />
 
             <LinearLayout
@@ -113,7 +113,7 @@
                     android:id="@+id/tvPreviewSubInfo"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Vừa xong • 🌐 Công khai"
+                    android:text="@string/ui_just_now_public"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -127,7 +127,7 @@
                 android:insetBottom="0dp"
                 android:minHeight="0dp"
                 android:paddingHorizontal="8dp"
-                android:text="↩ Hoàn tác"
+                android:text="@string/ui_undo"
                 android:textColor="@color/primary"
                 android:textSize="11sp"
                 android:textStyle="bold"
@@ -153,7 +153,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="top|start"
-                android:hint="Nội dung bài viết..."
+                android:hint="@string/ui_post_content"
                 android:inputType="textMultiLine"
                 android:maxLines="10"
                 android:minLines="5"
@@ -168,7 +168,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="5dp"
             android:gravity="end"
-            android:text="0 / 500 ký tự (Threads)"
+            android:text="@string/ui_0_500_characters_threads"
             android:textColor="@color/text_secondary"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -195,7 +195,7 @@
                 <ImageView
                     android:layout_width="16dp"
                     android:layout_height="16dp"
-                    android:contentDescription="Cảnh báo an toàn"
+                    android:contentDescription="@string/ui_safety_warning"
                     android:src="@drawable/ic_alert_triangle"
                     app:tint="@color/status_amber" />
 
@@ -215,7 +215,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="🤖 Công cụ AI viết lại từng đoạn / toàn bài:"
+            android:text="@string/ui_rewrite_the_selected_text_or_entire_post"
             android:textColor="@color/text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -224,7 +224,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Bôi đen đoạn muốn sửa để viết lại riêng đoạn đó, hoặc bấm trực tiếp để viết lại toàn bài."
+            android:text="@string/ui_select_text_to_rewrite_a_section_or_tap_a_tool_to_rewrite_the_ent"
             android:textColor="@color/text_muted"
             android:textSize="11sp" />
 
@@ -248,7 +248,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="AI đang viết lại nội dung..."
+                android:text="@string/ui_ai_is_rewriting"
                 android:textColor="@color/primary_dark"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -275,7 +275,7 @@
                     android:insetBottom="0dp"
                     android:minHeight="0dp"
                     android:paddingHorizontal="12dp"
-                    android:text="✂️ Ngắn hơn"
+                    android:text="@string/ui_shorter"
                     android:textColor="@color/primary_dark"
                     android:textSize="12sp"
                     app:backgroundTint="@color/bg_soft_fill"
@@ -292,7 +292,7 @@
                     android:insetBottom="0dp"
                     android:minHeight="0dp"
                     android:paddingHorizontal="12dp"
-                    android:text="👔 Trang trọng hơn"
+                    android:text="@string/ui_more_formal"
                     android:textColor="@color/primary_dark"
                     android:textSize="12sp"
                     app:backgroundTint="@color/bg_soft_fill"
@@ -309,7 +309,7 @@
                     android:insetBottom="0dp"
                     android:minHeight="0dp"
                     android:paddingHorizontal="12dp"
-                    android:text="🪝 Đổi Hook mở đầu"
+                    android:text="@string/ui_change_opening_hook"
                     android:textColor="@color/primary_dark"
                     android:textSize="12sp"
                     app:backgroundTint="@color/bg_soft_fill"
@@ -335,7 +335,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🎨 Ảnh minh họa bài viết"
+                    android:text="@string/ui_post_illustration"
                     android:textColor="@color/text_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -344,7 +344,7 @@
                     android:id="@+id/tvPreviewImageSource"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Visual Agent • Chưa tạo ảnh mới"
+                    android:text="@string/ui_no_new_image_yet"
                     android:textColor="@color/text_muted"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -358,7 +358,7 @@
                 android:insetBottom="0dp"
                 android:minHeight="0dp"
                 android:paddingHorizontal="12dp"
-                android:text="🔄 Sinh lại ảnh"
+                android:text="@string/ui_generate_image_again"
                 android:textColor="@color/primary_dark"
                 android:textSize="11sp"
                 android:textStyle="bold"
@@ -384,7 +384,7 @@
                     android:id="@+id/ivPreviewImage"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:contentDescription="Ảnh minh họa bài đăng"
+                    android:contentDescription="@string/ui_post_illustration_2"
                     android:scaleType="centerCrop"
                     android:src="@drawable/bg_image_placeholder" />
 
@@ -407,7 +407,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Visual Agent đang sinh ảnh mới..."
+                        android:text="@string/ui_generating_a_new_image"
                         android:textColor="@color/white"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -422,7 +422,7 @@
             android:layout_marginTop="6dp"
             android:ellipsize="end"
             android:maxLines="2"
-            android:text="Prompt ảnh: Minimal 3D tech illustration..."
+            android:text="@string/ui_image_prompt_minimal_3d_tech_illustration"
             android:textColor="@color/text_muted"
             android:textSize="11sp" />
 
@@ -444,7 +444,7 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minHeight="0dp"
-                android:text="Đóng (Giữ nháp)"
+                android:text="@string/ui_close_keep_draft"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp"
                 app:cornerRadius="20dp"
@@ -459,7 +459,7 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minHeight="0dp"
-                android:text="✅ Xác nhận &amp; Duyệt"
+                android:text="@string/ui_confirm_approval"
                 android:textColor="@color/white"
                 android:textSize="12sp"
                 android:textStyle="bold"

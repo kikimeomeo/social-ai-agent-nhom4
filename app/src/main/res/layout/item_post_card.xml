@@ -40,7 +40,7 @@
                 android:backgroundTint="@color/status_green_bg"
                 android:paddingHorizontal="7dp"
                 android:paddingVertical="2dp"
-                android:text="Đã đăng"
+                android:text="@string/ui_published_2"
                 android:textColor="@color/status_green"
                 android:textSize="10sp"
                 android:textStyle="bold" />

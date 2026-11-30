@@ -43,7 +43,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Xuất Bản Thành Công! 🎉"
+                android:text="@string/ui_published_successfully"
                 android:textColor="@color/text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -52,7 +52,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Multi-Agent đã đồng bộ nội dung lên các kênh"
+                android:text="@string/ui_content_published_to_your_channels"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -116,7 +116,7 @@
                         android:backgroundTint="@color/status_green_bg"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="3dp"
-                        android:text="✓ Đã đăng"
+                        android:text="@string/ui_published"
                         android:textColor="@color/status_green"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -185,7 +185,7 @@
                         android:backgroundTint="@color/status_green_bg"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="3dp"
-                        android:text="✓ Đã đăng"
+                        android:text="@string/ui_published"
                         android:textColor="@color/status_green"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -231,7 +231,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:lineSpacingExtra="2dp"
-            android:text="Tiến trình nền đã kích hoạt: Tự động đo lường tương tác &amp; phản hồi bình luận ngầm."
+            android:text="@string/publish_background_active"
             android:textColor="@color/primary_dark"
             android:textSize="11sp" />
     </LinearLayout>
@@ -245,7 +245,7 @@
         android:backgroundTint="@color/primary"
         android:insetTop="0dp"
         android:insetBottom="0dp"
-        android:text="Xem trên trang Tổng quan"
+        android:text="@string/ui_view_overview"
         android:textColor="@color/white"
         android:textSize="14sp"
         android:textStyle="bold"
@@ -257,7 +257,7 @@
         android:layout_width="match_parent"
         android:layout_height="44dp"
         android:layout_marginTop="4dp"
-        android:text="Đóng"
+        android:text="@string/ui_close"
         android:textColor="@color/text_secondary"
         android:textSize="13sp" />
 </LinearLayout>
