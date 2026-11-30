@@ -20,7 +20,7 @@ import java.util.Locale;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "social_ai.db";
-    private static final int DATABASE_VERSION = 7;
+    private static final int DATABASE_VERSION = 8;
 
     private static DatabaseHelper instance;
 
@@ -66,10 +66,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         values.put("external_id", externalId.trim());
         SQLiteDatabase db = getWritableDatabase();
         db.insertWithOnConflict("post_channel_metrics", null, values, SQLiteDatabase.CONFLICT_IGNORE);
-        ContentValues id = new ContentValues();
-        id.put("external_id", externalId.trim());
-        db.update("post_channel_metrics", id, "post_id = ? AND platform = ?",
-                new String[]{String.valueOf(postId), platform.name()});
+        // Changing identity invalidates metrics belonging to the previous remote post.
+        ContentValues reset = new ContentValues();
+        reset.putNull("likes"); reset.putNull("comments"); reset.putNull("shares"); reset.putNull("updated_at");
+        reset.put("external_id", externalId.trim());
+        db.update("post_channel_metrics", reset, "post_id = ? AND platform = ? AND external_id != ?",
+                new String[]{String.valueOf(postId), platform.name(), externalId.trim()});
+        ContentValues remoteId = new ContentValues();
+        remoteId.put(platform == SocialPlatform.FACEBOOK ? "fb_post_id" : "threads_post_id", externalId.trim());
+        db.update("posts", remoteId, "id = ?", new String[]{String.valueOf(postId)});
     }
 
     public static class ChannelPost {
@@ -170,6 +175,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "comments INTEGER, " +
                 "shares INTEGER, " +
                 "idempotency_key TEXT, " +
+                "fb_post_id TEXT, " +
+                "threads_post_id TEXT, " +
                 "fb_post_url TEXT, " +
                 "threads_post_url TEXT, " +
                 "publish_error TEXT, " +
@@ -287,6 +294,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                     "WHERE target_li = 1 AND target_threads = 0");
             db.execSQL("UPDATE agent_logs SET step_name = 'Threads Sub-agent', agent_role = 'Threads Concise Writer' " +
                     "WHERE step_name = 'LinkedIn Sub-agent'");
+        }
+        if (oldVersion < 8) {
+            addColumnIfMissing(db, "posts", "fb_post_id", "TEXT");
+            addColumnIfMissing(db, "posts", "threads_post_id", "TEXT");
         }
         if (oldVersion < 7) {
             createPostMetricsTable(db);
@@ -904,7 +915,6 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         List<AnalyticsData.DayMetric> result = new ArrayList<>();
         for (java.util.Map.Entry<String, int[]> entry : days.entrySet()) {
             String date = entry.getKey();
-            if (entry.getValue()[0] < 0 || entry.getValue()[1] < 0) continue;
             result.add(new AnalyticsData.DayMetric(date.substring(8, 10) + "/" + date.substring(5, 7),
                     entry.getValue()[0], entry.getValue()[1]));
         }

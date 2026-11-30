@@ -69,7 +69,8 @@ public class AnalyticsFragment extends Fragment {
         binding.tvFollowerCountHeader.setText("Chưa đủ dữ liệu người theo dõi");
         if (followerHistory != null && !followerHistory.isEmpty()) {
             AnalyticsData.DayMetric latest = followerHistory.get(followerHistory.size() - 1);
-            binding.tvFollowerCountHeader.setText(String.format("%,d người theo dõi", latest.getTotal()));
+            binding.tvFollowerCountHeader.setText(String.format("%,d người theo dõi", latest.getTotal())
+                    + (latest.getFacebookEngagement() < 0 || latest.getThreadsEngagement() < 0 ? " (dữ liệu một kênh)" : ""));
         }
 
         // 2. Comparison Table
@@ -112,14 +113,14 @@ public class AnalyticsFragment extends Fragment {
         SecurePreferenceManager throttlePrefs = SecurePreferenceManager.getInstance(appContext);
         long lastSync = throttlePrefs.getLastAnalyticsSyncTime();
         long now = System.currentTimeMillis();
-        if (now - lastSync < 15 * 60 * 1000L) {
+        if (now >= lastSync && now - lastSync < 15 * 60 * 1000L) {
             return;
         }
-        throttlePrefs.setLastAnalyticsSyncTime(now);
 
         syncInProgress = true;
         new Thread(() -> {
             try {
+                boolean complete = true;
                 SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(appContext);
                 DatabaseHelper db = DatabaseHelper.getInstance(appContext);
                 db.recoverPublishedChannelIds();
@@ -129,12 +130,16 @@ public class AnalyticsFragment extends Fragment {
                     RealSocialPublisher.PostMetricsResult metrics = RealSocialPublisher.fetchRealPostMetricsSync(
                             post.externalId, post.platform, token);
                     if (metrics != null) db.saveChannelMetrics(post, metrics.likes, metrics.comments, metrics.shares);
+                    else complete = false;
                 }
                 AnalyticsData data = repository.getAnalyticsData();
                 int facebook = RealSocialPublisher.fetchRealFollowerCountSync(
                         SocialPlatform.FACEBOOK, prefs.getFacebookToken(), prefs.getFacebookPageId());
                 int threads = RealSocialPublisher.fetchRealFollowerCountSync(
                         SocialPlatform.THREADS, prefs.getThreadsToken(), prefs.getThreadsUserId());
+                if (prefs.getFacebookToken() != null && !prefs.getFacebookToken().isEmpty() && facebook < 0) complete = false;
+                if (prefs.getThreadsToken() != null && !prefs.getThreadsToken().isEmpty() && threads < 0) complete = false;
+                if (complete && (facebook >= 0 || threads >= 0)) prefs.setLastAnalyticsSyncTime(System.currentTimeMillis());
                 if (facebook >= 0) db.upsertDailyAnalyticsSnapshot("FACEBOOK", data.getFacebookReach(),
                         data.getFacebookLikes(), data.getFacebookComments(), 0, facebook);
                 if (threads >= 0) db.upsertDailyAnalyticsSnapshot("THREADS", data.getThreadsReach(),

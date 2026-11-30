@@ -138,6 +138,7 @@ public class PostPublisherWorker extends Worker {
                 if (fbRes.success) {
                     post.setPublishedFacebook(true);
                     post.setFbPostUrl(fbRes.postUrl);
+                    post.setFbPostId(fbRes.postId);
 
                     dbHelper.savePublishedChannel(post.getId(), SocialPlatform.FACEBOOK, fbRes.postId);
 
@@ -185,6 +186,7 @@ public class PostPublisherWorker extends Worker {
                 if (threadsRes.success) {
                     post.setPublishedThreads(true);
                     post.setThreadsPostUrl(threadsRes.postUrl);
+                    post.setThreadsPostId(threadsRes.postId);
 
                     dbHelper.savePublishedChannel(post.getId(), SocialPlatform.THREADS, threadsRes.postId);
 
