@@ -13,6 +13,7 @@ import com.tuankiet.myapplication.model.SocialPlatform;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class MockDataRepository {
     private final DatabaseHelper dbHelper;
@@ -415,32 +416,31 @@ public class MockDataRepository {
         }
         data.setPendingComments(pendingCount);
 
-        // Calculate reach and interactions
-        int totalWeeklyEngagement = 1845;
-        data.setWeeklyEngagement(totalWeeklyEngagement);
+        int[] facebook = dbHelper.getChannelTotals(SocialPlatform.FACEBOOK);
+        int[] threads = dbHelper.getChannelTotals(SocialPlatform.THREADS);
+        // Reach is unavailable until the platform supplies a reach metric.
+        int fbReach = 0, fbLikes = facebook[0], fbComments = facebook[1];
+        int thReach = 0, thLikes = threads[0], thComments = threads[1];
 
-        data.setFacebookReach(18500);
-        data.setFacebookLikes(840);
-        data.setFacebookComments(112);
-        data.setFacebookEngagementRate(5.15);
+        double fbRate = fbReach > 0 ? ((fbLikes + fbComments) * 100.0 / fbReach) : 0.0;
+        double thRate = thReach > 0 ? ((thLikes + thComments) * 100.0 / thReach) : 0.0;
 
-        data.setThreadsReach(14200);
-        data.setThreadsLikes(1120);
-        data.setThreadsComments(145);
-        data.setThreadsEngagementRate(8.91);
+        data.setFacebookReach(fbReach);
+        data.setFacebookLikes(fbLikes);
+        data.setFacebookComments(fbComments);
+        data.setFacebookEngagementRate(fbRate);
 
-        data.setTopPerformingPost("5 Xu Hướng Trí Tuệ Nhân Tạo Năm 2026 (7,700 Reach, 550 Likes)");
-        data.setWeeklyAiSummary("Hiệu suất tuần này rất khả quan! Kênh Threads có tỉ lệ tương tác vượt trội (8.9%) nhờ nội dung ngắn gọn giàu tính thảo luận. Kênh Facebook duy trì lượng Reach ổn định với 18,500 lượt xem.");
-        data.setNextWeekAdvice("Đề xuất tuần tới: Đẩy mạnh 3 bài viết ngắn chủ đề AI Agent trên Threads và bổ sung 1 bài Q&A tương tác cao cho Facebook Page vào tối thứ 5 (khung giờ vàng 20:00).");
+        data.setThreadsReach(thReach);
+        data.setThreadsLikes(thLikes);
+        data.setThreadsComments(thComments);
+        data.setThreadsEngagementRate(thRate);
 
-        List<AnalyticsData.DayMetric> timeline = new ArrayList<>();
-        timeline.add(new AnalyticsData.DayMetric("T2", 120, 180));
-        timeline.add(new AnalyticsData.DayMetric("T3", 210, 240));
-        timeline.add(new AnalyticsData.DayMetric("T4", 320, 390));
-        timeline.add(new AnalyticsData.DayMetric("T5", 280, 310));
-        timeline.add(new AnalyticsData.DayMetric("T6", 390, 480));
-        timeline.add(new AnalyticsData.DayMetric("T7", 520, 610));
-        timeline.add(new AnalyticsData.DayMetric("CN", 590, 680));
+        data.setWeeklyEngagement(fbLikes + fbComments + thLikes + thComments);
+        data.setTopPerformingPost(dbHelper.getRealTopPerformingPost());
+        data.setWeeklyAiSummary("Chưa có dữ liệu reach từ nền tảng.");
+        data.setNextWeekAdvice("Đề xuất: Duy trì đăng bài đều đặn trên cả hai kênh.");
+
+        List<AnalyticsData.DayMetric> timeline = dbHelper.getAnalyticsHistory();
         data.setWeeklyTimeline(timeline);
 
         return data;

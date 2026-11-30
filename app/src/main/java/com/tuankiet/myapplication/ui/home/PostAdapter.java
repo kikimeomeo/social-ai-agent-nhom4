@@ -17,6 +17,7 @@ import com.tuankiet.myapplication.model.Post;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder> {
 
@@ -143,10 +144,14 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 binding.btnOpenThreadsUrl.setOnClickListener(null);
             }
 
-            if (post.getReachCount() > 0) {
-                binding.tvMetrics.setText("👁 " + post.getReachCount() + "  •  👍 " + post.getLikeCount() + "  •  💬 " + post.getCommentCount());
+            int[] metrics = com.tuankiet.myapplication.data.DatabaseHelper
+                    .getInstance(binding.getRoot().getContext()).getPostMetrics(post.getId());
+            if (metrics[3] > 0) {
+                String shares = metrics[4] == metrics[3] ? String.format(Locale.US, "%,d", metrics[2]) : "—";
+                binding.tvMetrics.setText(String.format(Locale.US, "👁 —  •  👍 %,d  •  💬 %,d  •  ↗ %s  •  ⚡ —",
+                        metrics[0], metrics[1], shares));
             } else {
-                binding.tvMetrics.setText("Chưa phát hành số liệu");
+                binding.tvMetrics.setText("Chưa có số liệu");
             }
 
             CharSequence timeStr = DateUtils.getRelativeTimeSpanString(
