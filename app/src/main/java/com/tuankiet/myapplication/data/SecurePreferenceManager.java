@@ -394,6 +394,14 @@ public class SecurePreferenceManager {
         prefs.edit().putLong(KEY_LAST_COMMENT_SYNC_TIME, timestampMillis).apply();
     }
 
+    public long getLastAnalyticsSyncTime() {
+        return prefs.getLong("last_analytics_sync_time", 0L);
+    }
+
+    public void setLastAnalyticsSyncTime(long timestampMillis) {
+        prefs.edit().putLong("last_analytics_sync_time", timestampMillis).apply();
+    }
+
     public void saveFacebookPageId(String pageId) {
         prefs.edit().putString(KEY_FB_PAGE_ID, pageId != null ? pageId.trim() : "").apply();
     }

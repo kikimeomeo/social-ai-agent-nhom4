@@ -45,7 +45,7 @@ public class AgentLogsBottomSheet {
                 totalCost += log.getCostEstimate();
             }
 
-            binding.tvLogTotalCount.setText(logs.size() + " bước");
+            binding.tvLogTotalCount.setText(logs.size() + context.getString(com.tuankiet.myapplication.R.string.message_steps));
             binding.tvLogTotalTokens.setText(String.format(Locale.US, "%,d tok", totalTokens));
             binding.tvLogTotalCost.setText(String.format(Locale.US, "$%.4f", totalCost));
 
@@ -59,14 +59,14 @@ public class AgentLogsBottomSheet {
         reloadLogs.run();
 
         binding.btnClearLogs.setOnClickListener(v -> new AlertDialog.Builder(context)
-                .setTitle("Xoá toàn bộ Nhật ký AI?")
-                .setMessage("Lịch sử Prompt, Kết quả, Token và Chi phí đã lưu sẽ bị xoá khỏi máy.")
-                .setPositiveButton("Xoá tất cả", (d, which) -> {
+                .setTitle(context.getString(com.tuankiet.myapplication.R.string.message_clear_all_ai_logs))
+                .setMessage(context.getString(com.tuankiet.myapplication.R.string.message_saved_prompts_results_tokens_and_costs_will_be_removed_from_this_))
+                .setPositiveButton(context.getString(com.tuankiet.myapplication.R.string.message_clear_all), (d, which) -> {
                     DatabaseHelper.getInstance(context).clearAllLogs();
                     reloadLogs.run();
-                    Toast.makeText(context, "Đã xoá toàn bộ Nhật ký AI", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(context, context.getString(com.tuankiet.myapplication.R.string.message_all_ai_logs_cleared), Toast.LENGTH_SHORT).show();
                 })
-                .setNegativeButton("Huỷ", null)
+                .setNegativeButton(context.getString(com.tuankiet.myapplication.R.string.message_cancel), null)
                 .show());
 
         binding.btnCloseLogs.setOnClickListener(v -> dialog.dismiss());

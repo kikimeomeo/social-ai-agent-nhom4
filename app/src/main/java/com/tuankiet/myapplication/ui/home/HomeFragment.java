@@ -73,7 +73,7 @@ public class HomeFragment extends Fragment {
 
         binding.tvViewAll.setOnClickListener(v -> {
             loadData();
-            Toast.makeText(getContext(), "Đã cập nhật dữ liệu mới nhất!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_latest_data_loaded), Toast.LENGTH_SHORT).show();
         });
     }
 
@@ -135,12 +135,12 @@ public class HomeFragment extends Fragment {
 
         if (!NetworkUtils.isNetworkAvailable(requireContext())) {
             Toast.makeText(getContext(),
-                    "📴 Đang ngoại tuyến — đã đưa bài vào hàng đợi đăng tự động (" + activePlatform.getShortName() + ").",
+                    getString(com.tuankiet.myapplication.R.string.message_offline_post_added_to_the_publishing_queue) + activePlatform.getShortName() + ").",
                     Toast.LENGTH_LONG).show();
             return;
         }
 
-        Toast.makeText(getContext(), "🚀 Đang xuất bản bài viết...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_publishing_post), Toast.LENGTH_SHORT).show();
         WorkManager.getInstance(requireContext())
                 .getWorkInfoByIdLiveData(workId)
                 .observe(getViewLifecycleOwner(), workInfo -> {
@@ -150,7 +150,7 @@ public class HomeFragment extends Fragment {
                     if (workInfo.getState() == WorkInfo.State.SUCCEEDED) {
                         CommentSyncWorker.scheduleSimulatedSync(requireContext(), 12);
                         Toast.makeText(getContext(),
-                                "✅ Đã xuất bản thành công (" + activePlatform.getShortName() + ")!",
+                                getString(com.tuankiet.myapplication.R.string.message_published_successfully) + activePlatform.getShortName() + ")!",
                                 Toast.LENGTH_SHORT).show();
                     } else {
                         Post updated = DatabaseHelper.getInstance(requireContext()).getPostById(post.getId());
@@ -159,12 +159,12 @@ public class HomeFragment extends Fragment {
                             errorMsg = updated.getPublishError();
                         }
                         if (errorMsg == null || errorMsg.isEmpty()) {
-                            errorMsg = "Không thể xuất bản bài viết. Vui lòng kiểm tra cấu hình kênh.";
+                            errorMsg = getString(com.tuankiet.myapplication.R.string.message_unable_to_publish_please_check_your_channel_settings);
                         }
                         new AlertDialog.Builder(requireContext())
-                                .setTitle("⚠️ Lỗi xuất bản")
+                                .setTitle(getString(com.tuankiet.myapplication.R.string.message_publishing_error))
                                 .setMessage(errorMsg)
-                                .setPositiveButton("Đóng", null)
+                                .setPositiveButton(getString(com.tuankiet.myapplication.R.string.ui_close), null)
                                 .show();
                     }
                 });
@@ -187,14 +187,14 @@ public class HomeFragment extends Fragment {
             if (acc.getPlatform() == SocialPlatform.FACEBOOK) {
                 String fbName = acc.getAccountName() != null ? acc.getAccountName().replace("Vietnam", "VN") : "AI Tech VN";
                 binding.tvFbPageName.setText(fbName);
-                binding.tvFbFollowers.setText(acc.getFollowerCount() + " người theo dõi");
-                binding.tvFbStatus.setText(acc.isConnected() ? "● Đã kết nối" : "○ Chưa kết nối");
+                binding.tvFbFollowers.setText(acc.getFollowerCount() + getString(com.tuankiet.myapplication.R.string.message_followers));
+                binding.tvFbStatus.setText(acc.isConnected() ? getString(com.tuankiet.myapplication.R.string.ui_connected) : getString(com.tuankiet.myapplication.R.string.message_not_connected));
                 binding.tvFbStatus.setTextColor(getResources().getColor(acc.isConnected() ? R.color.status_green : R.color.text_muted));
             } else if (acc.getPlatform() == SocialPlatform.THREADS) {
                 String thName = acc.getHandle() != null ? acc.getHandle() : "@aitech.vn";
                 binding.tvThreadsProfileName.setText(thName);
-                binding.tvThreadsFollowers.setText(acc.getFollowerCount() + " người theo dõi");
-                binding.tvThreadsStatus.setText(acc.isConnected() ? "● Đã kết nối" : "○ Chưa kết nối");
+                binding.tvThreadsFollowers.setText(acc.getFollowerCount() + getString(com.tuankiet.myapplication.R.string.message_followers));
+                binding.tvThreadsStatus.setText(acc.isConnected() ? getString(com.tuankiet.myapplication.R.string.ui_connected) : getString(com.tuankiet.myapplication.R.string.message_not_connected));
                 binding.tvThreadsStatus.setTextColor(getResources().getColor(acc.isConnected() ? R.color.status_green : R.color.text_muted));
             }
         }
@@ -213,6 +213,9 @@ public class HomeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        if (!com.tuankiet.myapplication.util.NetworkUtils.isNetworkAvailable(requireContext())) {
+            android.widget.Toast.makeText(requireContext(), getString(com.tuankiet.myapplication.R.string.message_offline_showing_saved_data), android.widget.Toast.LENGTH_SHORT).show();
+        }
         loadData();
     }
 

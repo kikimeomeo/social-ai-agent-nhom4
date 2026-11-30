@@ -40,7 +40,7 @@
                 android:backgroundTint="@color/status_green_bg"
                 android:paddingHorizontal="7dp"
                 android:paddingVertical="2dp"
-                android:text="Đã đăng"
+                android:text="@string/ui_published_2"
                 android:textColor="@color/status_green"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -57,6 +57,16 @@
             android:textColor="@color/text_secondary"
             android:textSize="11sp"
             tools:text="Ứng dụng Multi-Agent tự động hoá lập kế hoạch nội dung..." />
+
+        <!-- Row 3: Metrics (Reach, Likes, Comments, Shares & Engagement Rate) -->
+        <TextView
+            android:id="@+id/tvMetrics"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp"
+            tools:text="👁 7,700 • 👍 550 • 💬 73 • ↗ 24 • ⚡ 8.1%" />
 
         <!-- Row 3: Per-channel status & Quick open original URL buttons -->
         <LinearLayout
@@ -114,7 +124,6 @@
         <TextView android:id="@+id/tvToneBadge" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
         <ImageView android:id="@+id/ivFbIcon" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
         <ImageView android:id="@+id/ivThreadsIcon" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-        <TextView android:id="@+id/tvMetrics" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
         <TextView android:id="@+id/tvDate" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
     </LinearLayout>
 

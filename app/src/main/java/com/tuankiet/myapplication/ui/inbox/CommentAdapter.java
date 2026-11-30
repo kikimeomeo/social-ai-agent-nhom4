@@ -83,22 +83,22 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
         badge.setBackgroundResource(R.drawable.bg_soft_pill);
 
         if (CommentItem.CATEGORY_PRAISE.equalsIgnoreCase(cat)) {
-            badge.setText("Khen ngợi");
+            badge.setText(badge.getContext().getString(com.tuankiet.myapplication.R.string.badge_praise));
             badge.setTextColor(Color.parseColor("#0D9488"));
             badge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#CCFBF1")));
         } else if (CommentItem.CATEGORY_QUESTION.equalsIgnoreCase(cat)) {
             String label = (item.isFaq() && !item.hasPersonalInfo() && !CommentSafetyPolicy.containsPersonalInfo(item.getContent()))
-                    ? "Câu hỏi • FAQ"
-                    : "Câu hỏi";
+                    ? badge.getContext().getString(com.tuankiet.myapplication.R.string.message_question_faq)
+                    : badge.getContext().getString(com.tuankiet.myapplication.R.string.message_question);
             badge.setText(label);
             badge.setTextColor(Color.parseColor("#0369A1"));
             badge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#E0F2FE")));
         } else if (CommentItem.CATEGORY_SUGGESTION.equalsIgnoreCase(cat)) {
-            badge.setText("Góp ý");
+            badge.setText(badge.getContext().getString(com.tuankiet.myapplication.R.string.message_suggestion));
             badge.setTextColor(Color.parseColor("#6D28D9"));
             badge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#EDE9FE")));
         } else if (CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(cat)) {
-            badge.setText("Tiêu cực");
+            badge.setText(badge.getContext().getString(com.tuankiet.myapplication.R.string.message_negative));
             badge.setTextColor(Color.parseColor("#E11D48"));
             badge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#FFE4E6")));
         } else {
@@ -141,11 +141,11 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
                 binding.ivCommentPlatform.setImageResource(R.drawable.ic_threads);
             }
 
-            String postTitle = item.getPostTitle() != null ? item.getPostTitle() : "Bài viết";
-            binding.tvPostContextTitle.setText("Bài: " + postTitle);
+            String postTitle = item.getPostTitle() != null ? item.getPostTitle() : binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_post_4);
+            binding.tvPostContextTitle.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_post) + postTitle);
             binding.tvAuthorName.setText(item.getAuthorName());
             binding.tvAuthorAvatar.setText(item.getAuthorInitial());
-            binding.tvCommentTime.setText("• " + (item.getTimeAgo() != null ? item.getTimeAgo() : "Vừa xong"));
+            binding.tvCommentTime.setText("• " + (item.getTimeAgo() != null ? item.getTimeAgo() : binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_just_now)));
             binding.tvCommentContent.setText(item.getContent());
 
             // 5-Category AI Badge styling
@@ -154,19 +154,19 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             // Reply Status
             binding.tvReplyStatusBadge.setBackground(null);
             if (item.isAnswered()) {
-                binding.tvReplyStatusBadge.setText(item.isAutoReplied() ? "Bot đã trả lời" : "Đã trả lời");
+                binding.tvReplyStatusBadge.setText(item.isAutoReplied() ? binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_replied_automatically) : binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.filter_status_answered));
                 binding.tvReplyStatusBadge.setTextColor(Color.parseColor("#0D9488"));
-                binding.tvTapHint.setText("Xem phản hồi");
+                binding.tvTapHint.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_view_reply));
             } else {
-                binding.tvReplyStatusBadge.setText("Chưa trả lời");
+                binding.tvReplyStatusBadge.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.filter_status_unanswered));
                 binding.tvReplyStatusBadge.setTextColor(Color.parseColor("#D97706"));
-                binding.tvTapHint.setText("Chạm để duyệt & trả lời");
+                binding.tvTapHint.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.ui_tap_to_review_and_reply));
             }
 
             // AI Confidence Meta
             int confidencePct = (int) Math.round(item.getAiConfidence() * 100.0);
             if (item.getAiConfidence() < CommentSafetyPolicy.MIN_AUTO_REPLY_CONFIDENCE) {
-                binding.tvConfidenceMeta.setText("• AI chưa chắc (" + confidencePct + "%)");
+                binding.tvConfidenceMeta.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_ai_confidence_is_low) + confidencePct + "%)");
                 binding.tvConfidenceMeta.setTextColor(Color.parseColor("#D97706"));
             } else {
                 binding.tvConfidenceMeta.setText("• AI " + confidencePct + "%");

@@ -38,6 +38,8 @@ public class Post implements Serializable {
     private String idempotencyKey;
     private String fbPostUrl;
     private String threadsPostUrl;
+    private String fbPostId;
+    private String threadsPostId;
     private String publishError;
     private int retryCount;
     private String fbChannelStatus;
@@ -255,6 +257,22 @@ public class Post implements Serializable {
 
     public void setPublishedLinkedIn(boolean publishedLinkedIn) {
         this.isPublishedLinkedIn = publishedLinkedIn;
+    }
+
+    public String getFbPostId() {
+        return fbPostId;
+    }
+
+    public void setFbPostId(String fbPostId) {
+        this.fbPostId = fbPostId;
+    }
+
+    public String getThreadsPostId() {
+        return threadsPostId;
+    }
+
+    public void setThreadsPostId(String threadsPostId) {
+        this.threadsPostId = threadsPostId;
     }
 
     public String getIdempotencyKey() {

@@ -62,20 +62,28 @@
     <string name="safety_alert_title">CẢNH BÁO AN TOÀN AI</string>
     <string name="safety_alert_msg">Comment này có dấu hiệu tiêu cực hoặc rủi ro thương hiệu. Hệ thống đã khóa tự động trả lời để tránh phát ngôn sai lệch. Bạn vui lòng tự xem xét và phản hồi thủ công.</string>
     <string name="btn_send_reply">Gửi phản hồi</string>
+    <string name="sync_status_auto">Đồng bộ nền định kỳ tự động</string>
 
     <!-- Analytics Screen -->
     <string name="analytics_title">Thống Kê Tăng Trưởng</string>
     <string name="analytics_subtitle">Hiệu suất và đề xuất tuần từ AI</string>
-    <string name="chart_header">Tương tác 7 ngày qua</string>
-    <string name="channel_comparison">So Sánh 2 Kênh</string>
+    <string name="total_reach">Tổng số lượt xem (Reach)</string>
+    <string name="total_likes">Tổng lượt thích</string>
+    <string name="total_comments">Tổng bình luận</string>
+    <string name="avg_rate">Tỉ lệ tương tác</string>
+    <string name="chart_header">Biểu đồ tương tác 7 ngày qua</string>
+    <string name="follower_chart_header">Thống kê Follower theo thời gian</string>
+    <string name="channel_comparison">So Sánh Facebook Page vs Threads</string>
     <string name="col_channel">Kênh</string>
     <string name="col_reach">Reach</string>
     <string name="col_likes">Like</string>
     <string name="col_comments">Comment</string>
     <string name="col_rate">Tỉ lệ</string>
+    <string name="top_performing_post_header">Top Bài Viết Hiệu Quả Nhất</string>
     <string name="ai_weekly_report">Báo Cáo Tuần Do AI Tóm Tắt</string>
+    <string name="next_week_advice_header">Đề Xuất Tuần Tới Từ AI</string>
 
-    <!-- Settings Screen -->
+    <!-- Settings & Dialogs -->
     <string name="settings_title">Cài Đặt &amp; BYOK</string>
     <string name="settings_channels">Tài Khoản Mạng Xã Hội</string>
     <string name="settings_llm">Cấu Hình LLM (BYOK)</string>
@@ -87,4 +95,437 @@
     <string name="token_stats">Giám Sát Chi Phí &amp; Token</string>
     <string name="tokens_used">Token đã tiêu thụ:</string>
     <string name="cost_estimate">Chi phí ước tính:</string>
+    <string name="connection_info_title">Thông tin kết nối tài khoản</string>
+    <string name="connection_active_msg">Đang kết nối qua Official API</string>
+    <string name="channel_capabilities_title">Các chức năng được hỗ trợ trên kênh:</string>
+    <string name="publish_background_active">Tiến trình nền đã kích hoạt: Tự động đo lường tương tác &amp; phản hồi bình luận ngầm.</string>
+    <string name="ui_ai_agent_logs">Nhật ký AI Agent</string>
+    <string name="ui_prompts_results_tokens_and_costs">Minh bạch Prompt, Kết quả, Token &amp; Chi phí</string>
+    <string name="ui_clear_logs">Xoá log</string>
+    <string name="ui_steps">Số bước</string>
+    <string name="ui_0_steps">0 bước</string>
+    <string name="ui_total_tokens">Tổng Token</string>
+    <string name="ui_cost">Chi phí ($)</string>
+    <string name="ui_no_ai_logs_yet">Chưa có nhật ký AI nào</string>
+    <string name="ui_create_a_post_to_see_the_details_of_each_ai_step">Hãy tạo một bài viết mới để xem chi tiết từng bước Agent.</string>
+    <string name="ui_close">Đóng</string>
+    <string name="ui_connected">● Đã kết nối</string>
+    <string name="ui_publish_text_and_image_posts">✅ Xuất bản bài viết tự động (Đăng text &amp; hình ảnh)</string>
+    <string name="ui_sync_and_read_comments">✅ Đồng bộ &amp; Quét bình luận thời gian thực</string>
+    <string name="ui_controlled_ai_replies">✅ AI Agent tự động trả lời có kiểm soát</string>
+    <string name="ui_track_engagement_and_analytics">✅ Theo dõi tăng trưởng tương tác &amp; số liệu phân tích</string>
+    <string name="ui_refresh_token">Làm mới Token</string>
+    <string name="ui_connect_account">Kết nối OAuth</string>
+    <string name="ui_disconnect">Ngắt kết nối</string>
+    <string name="ui_publish_to_facebook_page">Đăng Bài Lên Facebook Page Thật</string>
+    <string name="ui_publish_this_post_to_your_facebook_page">Ứng dụng sẽ gửi HTTP POST trực tiếp đến Meta Graph API để đưa bài viết lên Fanpage của bạn.</string>
+    <string name="ui_e_g_104523908123456">VD: 104523908123456</string>
+    <string name="ui_paste_the_page_token_eaag">Dán token EAAG... của Page</string>
+    <string name="ui_publish_to_page">Xuất bản lên Page</string>
+    <string name="ui_preview_and_review_post">👁️ Xem trước &amp; Duyệt bài đăng</string>
+    <string name="ui_posts_are_published_only_after_your_approval">🛡️ Chốt chặn an toàn: AI tuyệt đối không tự ý đăng bài khi bạn chưa bấm Xác nhận duyệt.</string>
+    <string name="ui_platform_icon">Biểu tượng nền tảng</string>
+    <string name="ui_just_now_public">Vừa xong • 🌐 Công khai</string>
+    <string name="ui_undo">↩ Hoàn tác</string>
+    <string name="ui_post_content">Nội dung bài viết...</string>
+    <string name="ui_0_500_characters_threads">0 / 500 ký tự (Threads)</string>
+    <string name="ui_safety_warning">Cảnh báo an toàn</string>
+    <string name="ui_rewrite_the_selected_text_or_entire_post">🤖 Công cụ AI viết lại từng đoạn / toàn bài:</string>
+    <string name="ui_select_text_to_rewrite_a_section_or_tap_a_tool_to_rewrite_the_ent">Bôi đen đoạn muốn sửa để viết lại riêng đoạn đó, hoặc bấm trực tiếp để viết lại toàn bài.</string>
+    <string name="ui_ai_is_rewriting">AI đang viết lại nội dung...</string>
+    <string name="ui_shorter">✂️ Ngắn hơn</string>
+    <string name="ui_more_formal">👔 Trang trọng hơn</string>
+    <string name="ui_change_opening_hook">🪝 Đổi Hook mở đầu</string>
+    <string name="ui_post_illustration">🎨 Ảnh minh họa bài viết</string>
+    <string name="ui_no_new_image_yet">Visual Agent • Chưa tạo ảnh mới</string>
+    <string name="ui_generate_image_again">🔄 Sinh lại ảnh</string>
+    <string name="ui_post_illustration_2">Ảnh minh họa bài đăng</string>
+    <string name="ui_generating_a_new_image">Visual Agent đang sinh ảnh mới...</string>
+    <string name="ui_image_prompt_minimal_3d_tech_illustration">Prompt ảnh: Minimal 3D tech illustration...</string>
+    <string name="ui_close_keep_draft">Đóng (Giữ nháp)</string>
+    <string name="ui_confirm_approval">✅ Xác nhận &amp; Duyệt</string>
+    <string name="ui_publish_post">Xuất bản bài viết thật</string>
+    <string name="ui_use_the_appropriate_content_for_each_selected_platform">Tự động tách đúng nội dung cho từng nền tảng bạn đã chọn</string>
+    <string name="ui_publish_automatically">ĐĂNG TỰ ĐỘNG QUA API</string>
+    <string name="ui_publish_to_threads">Tự động đăng lên Threads</string>
+    <string name="ui_threads_short_version_up_to_500_characters">Official Threads API • Dùng bản ngắn ≤ 500 ký tự</string>
+    <string name="ui_publish_to_facebook_page_2">Tự động đăng Facebook Page</string>
+    <string name="ui_facebook_page_page_version">Meta Graph API • Dùng bản Facebook Page</string>
+    <string name="ui_open_app_and_share_manually">MỞ APP &amp; CHIA SẺ THỦ CÔNG</string>
+    <string name="ui_open_threads">Mở Threads</string>
+    <string name="ui_paste_short_post">Dán bài ngắn</string>
+    <string name="ui_open_facebook">Mở Facebook</string>
+    <string name="ui_paste_page_post">Dán bài Page</string>
+    <string name="ui_share_through_another_app">Chia sẻ qua ứng dụng khác trên máy...</string>
+    <string name="ui_published_successfully">Xuất Bản Thành Công! 🎉</string>
+    <string name="ui_content_published_to_your_channels">Multi-Agent đã đồng bộ nội dung lên các kênh</string>
+    <string name="ui_published">✓ Đã đăng</string>
+    <string name="ui_view_overview">Xem trên trang Tổng quan</string>
+    <string name="ui_ai_safety_warning_auto_reply_disabled">Cảnh báo an toàn AI • Khóa tự động trả lời</string>
+    <string name="ui_auto_reply_is_disabled_for_negative_personal_or_uncertain_content">Bình luận tiêu cực/chứa thông tin cá nhân/chưa chắc chắn. Auto-reply đã khóa để duyệt tay.</string>
+    <string name="ui_draft_a_conciliatory_reply_review_manually">✨ Tạo bản nháp hòa giải (chỉnh sửa tay)</string>
+    <string name="ui_ai_suggestion_based_on_the_post">Gợi ý AI theo ngữ cảnh bài đăng:</string>
+    <string name="ui_generate_again">✨ Tạo lại</string>
+    <string name="ui_use_suggestion">Dùng gợi ý</string>
+    <string name="ui_edit_or_enter_your_reply_before_sending">Chỉnh sửa hoặc nhập nội dung phản hồi trước khi gửi...</string>
+    <string name="ui_send_reply">Gửi trả lời</string>
+    <string name="ui_publish_to_threads_2">Đăng Tự Động Lên Threads Thật</string>
+    <string name="ui_publish_directly_to_your_threads_account">SocialAI sẽ gọi Official Meta Threads API (graph.threads.net) để tự động xuất bản bài viết lên tài khoản Threads của bạn mà không cần mở app!</string>
+    <string name="ui_paste_a_threads_token_with_publishing_permission">Dán token Threads (quyền threads_content_publish)</string>
+    <string name="ui_threads_user_id_optional_defaults_to_me">Threads User ID (Tùy chọn, mặc định: me):</string>
+    <string name="ui_me_or_numeric_threads_id">me (hoặc ID số của Threads)</string>
+    <string name="ui_publish_to_threads_3">Xuất bản Threads</string>
+    <string name="ui_growth">Tăng trưởng</string>
+    <string name="ui_total_reach">Tổng tiếp cận</string>
+    <string name="ui_engagement_chart">Biểu đồ tăng trưởng (CustomChart)</string>
+    <string name="ui_facebook_page_vs_threads">So sánh Facebook Page vs Threads</string>
+    <string name="ui_top_posts_and_recommendations">Top bài viết &amp; Gợi ý tuần tới</string>
+    <string name="ui_create_post">Tạo bài viết</string>
+    <string name="ui_logs">📜 Nhật ký</string>
+    <string name="ui_step_1_3">Bước 1/3</string>
+    <string name="ui_1_brief">1. Brief</string>
+    <string name="ui_2_ai_writing">2. AI Viết</string>
+    <string name="ui_3_review">3. Duyệt</string>
+    <string name="ui_post_topic">Chủ đề bài viết</string>
+    <string name="ui_mobile_tips">+ Tips Mobile</string>
+    <string name="ui_tone_and_language">Giọng văn &amp; Ngôn ngữ</string>
+    <string name="ui_publishing_channels">Kênh xuất bản</string>
+    <string name="ui_threads_up_to_500_characters">Threads (≤ 500 ký tự)</string>
+    <string name="ui_start_generating_post">Bắt đầu tạo bài viết</string>
+    <string name="ui_step_1_6">Bước 1/6</string>
+    <string name="ui_ai_writing_progress">⚡ Multi-Agent Streaming</string>
+    <string name="ui_ai_coordinator">Master Orchestrator</string>
+    <string name="ui_analyzing_your_brief">Đang phân tích brief chiến lược...</string>
+    <string name="ui_cancel_generation">Huỷ tạo bài viết</string>
+    <string name="ui_posts_are_published_only_after_you_confirm_approval">🛡️ Chốt chặn an toàn: AI không tự ý đăng — chỉ xuất bản sau khi bạn bấm xác nhận duyệt</string>
+    <string name="ui_just_now_public_2">Vừa xong • Công khai</string>
+    <string name="ui_rewrite_channel">↻ Viết lại kênh</string>
+    <string name="ui_connecting_to_ai_to_rewrite">AI đang kết nối LLM để viết lại...</string>
+    <string name="ui_sensitive_content_warning">Cảnh báo nội dung nhạy cảm.</string>
+    <string name="ui_0_63_206_characters_facebook">0 / 63,206 ký tự (Facebook)</string>
+    <string name="ui_add_ai_image">🖼️ Thêm ảnh AI</string>
+    <string name="ui_image_generation_waiting">Visual Agent • Đang chờ</string>
+    <string name="ui_remove_image">✕ Bỏ ảnh</string>
+    <string name="ui_image_prompt_minimal_tech">Prompt ảnh: Minimal tech...</string>
+    <string name="ui_approve_and_publish">✅ Duyệt &amp; Đăng ngay</string>
+    <string name="ui_save_draft">Lưu nháp</string>
+    <string name="ui_preview">👁️ Xem trước Preview</string>
+    <string name="ui_share_or_publish">Chia sẻ / API thật</string>
+    <string name="ui_hello">Xin chào,</string>
+    <string name="ui_this_week_s_engagement">TƯƠNG TÁC TUẦN NÀY</string>
+    <string name="ui_this_week">↑ Tuần này</string>
+    <string name="ui_interactions">"lượt tương tác  •  "</string>
+    <string name="ui_posts">bài viết</string>
+    <string name="ui_mon">T2</string>
+    <string name="ui_tue">T3</string>
+    <string name="ui_wed">T4</string>
+    <string name="ui_thu">T5</string>
+    <string name="ui_fri">T6</string>
+    <string name="ui_sat">T7</string>
+    <string name="ui_sun">CN</string>
+    <string name="ui_my_channels">Kênh của tôi</string>
+    <string name="ui_manage">Quản lý</string>
+    <string name="ui_quick_actions">Truy cập nhanh</string>
+    <string name="ui_write_post">Viết bài</string>
+    <string name="ui_comments_need_attention">bình luận cần xử lý</string>
+    <string name="ui_tap_to_open_inbox">Chạm để mở Hộp thư Inbox</string>
+    <string name="ui_view_now">Xem ngay</string>
+    <string name="ui_recent_posts">Bài viết gần đây</string>
+    <string name="ui_refresh">Làm mới</string>
+    <string name="ui_inbox">Hộp thư Inbox</string>
+    <string name="ui_refresh_2">↻ Làm mới</string>
+    <string name="ui_post">"Bài viết: "</string>
+    <string name="ui_controlled_auto_reply">Tự động trả lời có kiểm soát</string>
+    <string name="ui_praise_and_faqs_only_negative_personal_and_uncertain_content_bloc">Chỉ Khen ngợi &amp; FAQ • Khóa Tiêu cực, TT cá nhân, chưa chắc</string>
+    <string name="ui_run_controlled_auto_reply">Chạy Bot trả lời có kiểm soát</string>
+    <string name="ui_reset_filters">Đặt lại lọc</string>
+    <string name="ui_no_matching_comments">Không có bình luận phù hợp</string>
+    <string name="ui_change_the_channel_post_or_status_filter_or_pull_down_to_sync">Thử thay đổi bộ lọc Kênh / Bài viết / Trạng thái hoặc kéo xuống để đồng bộ mới.</string>
+    <string name="ui_view_all_comments">Xem tất cả bình luận</string>
+    <string name="ui_app_language">Ngôn ngữ ứng dụng (App Language)</string>
+    <string name="ui_ti_ng_vi_t_vi">Tiếng Việt (VI)</string>
+    <string name="ui_social_accounts">Quản lý tài khoản MXH</string>
+    <string name="ui_connected_ai_tech_vietnam">● Đã kết nối • AI Tech Vietnam</string>
+    <string name="ui_publish_read_and_reply_to_comments_growth_analytics">Đăng bài • Đọc bình luận • Trả lời • Thống kê tăng trưởng</string>
+    <string name="ui_paste_facebook_page_user_access_token">Dán Facebook Page / User Access Token...</string>
+    <string name="ui_save_token">Lưu Token</string>
+    <string name="ui_not_configured">Chưa cấu hình</string>
+    <string name="ui_publish_read_and_reply_mentions_post_links">Đăng bài v1.0 • Đọc/trả lời replies • Mention • Lấy permalink</string>
+    <string name="ui_paste_threads_access_token">Dán Threads Access Token...</string>
+    <string name="ui_demo_mode">Chế độ Demo</string>
+    <string name="ui_get_a_free_api_key_from_google_ai_studio">Lấy API Key miễn phí tại Google AI Studio ↗</string>
+    <string name="ui_key_status_not_connected">Trạng thái Key: Chưa kết nối</string>
+    <string name="ui_check_key">Kiểm tra Key</string>
+    <string name="ui_save_api_key">Lưu API Key</string>
+    <string name="ui_today">Hôm nay:</string>
+    <string name="ui_this_month">Tháng này:</string>
+    <string name="ui_all_time">Tổng tích lũy:</string>
+    <string name="ui_reset_statistics">Đặt lại thống kê</string>
+    <string name="ui_models_for_each_task">Cấu hình Model theo tác vụ</string>
+    <string name="ui_post_generation_model">Model viết bài đăng (Post Gen):</string>
+    <string name="ui_comment_classification_and_reply_model">Model phân loại &amp; trả lời bình luận:</string>
+    <string name="ui_image_description_model">Model sinh mô tả ảnh (Image Prompt):</string>
+    <string name="ui_success">Thành công</string>
+    <string name="ui_details">Chi tiết ▼</string>
+    <string name="ui_ai_model_gemini_3_1_flash_lite">Mô hình AI: gemini-3.1-flash-lite</string>
+    <string name="ui_estimated_cost_based_on_standard_api_pricing">Ước tính chi phí theo bảng giá tiêu chuẩn API.</string>
+    <string name="ui_prompt">PROMPT ĐÃ DÙNG</string>
+    <string name="ui_ai_output">KẾT QUẢ AI TRẢ VỀ</string>
+    <string name="ui_tap_to_review_and_reply">Chạm để duyệt &amp; trả lời</string>
+    <string name="ui_published_2">Đã đăng</string>
+    <string name="message_offline_showing_saved_data" formatted="false">📴 Chế độ Offline: Đang hiển thị dữ liệu lịch sử đã lưu trên thiết bị</string>
+    <string name="message_step" formatted="false">"Bước "</string>
+    <string name="message_5_ai_trends_shaping_2026" formatted="false">5 Xu hướng Trí tuệ Nhân tạo định hình 2026</string>
+    <string name="message_why_on_device_ai_is_the_future_for_android_developers" formatted="false">Tại sao On-Device AI là tương lai của Android Developer?</string>
+    <string name="message_using_ai_agents_to_automate_social_media" formatted="false">Ứng dụng kiến trúc Multi-Agent trong tự động hóa Social Media</string>
+    <string name="message_please_enter_a_post_topic" formatted="false">Vui lòng nhập chủ đề bài viết!</string>
+    <string name="message_select_at_least_one_channel" formatted="false">⚠️ Vui lòng chọn ít nhất 1 kênh đăng!</string>
+    <string name="message_generation_cancelled" formatted="false">Đã hủy sinh bài viết</string>
+    <string name="message_starting_ai_generation_nlanguage" formatted="false">"Bắt đầu khởi tạo AI Multi-Agent Pipeline...\nNgôn ngữ: "</string>
+    <string name="message_previous_version_restored" formatted="false">↩ Đã khôi phục phiên bản trước khi viết lại</string>
+    <string name="message_requesting_a_rewrite" formatted="false">Đang yêu cầu AI viết lại kênh này...</string>
+    <string name="message_attachment_removed" formatted="false">Đã gỡ ảnh đính kèm</string>
+    <string name="message_the_post_is_empty" formatted="false">Nội dung bài viết đang trống!</string>
+    <string name="message_offline_draft_saved" formatted="false">Đã lưu bản nháp offline thành công!</string>
+    <string name="message_generating" formatted="false">Đang sinh...</string>
+    <string name="message_no_image_attached_text_only" formatted="false">Không đính kèm ảnh (Thuần chữ)</string>
+    <string name="message_image_removed_tap_add_ai_image_to_generate_again" formatted="false">Đã gỡ ảnh (Bấm \'Thêm ảnh AI\' nếu muốn tạo lại)</string>
+    <string name="message_approve_and_publish" formatted="false">Xác nhận duyệt và đăng bài</string>
+    <string name="message_back_to_editing" formatted="false">Quay lại chỉnh sửa</string>
+    <string name="message_approve_and_publish_2" formatted="false">Xác nhận duyệt &amp; Đăng</string>
+    <string name="message_please_edit_before_publishing" formatted="false">⛔ Chặn xuất bản — Cần chỉnh sửa</string>
+    <string name="message_close_and_edit" formatted="false">Đóng &amp; Sửa bài</string>
+    <string name="message_shorten_with_ai_for_threads" formatted="false">✂️ Dùng AI rút gọn Threads</string>
+    <string name="message_publishing" formatted="false">Đang đăng bài</string>
+    <string name="message_publishing_to_your_selected_channels_please_wait" formatted="false">Hệ thống đang đăng bài lên các kênh đã chọn, vui lòng đợi trong giây lát...</string>
+    <string name="message_post_published" formatted="false">Đăng bài thành công</string>
+    <string name="message_open_original_post" formatted="false">Mở bài viết gốc</string>
+    <string name="message_go_to_overview" formatted="false">Về Tổng quan</string>
+    <string name="message_unable_to_publish" formatted="false">Không thể đăng bài</string>
+    <string name="message_unable_to_finish_publishing_n_n" formatted="false">Không thể hoàn tất đăng bài:\n\n</string>
+    <string name="message_n_ncheck_your_account_settings_or_try_again_later" formatted="false">\n\nBạn có thể kiểm tra cấu hình tài khoản hoặc thử lại sau.</string>
+    <string name="message_ok" formatted="false">Đã hiểu</string>
+    <string name="message_added_to_the_offline_queue" formatted="false">Đã lưu vào hàng đợi ngoại tuyến</string>
+    <string name="message_your_device_is_offline_n_n" formatted="false">Thiết bị hiện đang mất kết nối Internet.\n\n</string>
+    <string name="message_go_to_overview_2" formatted="false">Về trang Tổng quan</string>
+    <string name="message_just_now_open_conversation" formatted="false">Vừa xong • 🧵 Cuộc trò chuyện mở</string>
+    <string name="message_please_paste_your_threads_user_access_token" formatted="false">Vui lòng dán Threads User Access Token!</string>
+    <string name="message_publishing_to_threads" formatted="false">Đang gửi bài viết lên Official Threads API...</string>
+    <string name="message_threads_publishing_result" formatted="false">KẾT QUẢ XUẤT BẢN THREADS</string>
+    <string name="message_threads_publishing_error" formatted="false">⚠️ Chi tiết lỗi từ Threads API</string>
+    <string name="message_please_enter_the_page_id_and_page_token" formatted="false">Vui lòng nhập Page ID và Page Token!</string>
+    <string name="message_publishing_to_facebook" formatted="false">Đang gửi request lên Meta Graph API...</string>
+    <string name="message_published_to_facebook" formatted="false">🎉 Đăng Facebook Thành Công!</string>
+    <string name="message_your_post_is_available_on_your_page_n_npost_link" formatted="false">"Bài viết đã xuất hiện trên Fanpage của bạn!\n\nLink bài viết: "</string>
+    <string name="message_open_post" formatted="false">Mở bài viết ngay</string>
+    <string name="message_facebook_publishing_error" formatted="false">⚠️ Chi tiết lỗi từ Facebook Graph API</string>
+    <string name="message_latest_data_loaded" formatted="false">Đã cập nhật dữ liệu mới nhất!</string>
+    <string name="message_publishing_post" formatted="false">🚀 Đang xuất bản bài viết...</string>
+    <string name="message_publishing_error" formatted="false">⚠️ Lỗi xuất bản</string>
+    <string name="message_followers" formatted="false">" người theo dõi"</string>
+    <string name="message_not_connected" formatted="false">○ Chưa kết nối</string>
+    <string name="message_published" formatted="false">Đã Đăng</string>
+    <string name="message_publishing_2" formatted="false">Đang Đăng...</string>
+    <string name="message_handed_off" formatted="false">Đã Bàn Giao</string>
+    <string name="message_queued_offline" formatted="false">Hàng Đợi (Offline)</string>
+    <string name="message_draft" formatted="false">Bản Nháp</string>
+    <string name="message_failed" formatted="false">Thất Bại</string>
+    <string name="message_no_metrics_available_yet" formatted="false">Chưa phát hành số liệu</string>
+    <string name="message_unable_to_open_the_post_link" formatted="false">Không thể mở liên kết bài viết.</string>
+    <string name="message_suggestion" formatted="false">Góp ý</string>
+    <string name="message_negative" formatted="false">Tiêu cực</string>
+    <string name="message_post" formatted="false">"Bài: "</string>
+    <string name="message_just_now" formatted="false">Vừa xong</string>
+    <string name="message_replied_automatically" formatted="false">Bot đã trả lời</string>
+    <string name="message_view_reply" formatted="false">Xem phản hồi</string>
+    <string name="message_ai_confidence_is_low" formatted="false">• AI chưa chắc (</string>
+    <string name="message_filter_comments_by_post" formatted="false">Lọc bình luận theo bài viết</string>
+    <string name="message_all" formatted="false">Tất cả (</string>
+    <string name="message_unanswered" formatted="false">Chưa trả lời (</string>
+    <string name="message_answered" formatted="false">Đã trả lời (</string>
+    <string name="message_updated_at" formatted="false">"Cập nhật lúc "</string>
+    <string name="message_background_sync_every_15_minutes" formatted="false">" • Đồng bộ nền 15p "</string>
+    <string name="message_automatic_sync_every_15_minutes" formatted="false">Đồng bộ nền định kỳ 15p</string>
+    <string name="message_enable_controlled_auto_reply_first" formatted="false">Hãy bật công tắc Tự động trả lời có kiểm soát trước khi chạy Bot.</string>
+    <string name="message_checking_safety_and_preparing_replies" formatted="false">Đang kiểm tra an toàn &amp; phản hồi...</string>
+    <string name="message_controlled_auto_reply_results" formatted="false">🤖 Kết Quả Bot Phản Hồi Có Kiểm Soát</string>
+    <string name="message_confirm" formatted="false">Xác nhận</string>
+    <string name="message_about_post" formatted="false">"Về bài: "</string>
+    <string name="message_post_2" formatted="false">Bài viết</string>
+    <string name="message_reply_will_be_sent_to_threads" formatted="false">🌐 Sẽ gửi phản hồi trực tiếp lên Meta Threads API (reply_to_id=</string>
+    <string name="message_reply_will_be_sent_to_facebook" formatted="false">🌐 Sẽ gửi phản hồi trực tiếp lên Facebook Page Graph API (comment_id=</string>
+    <string name="message_local_demo" formatted="false">💾 Chế độ Demo cục bộ (</string>
+    <string name="message_connect_an_account_and_sync_published_posts_to_send_replies" formatted="false">) — cấu hình Token &amp; đồng bộ bài thật để gửi qua API thật</string>
+    <string name="message_ai_is_preparing_a_suggestion" formatted="false">⏳ AI đang phân tích ngữ cảnh bài viết &amp; soạn gợi ý mới...</string>
+    <string name="message_classification_and_reply_suggestion_updated" formatted="false">✨ AI đã cập nhật phân loại &amp; gợi ý theo ngữ cảnh bài viết!</string>
+    <string name="message_please_enter_a_reply" formatted="false">Vui lòng nhập nội dung câu trả lời!</string>
+    <string name="message_sending_to_threads" formatted="false">Đang gửi Threads...</string>
+    <string name="message_reply_sent_on_threads_to" formatted="false">"🎉 Đã gửi trả lời thật lên Threads tới "</string>
+    <string name="message_unable_to_reply_on_threads" formatted="false">"⚠️ Lỗi gửi reply lên Threads: "</string>
+    <string name="message_sending_to_facebook" formatted="false">Đang gửi Facebook...</string>
+    <string name="message_reply_sent_on_facebook_to" formatted="false">"🎉 Đã gửi trả lời thật lên Facebook Page tới "</string>
+    <string name="message_unable_to_reply_on_facebook" formatted="false">"⚠️ Lỗi gửi reply lên Facebook: "</string>
+    <string name="message_reply_saved_for" formatted="false">"🎉 Đã lưu phản hồi gửi đến "</string>
+    <string name="message_error" formatted="false">Lỗi</string>
+    <string name="message_no_result" formatted="false">(Không có kết quả)</string>
+    <string name="message_ai_model" formatted="false">"Mô hình AI: "</string>
+    <string name="message_collapse" formatted="false">Thu gọn ▲</string>
+    <string name="message_steps" formatted="false">" bước"</string>
+    <string name="message_clear_all_ai_logs" formatted="false">Xoá toàn bộ Nhật ký AI?</string>
+    <string name="message_saved_prompts_results_tokens_and_costs_will_be_removed_from_this_" formatted="false">Lịch sử Prompt, Kết quả, Token và Chi phí đã lưu sẽ bị xoá khỏi máy.</string>
+    <string name="message_clear_all" formatted="false">Xoá tất cả</string>
+    <string name="message_all_ai_logs_cleared" formatted="false">Đã xoá toàn bộ Nhật ký AI</string>
+    <string name="message_cancel" formatted="false">Huỷ</string>
+    <string name="message_just_now_open_conversation_up_to_500_characters" formatted="false">Vừa xong • 🧵 Cuộc trò chuyện mở (Tối đa 500 ký tự)</string>
+    <string name="message_just_now_public_up_to_63_206_characters" formatted="false">Vừa xong • 🌐 Công khai (Tối đa 63,206 ký tự)</string>
+    <string name="message_no_illustration_yet_tap_generate_image_again_to_create_one" formatted="false">Chưa có ảnh minh họa • Bấm \'Sinh lại ảnh\' để tạo</string>
+    <string name="message_previous_content_restored" formatted="false">↩ Đã khôi phục nội dung trước khi AI viết lại</string>
+    <string name="message_image_prompt" formatted="false">"Prompt ảnh: "</string>
+    <string name="message_post_is_not_ready_for_approval" formatted="false">⛔ Chưa đủ điều kiện duyệt đăng</string>
+    <string name="message_shorten_with_ai" formatted="false">✂️ Dùng AI rút gọn ngay</string>
+    <string name="message_confirm_post_approval" formatted="false">🛡️ Xác nhận duyệt bài </string>
+    <string name="message_review_again" formatted="false">Xem lại</string>
+    <string name="message_confirm_approval" formatted="false">✅ Xác nhận duyệt</string>
+    <string name="message_post_approved_and_saved" formatted="false">✅ Đã duyệt &amp; lưu nội dung bài viết!</string>
+    <string name="message_no_page_id_connected" formatted="false">Chưa liên kết Page ID</string>
+    <string name="message_publish_to_facebook_page" formatted="false">✅ Đăng bài Facebook Page tự động qua Meta Graph API v19.0</string>
+    <string name="message_read_page_comments_and_mentions" formatted="false">✅ Đọc bình luận &amp; theo dõi Mention trên Page (pages_read_engagement)</string>
+    <string name="message_controlled_ai_replies" formatted="false">✅ AI Agent tự động trả lời có kiểm soát (pages_manage_posts)</string>
+    <string name="message_track_reach_likes_shares_and_growth" formatted="false">✅ Theo dõi số liệu Reach, Likes, Shares và Biểu đồ tăng trưởng </string>
+    <string name="message_no_username_connected" formatted="false">Chưa liên kết @username</string>
+    <string name="message_publish_to_threads" formatted="false">✅ Đăng bài Threads Container 2 bước chính thức (Official API v1.0)</string>
+    <string name="message_read_replies_and_mentions" formatted="false">✅ Đọc replies &amp; Mention tự động (threads_read_replies)</string>
+    <string name="message_controlled_ai_replies_with_negative_content_blocked" formatted="false">✅ AI Agent tự động trả lời có kiểm soát &amp; chặn tiêu cực </string>
+    <string name="message_get_original_post_links_and_engagement_metrics" formatted="false">✅ Lấy permalink bài viết gốc và đo lường số liệu tương tác</string>
+    <string name="message_refreshing_token" formatted="false">Đang gửi yêu cầu làm mới Token...</string>
+    <string name="message_disconnected_and_removed_the_token_for" formatted="false">"Đã ngắt kết nối và xoá token của "</string>
+    <string name="message_key_status_encrypted_api_key_saved" formatted="false">Trạng thái Key: Đã lưu API Key mã hóa (</string>
+    <string name="message_key_status_api_key_not_configured" formatted="false">Trạng thái Key: Chưa cấu hình API Key</string>
+    <string name="message_get_an_openai_api_key_at_platform_openai_com" formatted="false">🔗 Chưa có Key? Lấy OpenAI API Key tại platform.openai.com ↗</string>
+    <string name="message_get_an_openrouter_key_at_openrouter_ai" formatted="false">🔗 Chưa có Key? Lấy OpenRouter Key tại openrouter.ai ↗</string>
+    <string name="message_get_a_free_gemini_key_from_google_ai_studio" formatted="false">🔗 Chưa có Key? Lấy Google Gemini API Key miễn phí tại Google AI Studio ↗</string>
+    <string name="message_unable_to_open_the_browser" formatted="false">Không thể mở trình duyệt!</string>
+    <string name="message_please_enter_a_facebook_page_or_user_token" formatted="false">Vui lòng nhập Facebook Page / User Token!</string>
+    <string name="message_validating_facebook_token" formatted="false">Đang xác thực Facebook Token...</string>
+    <string name="message_checking_facebook_page_connection" formatted="false">Đang kiểm tra kết nối Facebook Page...</string>
+    <string name="message_disconnected_and_removed_the_facebook_token" formatted="false">Đã ngắt kết nối và xoá Facebook Token.</string>
+    <string name="message_please_enter_a_threads_token" formatted="false">Vui lòng nhập Threads Token!</string>
+    <string name="message_validating_threads_token" formatted="false">Đang xác thực Threads Token...</string>
+    <string name="message_refreshing_threads_token" formatted="false">Đang gửi yêu cầu làm mới Threads Token qua API...</string>
+    <string name="message_disconnected_and_removed_the_threads_token" formatted="false">Đã ngắt kết nối và xoá Threads Token!</string>
+    <string name="message_please_enter_an_api_key_to_check" formatted="false">Vui lòng nhập API Key để kiểm tra!</string>
+    <string name="message_checking_the_connection_to" formatted="false">"🔄 Đang gửi request kiểm tra kết nối với "</string>
+    <string name="message_api_key_is_valid" formatted="false">✅ Key hợp lệ!</string>
+    <string name="message_api_key_connection_error" formatted="false">⚠️ Lỗi kết nối Key!</string>
+    <string name="message_key_status_demo_mode" formatted="false">Trạng thái Key: Đang hoạt động ở Chế độ Demo (Giả lập)</string>
+    <string name="message_ai_configuration_saved" formatted="false">💾 Đã lưu cấu hình LLM thành công!</string>
+    <string name="message_token_statistics_reset_to_zero" formatted="false">Đã đặt lại bộ đếm token về 0</string>
+    <string name="message_connected" formatted="false">"● Đã kết nối • "</string>
+    <string name="message_connected_2" formatted="false">● Đã kết nối • @</string>
+    <string name="message_not_configured" formatted="false">○ Chưa cấu hình</string>
+    <string name="message_please_enter_a_post_topic_2" formatted="false">Vui lòng nhập chủ đề bài viết!</string>
+    <string name="message_facebook_creating_content_n_n" formatted="false">🟢 [Facebook Sub-agent - Đang tạo nội dung]\n\n</string>
+    <string name="message_threads_optimizing_for_500_characters_n_n" formatted="false">🔵 [Threads Sub-agent - Tối ưu &lt; 500 ký tự]\n\n</string>
+    <string name="message_share_socialai_post_to" formatted="false">Đăng bài SocialAI lên:</string>
+    <string name="message_selected_text" formatted="false">đoạn đã chọn</string>
+    <string name="message_post_3" formatted="false">bài viết (</string>
+    <string name="message_ai_is_processing" formatted="false">AI đang xử lý &quot;</string>
+    <string name="message_updated" formatted="false">" đã cập nhật &quot;"</string>
+    <string name="message_updated_2" formatted="false">✨ Đã cập nhật &quot;</string>
+    <string name="message_demo_mode" formatted="false">&quot; (Chế độ Demo)</string>
+    <string name="message_new_ai_illustration_generated" formatted="false">🎨 Đã sinh ảnh minh họa AI mới thành công!</string>
+    <string name="message_new_illustration_created" formatted="false">🎨 Đã tạo ảnh minh họa mới (</string>
+    <string name="message_image_prompt_2" formatted="false">"Prompt ảnh: "</string>
+    <string name="message_image_prompt_minimal_3d_tech_illustration" formatted="false">Prompt ảnh: Minimal 3D tech illustration</string>
+    <string name="message_do_you_approve_the_content_and_illustration_for_publishing_n_n" formatted="false">Bạn xác nhận đã duyệt nội dung &amp; ảnh minh họa để hệ thống tiến hành đăng bài?\n\n</string>
+    <string name="message_illustration_concept" formatted="false">• Ảnh minh họa: Concept #</string>
+    <string name="message_n_content_safety_warning_n" formatted="false">\n⚠️ CẢNH BÁO AN TOÀN NỘI DUNG:\n</string>
+    <string name="message_published_to_your_selected_channels_n_n" formatted="false">Đã đăng bài thành công lên các kênh đã chọn!\n\n</string>
+    <string name="message_facebook_page_published_n_url" formatted="false">"• Facebook Page: Đã đăng\n  URL: "</string>
+    <string name="message_threads_published_n_url" formatted="false">"• Threads: Đã đăng\n  URL: "</string>
+    <string name="message_the_post_is_saved_and_comment_monitoring_has_started" formatted="false">Bài viết đã được lưu và hệ thống bắt đầu theo dõi bình luận tự động.</string>
+    <string name="message_authentication_failed_or_the_server_rejected_the_post" formatted="false">Lỗi xác thực hoặc máy chủ từ chối xuất bản bài viết.</string>
+    <string name="message_your_post_is_queued_and_will_be_published_when_you_reconnect" formatted="false">Bài viết đã được lưu vào hàng đợi. Ngay khi có mạng trở lại, hệ thống sẽ tự động đăng lên các kênh đã chọn.</string>
+    <string name="message_meta_confirmed_that_the_post_was_published_n_n" formatted="false">Meta đã xác nhận xuất bản bài viết.\n\n</string>
+    <string name="message_threads_post_id" formatted="false">"ID bài đăng Threads: "</string>
+    <string name="message_n_npost_link" formatted="false">"\n\nĐường dẫn bài viết: "</string>
+    <string name="message_n_nthe_post_link_is_not_available_yet" formatted="false">\n\nChưa lấy được đường dẫn bài viết từ Threads API.</string>
+    <string name="message_n_npublishing_result_saved_on_this_device" formatted="false">\n\nĐã lưu kết quả xuất bản vào bộ nhớ ứng dụng.</string>
+    <string name="message_n_nunable_to_save_the_result_on_this_device" formatted="false">\n\nKhông thể lưu kết quả vào bộ nhớ ứng dụng.</string>
+    <string name="message_nmeta_has_already_confirmed_publication" formatted="false">\nBài viết vẫn đã được Meta xác nhận xuất bản.</string>
+    <string name="message_nplease_avoid_publishing_again_immediately_to_prevent_duplicates" formatted="false">\nVui lòng không đăng lại ngay để tránh trùng bài.</string>
+    <string name="message_open_post_2" formatted="false">Mở bài viết</string>
+    <string name="message_offline_post_added_to_the_publishing_queue" formatted="false">📴 Đang ngoại tuyến — đã đưa bài vào hàng đợi đăng tự động (</string>
+    <string name="message_published_successfully" formatted="false">✅ Đã xuất bản thành công (</string>
+    <string name="message_unable_to_publish_please_check_your_channel_settings" formatted="false">Không thể xuất bản bài viết. Vui lòng kiểm tra cấu hình kênh.</string>
+    <string name="message_published_2" formatted="false">Đã đăng</string>
+    <string name="message_publishing_3" formatted="false">Đang đăng</string>
+    <string name="message_handed_off_2" formatted="false">Đã bàn giao</string>
+    <string name="message_waiting_for_connection" formatted="false">Chờ mạng</string>
+    <string name="message_error_2" formatted="false">Lỗi</string>
+    <string name="message_draft_2" formatted="false">Nháp</string>
+    <string name="message_question_faq" formatted="false">Câu hỏi • FAQ</string>
+    <string name="message_question" formatted="false">Câu hỏi</string>
+    <string name="message_post_4" formatted="false">Bài viết</string>
+    <string name="message_showing" formatted="false">"Hiển thị "</string>
+    <string name="message_comments" formatted="false">" bình luận"</string>
+    <string name="message_safety_alerts" formatted="false">" cảnh báo an toàn"</string>
+    <string name="message_comments_synced" formatted="false">Đã đồng bộ bình luận thành công!</string>
+    <string name="message_comment_sync_incomplete_please_try_again" formatted="false">Đồng bộ bình luận chưa hoàn tất, vui lòng thử lại.</string>
+    <string name="message_auto_reply_enabled_praise_and_faqs_only" formatted="false">Đã BẬT chế độ tự động trả lời có kiểm soát (chỉ Khen ngợi &amp; FAQ)</string>
+    <string name="message_auto_reply_disabled_all_comments_require_manual_approval" formatted="false">Đã TẮT tự động trả lời — Mọi bình luận sẽ chờ duyệt thủ công</string>
+    <string name="message_on_praise_and_faqs_only_negative_personal_and_uncertain_content_b" formatted="false">BẬT • Chỉ tự trả lời Khen ngợi &amp; FAQ • Khóa Tiêu cực, TT cá nhân, chưa chắc</string>
+    <string name="message_off_ai_classification_and_suggestions_only" formatted="false">TẮT • Chỉ phân loại AI &amp; soạn gợi ý, không tự gửi trả lời</string>
+    <string name="message_controlled_auto_reply_results_n_n" formatted="false">Tuân thủ nghiêm ngặt quy tắc Tự động trả lời có kiểm soát :\n\n</string>
+    <string name="message_replied_automatically_2" formatted="false">"✅ Đã tự động trả lời: "</string>
+    <string name="message_safe_comments" formatted="false">" bình luận an toàn"</string>
+    <string name="message_praise" formatted="false">" Khen ngợi, "</string>
+    <string name="message_n_sent_to_the_platform" formatted="false">"\n   ↳ Đã gửi qua API thật: "</string>
+    <string name="message_n_n_blocked_for_manual_review" formatted="false">\n\n🛡️ Đã CHẶN tự động để duyệt thủ công:</string>
+    <string name="message_n_negative" formatted="false">"\n• Tiêu cực: "</string>
+    <string name="message_n_personal_information" formatted="false">"\n• Chứa thông tin cá nhân (PII): "</string>
+    <string name="message_n_low_confidence_below_75" formatted="false">"\n• AI chưa chắc chắn (&lt;75%): "</string>
+    <string name="message_n_feedback_or_detailed_questions" formatted="false">"\n• Góp ý / Câu hỏi chuyên sâu: "</string>
+    <string name="message_n_n_sending_failed_kept_unanswered" formatted="false">"\n\n⚠️ Gửi qua API thất bại (giữ nguyên chưa trả lời): "</string>
+    <string name="message_ai_confidence" formatted="false">"Độ tin cậy AI: "</string>
+    <string name="message_replied_automatically_3" formatted="false">Bot đã tự động trả lời</string>
+    <string name="message_replied_manually" formatted="false">Đã trả lời thủ công</string>
+    <string name="message_eligible_for_auto_reply" formatted="false">Đủ điều kiện tự động trả lời</string>
+    <string name="message_manual_review_required" formatted="false">Yêu cầu duyệt thủ công</string>
+    <string name="message_consider_ignoring_spam_or_enter_a_manual_reply" formatted="false">Khuyến nghị bỏ qua spam hoặc nhập phản hồi thủ công...</string>
+    <string name="message_enter_a_reply_after_careful_review" formatted="false">Nhập câu trả lời thủ công sau khi cân nhắc kỹ...</string>
+    <string name="message_suggested_conciliatory_draft_manual_review_only" formatted="false">Bản nháp hòa giải tham khảo (chỉ duyệt tay):</string>
+    <string name="message_cautious_ai_suggestion_manual_review_only" formatted="false">Gợi ý thận trọng từ AI (chỉ duyệt tay):</string>
+    <string name="message_ai_suggestion_based_on_the_post" formatted="false">Gợi ý AI theo ngữ cảnh bài đăng:</string>
+    <string name="message_thank_you_for_your_interest_and_comment" formatted="false">Cảm ơn bạn đã quan tâm và để lại bình luận cho bài viết!</string>
+    <string name="message_edit_the_suggestion_or_enter_your_reply" formatted="false">Chỉnh sửa gợi ý hoặc nhập phản hồi của bạn...</string>
+    <string name="message_no_prompt" formatted="false">(Không có prompt)</string>
+    <string name="message_usage_d_tokens_estimated_cost_4f_usd" formatted="false">Tiêu thụ: %,d tokens • Chi phí ước tính: $%.4f USD</string>
+    <string name="message_post_preview" formatted="false">Xem trước bài viết</string>
+    <string name="message_no_image_prompt_yet_tap_generate_image_again_to_create_one" formatted="false">Chưa có prompt ảnh — bấm \'Sinh lại ảnh\' để Visual Agent tạo ảnh mới.</string>
+    <string name="message_post_5" formatted="false">bài viết</string>
+    <string name="message_applied" formatted="false">" đã áp dụng &quot;"</string>
+    <string name="message_applied_2" formatted="false">✨ Đã áp dụng &quot;</string>
+    <string name="message_new_template_illustration_created" formatted="false">🎨 Đã tạo mẫu ảnh minh họa mới (</string>
+    <string name="message_have_you_reviewed_and_approved_the_content_and_illustration_for_p" formatted="false">Bạn xác nhận đã rà soát nội dung &amp; ảnh minh họa và cho phép xuất bản?\n\n</string>
+    <string name="message_approved_channel" formatted="false">"• Kênh duyệt: "</string>
+    <string name="message_length" formatted="false">"• Độ dài: "</string>
+    <string name="message_illustration" formatted="false">"• Ảnh minh họa: "</string>
+    <string name="message_ready_concept" formatted="false">Đã sẵn sàng (Concept #</string>
+    <string name="message_no_image_attached" formatted="false">Chưa đính kèm ảnh</string>
+    <string name="message_account_connected" formatted="false">Đang kết nối qua OAuth 2.0 Token</string>
+    <string name="message_connection_not_configured" formatted="false">Chưa cấu hình kết nối</string>
+    <string name="message_demo_mode_enabled_no_api_token_usage" formatted="false">Đã BẬT Chế độ Demo (Không tốn token API)</string>
+    <string name="message_demo_mode_disabled_uses_your_api_key" formatted="false">Đã TẮT Chế độ Demo (Sử dụng API Key thực tế)</string>
+    <string name="message_token_expired_reconnect_your_account" formatted="false">○ Token hết hạn • Cần kết nối lại</string>
+    <string name="message_not_connected_2" formatted="false">○ Chưa kết nối</string>
+    <string name="brief_goal_label">Mục tiêu bài viết</string>
+    <string name="brief_goal_engagement">Tăng tương tác</string>
+    <string name="brief_goal_knowledge">Chia sẻ kiến thức</string>
+    <string name="brief_goal_sales">Bán hàng / CTA</string>
+    <string name="brief_audience_label">Đối tượng độc giả</string>
+    <string name="brief_audience_tech">Dân IT / Tech</string>
+    <string name="brief_audience_students">Sinh viên</string>
+    <string name="brief_audience_business">Doanh nghiệp</string>
+    <string name="message_brief_stream_summary">Mục tiêu: %1$s • Độc giả: %2$s • Ngôn ngữ: %3$s</string>
 </resources>

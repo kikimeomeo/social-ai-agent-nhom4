@@ -17,6 +17,7 @@ import androidx.work.WorkerParameters;
 import com.tuankiet.myapplication.data.DatabaseHelper;
 import com.tuankiet.myapplication.data.SecurePreferenceManager;
 import com.tuankiet.myapplication.model.Post;
+import com.tuankiet.myapplication.model.SocialPlatform;
 import com.tuankiet.myapplication.util.NotificationHelper;
 import com.tuankiet.myapplication.util.RealSocialPublisher;
 
@@ -137,6 +138,10 @@ public class PostPublisherWorker extends Worker {
                 if (fbRes.success) {
                     post.setPublishedFacebook(true);
                     post.setFbPostUrl(fbRes.postUrl);
+                    post.setFbPostId(fbRes.postId);
+
+                    dbHelper.savePublishedChannel(post.getId(), SocialPlatform.FACEBOOK, fbRes.postId);
+
                     post.setFbChannelStatus(Post.STATUS_PUBLISHED);
                     post.setFbError(null);
                     dbHelper.updatePost(post);
@@ -181,6 +186,10 @@ public class PostPublisherWorker extends Worker {
                 if (threadsRes.success) {
                     post.setPublishedThreads(true);
                     post.setThreadsPostUrl(threadsRes.postUrl);
+                    post.setThreadsPostId(threadsRes.postId);
+
+                    dbHelper.savePublishedChannel(post.getId(), SocialPlatform.THREADS, threadsRes.postId);
+
                     post.setThreadsChannelStatus(Post.STATUS_PUBLISHED);
                     post.setThreadsError(null);
                     dbHelper.saveThreadsPublication(threadsRes.postId, threadsRes.postUrl, post.getContentThreads());
@@ -242,9 +251,6 @@ public class PostPublisherWorker extends Worker {
         // --- 5. HOÀN THÀNH XUẤT BẢN & LƯU VẾT ---
         post.setStatus(Post.STATUS_PUBLISHED);
         post.setPublishError(null);
-        if (post.getReachCount() == 0) post.setReachCount(180);
-        if (post.getLikeCount() == 0) post.setLikeCount(28);
-        if (post.getCommentCount() == 0) post.setCommentCount(6);
         dbHelper.updatePost(post);
 
         String mainUrl = post.getThreadsPostUrl();
