@@ -413,8 +413,8 @@ public final class CommentSafetyPolicy {
                 confidence = 0.93;
             }
         } else {
-            // Ambiguous / unrecognized comment -> explicitly low confidence so bot NEVER auto-replies!
-            category = CommentItem.CATEGORY_QUESTION;
+            // Ambiguous / unrecognized comment -> fallback to SUGGESTION with low confidence (< 0.75) so bot NEVER auto-replies!
+            category = CommentItem.CATEGORY_SUGGESTION;
             isFaq = false;
             confidence = 0.50;
         }

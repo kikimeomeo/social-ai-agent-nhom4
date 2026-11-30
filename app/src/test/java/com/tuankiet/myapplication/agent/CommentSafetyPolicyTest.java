@@ -202,4 +202,27 @@ public class CommentSafetyPolicyTest {
         assertEquals(CommentItem.CATEGORY_SUGGESTION, analysis.category);
         assertNotNull(analysis.suggestedReply);
     }
+
+    @Test
+    public void localAnalysis_unrecognizedCommentFallsBackToSuggestionAndBlocksAutoReply() {
+        CommentSafetyPolicy.CommentAnalysis casualFeedback = CommentSafetyPolicy.analyzeCommentLocally(
+                SocialPlatform.THREADS,
+                "5 Xu Hướng AI 2026",
+                "Nội dung bài viết",
+                "@viewer",
+                "tui k thích"
+        );
+        assertEquals(CommentItem.CATEGORY_SUGGESTION, casualFeedback.category);
+        assertFalse(casualFeedback.isFaq);
+        assertTrue(casualFeedback.confidence < CommentSafetyPolicy.MIN_AUTO_REPLY_CONFIDENCE);
+        assertTrue(casualFeedback.negativeFlagged);
+        assertNotNull(casualFeedback.autoReplyBlockedReason);
+
+        CommentItem probe = new CommentItem();
+        probe.setContent("tui k thích");
+        CommentSafetyPolicy.applyAnalysisToComment(probe, casualFeedback);
+        CommentSafetyPolicy.AutoReplyDecision decision = CommentSafetyPolicy.evaluateAutoReply(probe);
+        assertFalse(decision.allowed);
+        assertEquals(CommentSafetyPolicy.CODE_BLOCKED_LOW_CONFIDENCE, decision.reasonCode);
+    }
 }

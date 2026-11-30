@@ -59,6 +59,7 @@ public class InboxFragment extends Fragment {
     private String selectedStatus = InboxFilterHelper.STATUS_ALL;
     private long pendingOpenCommentId = -1L;
     private boolean isBotRunning = false;
+    private boolean requestedNotificationPermInInbox = false;
 
     @Nullable
     @Override
@@ -73,6 +74,13 @@ public class InboxFragment extends Fragment {
         repository = MockDataRepository.getInstance(requireContext());
         prefManager = SecurePreferenceManager.getInstance(requireContext());
         orchestrator = new AIAgentOrchestrator(requireContext());
+
+        // Xin quyền runtime POST_NOTIFICATIONS (Android 13+) khi người dùng mở Tab Inbox nếu chưa cấp
+        if (!requestedNotificationPermInInbox
+                && !com.tuankiet.myapplication.util.NotificationHelper.hasNotificationPermission(requireContext())) {
+            requestedNotificationPermInInbox = true;
+            com.tuankiet.myapplication.util.NotificationHelper.requestNotificationPermissionIfNeeded(requireActivity());
+        }
 
         // Đảm bảo đồng bộ nền định kỳ bằng WorkManager luôn được đăng ký
         CommentSyncWorker.schedulePeriodicSync(requireContext());
@@ -98,10 +106,23 @@ public class InboxFragment extends Fragment {
         if (pendingOpenCommentId <= 0 || binding == null || !isAdded()) {
             return;
         }
-        CommentItem target = repository.getCommentById(pendingOpenCommentId);
+        final long targetId = pendingOpenCommentId;
         pendingOpenCommentId = -1L;
+        CommentItem target = repository.getCommentById(targetId);
         if (target != null) {
-            openReplyBottomSheet(target);
+            if (!InboxFilterHelper.CHANNEL_ALL.equals(selectedChannel)
+                    || !InboxFilterHelper.POST_ALL.equals(selectedPost)
+                    || !InboxFilterHelper.STATUS_ALL.equals(selectedStatus)) {
+                selectedChannel = InboxFilterHelper.CHANNEL_ALL;
+                selectedPost = InboxFilterHelper.POST_ALL;
+                selectedStatus = InboxFilterHelper.STATUS_ALL;
+                applyAllFilters();
+            }
+            binding.rvComments.post(() -> {
+                if (binding != null && isAdded()) {
+                    openReplyBottomSheet(target);
+                }
+            });
         }
     }
 

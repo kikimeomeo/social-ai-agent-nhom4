@@ -818,18 +818,29 @@ public class RealSocialPublisher {
     }
 
     private static void notifyIncomingComment(Context appContext, CommentItem comment, boolean repliedLive) {
+        if (appContext == null || comment == null) {
+            return;
+        }
+        String shortChannel = comment.getPlatform() != null ? comment.getPlatform().getShortName() : "SocialAI";
+        String author = (comment.getAuthorName() != null && !comment.getAuthorName().trim().isEmpty())
+                ? comment.getAuthorName().trim()
+                : "Người dùng";
+        String categoryLabel = CommentItem.getCategoryDisplayName(comment.getCategory());
+        String excerpt = NotificationHelper.buildExcerpt(comment.getContent(), 120);
+
         if (repliedLive) {
             NotificationHelper.showNotification(
                     appContext,
-                    "🤖 [AI Agent] Tự động trả lời (" + comment.getPlatform().getShortName() + ")",
-                    comment.getAuthorName() + ": \"" + comment.getContent() + "\"\n👉 Bot: \"" + comment.getReplyText() + "\"",
+                    "🤖 [AI Agent] Tự động trả lời (" + shortChannel + ")",
+                    author + " [" + categoryLabel + "]: \"" + excerpt + "\"\n👉 Bot: \""
+                            + NotificationHelper.buildExcerpt(comment.getReplyText(), 90) + "\"",
                     comment.getId()
             );
         } else if (CommentSafetyPolicy.shouldShowSafetyAlert(comment)) {
             NotificationHelper.showNotification(
                     appContext,
-                    "🛡️ [Cảnh báo F6] Khóa tự động trả lời (" + comment.getPlatform().getShortName() + ")",
-                    comment.getAuthorName() + ": \"" + comment.getContent() + "\"\n⚠️ "
+                    "🛡️ [Cảnh báo F6] Khóa tự động trả lời (" + shortChannel + ")",
+                    author + " [" + categoryLabel + "]: \"" + excerpt + "\"\n⚠️ "
                             + CommentSafetyPolicy.getSafetyBannerSummary(comment),
                     comment.getId()
             );

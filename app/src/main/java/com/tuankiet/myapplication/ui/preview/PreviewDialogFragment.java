@@ -46,6 +46,7 @@ public class PreviewDialogFragment extends DialogFragment {
     private boolean isAiRewriteBusy = false;
     private boolean isImageBusy = false;
     private String previousTextBeforeRewrite = null;
+    private String baseContentForHookOptions = null;
 
     public static PreviewDialogFragment newInstance(String content) {
         return newInstance(content, SocialPlatform.THREADS);
@@ -185,7 +186,9 @@ public class PreviewDialogFragment extends DialogFragment {
                 saveActiveEditorTextToPost();
                 activePlatform = (tab.getPosition() == 1) ? SocialPlatform.THREADS : SocialPlatform.FACEBOOK;
                 previousTextBeforeRewrite = null;
+                baseContentForHookOptions = null;
                 binding.btnUndoRewrite.setVisibility(View.GONE);
+                binding.layoutHookOptionsPanel.setVisibility(View.GONE);
                 bindActivePlatformUi();
             }
 
@@ -224,6 +227,55 @@ public class PreviewDialogFragment extends DialogFragment {
         isSyncingText = false;
 
         updateCharCounterAndSafety(content);
+    }
+
+    private String resolvePreviewAuthorLabel(SocialPlatform platform) {
+        if (!isAdded()) {
+            return platform == SocialPlatform.THREADS ? "@threads_user (Threads)" : "Facebook Page";
+        }
+        com.tuankiet.myapplication.data.SecurePreferenceManager prefs =
+                com.tuankiet.myapplication.data.SecurePreferenceManager.getInstance(requireContext());
+        java.util.List<com.tuankiet.myapplication.model.SocialAccount> accounts =
+                com.tuankiet.myapplication.data.DatabaseHelper.getInstance(requireContext()).getAllAccounts();
+
+        if (platform == SocialPlatform.THREADS) {
+            String prefUsername = prefs.getThreadsUsername();
+            if (prefUsername != null && !prefUsername.trim().isEmpty()
+                    && !"threads_user".equalsIgnoreCase(prefUsername.trim())) {
+                String handle = prefUsername.trim();
+                if (!handle.startsWith("@")) {
+                    handle = "@" + handle;
+                }
+                return handle + " (Threads)";
+            }
+            for (com.tuankiet.myapplication.model.SocialAccount acc : accounts) {
+                if (acc.getPlatform() == SocialPlatform.THREADS) {
+                    String candidate = (acc.getHandle() != null && !acc.getHandle().trim().isEmpty())
+                            ? acc.getHandle().trim()
+                            : (acc.getAccountName() != null ? acc.getAccountName().trim() : "");
+                    if (!candidate.isEmpty()) {
+                        if (!candidate.startsWith("@")) {
+                            candidate = "@" + candidate;
+                        }
+                        return candidate + " (Threads)";
+                    }
+                }
+            }
+            return "@threads_channel (Threads)";
+        }
+
+        String prefPageName = prefs.getFacebookPageName();
+        if (prefPageName != null && !prefPageName.trim().isEmpty()) {
+            return prefPageName.trim() + " (Facebook Page)";
+        }
+        for (com.tuankiet.myapplication.model.SocialAccount acc : accounts) {
+            if (acc.getPlatform() == SocialPlatform.FACEBOOK
+                    && acc.getAccountName() != null
+                    && !acc.getAccountName().trim().isEmpty()) {
+                return acc.getAccountName().trim() + " (Facebook Page)";
+            }
+        }
+        return "Facebook Page";
     }
 
     private void bindImagePreview() {
@@ -282,16 +334,36 @@ public class PreviewDialogFragment extends DialogFragment {
         if (safety.hasWarning && safety.warningMessage != null) {
             binding.cardPreviewSafetyWarning.setVisibility(View.VISIBLE);
             binding.tvPreviewSafetyWarning.setText(safety.warningMessage);
+            if (safety.isHighRisk()) {
+                int redBg = ContextCompat.getColor(requireContext(), R.color.status_red_bg);
+                int redAccent = ContextCompat.getColor(requireContext(), R.color.status_red);
+                binding.cardPreviewSafetyWarning.setCardBackgroundColor(redBg);
+                binding.cardPreviewSafetyWarning.setStrokeColor(redAccent);
+                binding.ivPreviewSafetyIcon.setColorFilter(redAccent);
+                binding.tvPreviewSafetyWarning.setTextColor(Color.parseColor("#9F1239"));
+            } else {
+                int amberBg = ContextCompat.getColor(requireContext(), R.color.status_amber_bg);
+                int amberAccent = ContextCompat.getColor(requireContext(), R.color.status_amber);
+                binding.cardPreviewSafetyWarning.setCardBackgroundColor(amberBg);
+                binding.cardPreviewSafetyWarning.setStrokeColor(amberAccent);
+                binding.ivPreviewSafetyIcon.setColorFilter(amberAccent);
+                binding.tvPreviewSafetyWarning.setTextColor(Color.parseColor("#92400E"));
+            }
         } else {
             binding.cardPreviewSafetyWarning.setVisibility(View.GONE);
         }
     }
 
-    // Kết nối API LLM thật cho 3 nút viết lại: Ngắn hơn, Trang trọng hơn, Đổi Hook mở đầu
+    // Kết nối API LLM thật cho công cụ viết lại (Ngắn hơn, Trang trọng hơn) & Gợi ý 3 phương án Hook (#49)
     private void setupAIRewriteButtons() {
         binding.btnShorten.setOnClickListener(v -> triggerRealAiRewrite(PostReviewPolicy.REWRITE_SHORTER));
         binding.btnFormal.setOnClickListener(v -> triggerRealAiRewrite(PostReviewPolicy.REWRITE_FORMAL));
-        binding.btnChangeHook.setOnClickListener(v -> triggerRealAiRewrite(PostReviewPolicy.REWRITE_HOOK));
+        binding.btnChangeHook.setOnClickListener(v -> triggerThreeHookOptions());
+        binding.tvCloseHookOptions.setOnClickListener(v -> {
+            if (binding != null) {
+                binding.layoutHookOptionsPanel.setVisibility(View.GONE);
+            }
+        });
 
         binding.btnUndoRewrite.setOnClickListener(v -> {
             if (previousTextBeforeRewrite != null && binding != null) {
@@ -299,11 +371,123 @@ public class PreviewDialogFragment extends DialogFragment {
                 if (binding.etPostContent.getText() != null) {
                     binding.etPostContent.setSelection(binding.etPostContent.getText().length());
                 }
+                saveTextToPlatform(previousTextBeforeRewrite);
+                updateCharCounterAndSafety(previousTextBeforeRewrite);
                 previousTextBeforeRewrite = null;
                 binding.btnUndoRewrite.setVisibility(View.GONE);
                 Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_previous_content_restored), Toast.LENGTH_SHORT).show();
+                highlightSelectedHookCard(-1);
+                Toast.makeText(getContext(), "↩ Đã khôi phục nội dung trước khi AI chỉnh sửa", Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private void triggerThreeHookOptions() {
+        if (binding == null || isAiRewriteBusy) return;
+
+        final String currentText = binding.etPostContent.getText() != null
+                ? binding.etPostContent.getText().toString()
+                : "";
+        if (currentText.trim().isEmpty()) {
+            Toast.makeText(getContext(), "Nội dung bài viết đang trống!", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        baseContentForHookOptions = currentText;
+        setRewriteLoadingState(true, "AI đang sinh 3 phương án Hook (Gây sốc • Câu hỏi • Số liệu)...");
+
+        orchestrator.generateHookOptions(
+                currentText,
+                workingPost != null ? workingPost.getTopic() : "",
+                activePlatform,
+                workingPost != null ? workingPost.getLanguage() : "Tiếng Việt",
+                new AIAgentOrchestrator.HookOptionsCallback() {
+                    @Override
+                    public void onSuccess(java.util.List<PostReviewPolicy.HookOption> options,
+                                          boolean usedRealLlm,
+                                          String providerName) {
+                        if (!isAdded() || binding == null || options == null || options.size() < 3) return;
+                        setRewriteLoadingState(false, null);
+                        bindHookOptionCards(options, usedRealLlm, providerName);
+                    }
+
+                    @Override
+                    public void onError(String error) {
+                        if (!isAdded() || binding == null) return;
+                        setRewriteLoadingState(false, null);
+                        Toast.makeText(getContext(), "⚠️ " + error, Toast.LENGTH_LONG).show();
+                    }
+                }
+        );
+    }
+
+    private void bindHookOptionCards(java.util.List<PostReviewPolicy.HookOption> options,
+                                     boolean usedRealLlm,
+                                     String providerName) {
+        if (binding == null || options.size() < 3) return;
+
+        final PostReviewPolicy.HookOption optShock = options.get(0);
+        final PostReviewPolicy.HookOption optQuestion = options.get(1);
+        final PostReviewPolicy.HookOption optData = options.get(2);
+
+        binding.tvHookTextShock.setText(optShock.hookText);
+        binding.tvHookTextQuestion.setText(optQuestion.hookText);
+        binding.tvHookTextData.setText(optData.hookText);
+        highlightSelectedHookCard(-1);
+        binding.layoutHookOptionsPanel.setVisibility(View.VISIBLE);
+
+        binding.cardHookOptionShock.setOnClickListener(v -> applySelectedHookOption(0, optShock));
+        binding.cardHookOptionQuestion.setOnClickListener(v -> applySelectedHookOption(1, optQuestion));
+        binding.cardHookOptionData.setOnClickListener(v -> applySelectedHookOption(2, optData));
+
+        String sourceHint = usedRealLlm
+                ? "✨ " + providerName + " đã tạo 3 phương án Hook — chạm vào 1 thẻ để thay thế ngay!"
+                : "✨ Đã tạo 3 phương án Hook (Chế độ Demo) — chạm vào 1 thẻ để thay thế ngay!";
+        Toast.makeText(getContext(), sourceHint, Toast.LENGTH_SHORT).show();
+    }
+
+    private void applySelectedHookOption(int index, PostReviewPolicy.HookOption option) {
+        if (binding == null || option == null) return;
+        String currentEditorText = binding.etPostContent.getText() != null
+                ? binding.etPostContent.getText().toString()
+                : "";
+        if (previousTextBeforeRewrite == null) {
+            previousTextBeforeRewrite = baseContentForHookOptions != null ? baseContentForHookOptions : currentEditorText;
+        }
+        binding.btnUndoRewrite.setVisibility(View.VISIBLE);
+
+        String baseSource = baseContentForHookOptions != null ? baseContentForHookOptions : currentEditorText;
+        String updated = PostReviewPolicy.applyHookToPost(baseSource, option.hookText, activePlatform);
+
+        binding.etPostContent.setText(updated);
+        if (binding.etPostContent.getText() != null) {
+            binding.etPostContent.setSelection(binding.etPostContent.getText().length());
+        }
+        saveTextToPlatform(updated);
+        updateCharCounterAndSafety(updated);
+        highlightSelectedHookCard(index);
+
+        Toast.makeText(getContext(), "✅ Đã áp dụng Hook (" + option.styleLabel + ")", Toast.LENGTH_SHORT).show();
+    }
+
+    private void highlightSelectedHookCard(int selectedIndex) {
+        if (binding == null || !isAdded()) return;
+        int defaultBg = ContextCompat.getColor(requireContext(), R.color.card_bg);
+        int activeBg = ContextCompat.getColor(requireContext(), R.color.bg_soft_fill);
+        int defaultStroke = ContextCompat.getColor(requireContext(), R.color.card_stroke);
+        int activeStroke = ContextCompat.getColor(requireContext(), R.color.primary);
+
+        com.google.android.material.card.MaterialCardView[] cards = {
+                binding.cardHookOptionShock,
+                binding.cardHookOptionQuestion,
+                binding.cardHookOptionData
+        };
+        for (int i = 0; i < cards.length; i++) {
+            boolean active = (i == selectedIndex);
+            cards[i].setCardBackgroundColor(active ? activeBg : defaultBg);
+            cards[i].setStrokeColor(active ? activeStroke : defaultStroke);
+            cards[i].setStrokeWidth(active ? 3 : 2);
+        }
     }
 
     private void triggerRealAiRewrite(String instructionType) {
