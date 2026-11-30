@@ -77,22 +77,23 @@ public class VisualImageService {
 
         // Khi người dùng bấm "Đổi ảnh khác" ở các lượt lẻ (1, 3, 5...), ưu tiên ảnh chụp thật từ Wikimedia trước để đa dạng phong cách
         boolean preferRealPhotoFirst = (variantIndex % 2 == 1);
+        String styledPrompt = buildChannelStyledPrompt(spec.aiPrompt, platform);
 
         if (preferRealPhotoFirst) {
-            String realPhotoUri = tryFetchWikimediaPhoto(context, fastClient, spec.searchKeywords, variantIndex);
+            String realPhotoUri = tryFetchWikimediaPhoto(context, fastClient, spec.searchKeywords, platform, variantIndex);
             if (!realPhotoUri.isEmpty()) {
                 return new ImageResult(realPhotoUri, "Ảnh thực tế: " + spec.searchKeywords, false);
             }
-            String aiImageUri = tryFetchPollinationsImage(context, fastClient, spec.aiPrompt, variantIndex);
+            String aiImageUri = tryFetchPollinationsImage(context, fastClient, styledPrompt, platform, variantIndex);
             if (!aiImageUri.isEmpty()) {
-                return new ImageResult(aiImageUri, "AI Visual: " + spec.aiPrompt, false);
+                return new ImageResult(aiImageUri, "AI Visual: " + styledPrompt, false);
             }
         } else {
-            String aiImageUri = tryFetchPollinationsImage(context, fastClient, spec.aiPrompt, variantIndex);
+            String aiImageUri = tryFetchPollinationsImage(context, fastClient, styledPrompt, platform, variantIndex);
             if (!aiImageUri.isEmpty()) {
-                return new ImageResult(aiImageUri, "AI Visual: " + spec.aiPrompt, false);
+                return new ImageResult(aiImageUri, "AI Visual: " + styledPrompt, false);
             }
-            String realPhotoUri = tryFetchWikimediaPhoto(context, fastClient, spec.searchKeywords, variantIndex);
+            String realPhotoUri = tryFetchWikimediaPhoto(context, fastClient, spec.searchKeywords, platform, variantIndex);
             if (!realPhotoUri.isEmpty()) {
                 return new ImageResult(realPhotoUri, "Ảnh thực tế: " + spec.searchKeywords, false);
             }
@@ -205,12 +206,41 @@ public class VisualImageService {
         return "modern technology innovation";
     }
 
-    private static String tryFetchPollinationsImage(Context context, OkHttpClient client, String prompt, int variantIndex) {
+    /**
+     * Trả về kích thước ảnh chuẩn theo từng kênh:
+     * - Threads: 1024x1024 (tỷ lệ 1:1)
+     * - Facebook Page / mặc định: 1200x675 (tỷ lệ 16:9)
+     */
+    public static int[] resolveImageDimensions(String platform) {
+        boolean isThreads = platform != null && platform.toLowerCase(Locale.ROOT).contains("thread");
+        return isThreads ? new int[]{1024, 1024} : new int[]{1200, 675};
+    }
+
+    /**
+     * Bổ sung phong cách và khung hình phù hợp cho từng kênh mạng xã hội.
+     */
+    public static String buildChannelStyledPrompt(String basePrompt, String platform) {
+        String clean = basePrompt != null ? basePrompt.trim() : "";
+        if (clean.isEmpty()) {
+            clean = "minimalist modern technology editorial photography, no text, no watermark";
+        }
+        boolean isThreads = platform != null && platform.toLowerCase(Locale.ROOT).contains("thread");
+        String styleHint = isThreads
+                ? "1:1 square minimalist composition, bold focal subject, clean negative space"
+                : "16:9 widescreen editorial cover composition, balanced depth and lighting";
+        if (clean.toLowerCase(Locale.ROOT).contains(isThreads ? "1:1" : "16:9")) {
+            return clean;
+        }
+        return clean + ", " + styleHint;
+    }
+
+    private static String tryFetchPollinationsImage(Context context, OkHttpClient client, String prompt, String platform, int variantIndex) {
         try {
             String encodedPrompt = URLEncoder.encode(prompt, StandardCharsets.UTF_8.name());
+            int[] dims = resolveImageDimensions(platform);
             int seed = 2048 + (Math.abs(variantIndex) * 193);
             String url = "https://image.pollinations.ai/prompt/" + encodedPrompt
-                    + "?width=1200&height=675&nologo=true&seed=" + seed;
+                    + "?width=" + dims[0] + "&height=" + dims[1] + "&nologo=true&seed=" + seed;
 
             Request request = new Request.Builder()
                     .url(url)
@@ -238,12 +268,14 @@ public class VisualImageService {
         }
     }
 
-    private static String tryFetchWikimediaPhoto(Context context, OkHttpClient client, String keywords, int variantIndex) {
+    private static String tryFetchWikimediaPhoto(Context context, OkHttpClient client, String keywords, String platform, int variantIndex) {
         try {
+            int[] targetDims = resolveImageDimensions(platform);
+            boolean preferSquare = targetDims[0] == targetDims[1];
             String encodedSearch = URLEncoder.encode("filetype:bitmap " + keywords, StandardCharsets.UTF_8.name());
             String apiUrl = "https://commons.wikimedia.org/w/api.php?action=query&generator=search"
                     + "&gsrnamespace=6&gsrsearch=" + encodedSearch
-                    + "&gsrlimit=10&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=1200&format=json";
+                    + "&gsrlimit=10&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=" + targetDims[0] + "&format=json";
 
             Request apiRequest = new Request.Builder()
                     .url(apiUrl)
@@ -287,7 +319,10 @@ public class VisualImageService {
 
                     int tw = info.optInt("thumbwidth", 0);
                     int th = info.optInt("thumbheight", 0);
-                    if (tw >= th && tw >= 600) {
+                    boolean matchesTargetRatio = preferSquare
+                            ? (tw >= 500 && th >= 500 && Math.abs(tw - th) <= Math.max(tw, th) * 0.35)
+                            : (tw >= th && tw >= 600);
+                    if (matchesTargetRatio) {
                         candidateUrls.add(thumbUrl);
                     } else {
                         fallbackUrls.add(thumbUrl);
