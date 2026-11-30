@@ -65,6 +65,12 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
+            public void onUnverified(SocialPlatform platform, String message) {
+                if (homeFragment.isAdded()) homeFragment.loadData();
+                if (settingsFragment.isAdded()) settingsFragment.loadSettings();
+            }
+
+            @Override
             public void onError(String errorMessage) {
                 Toast.makeText(MainActivity.this, errorMessage, Toast.LENGTH_LONG).show();
                 if (homeFragment.isAdded()) homeFragment.loadData();
