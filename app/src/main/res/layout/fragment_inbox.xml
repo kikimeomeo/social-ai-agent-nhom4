@@ -31,7 +31,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Hộp thư Inbox"
+                    android:text="@string/ui_inbox"
                     android:textColor="@color/text_primary"
                     android:textSize="19sp"
                     android:textStyle="bold" />
@@ -47,7 +47,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
-                    android:text="Đồng bộ nền định kỳ 15p • WorkManager"
+                    android:text="@string/sync_status_auto"
                     android:textColor="@color/text_muted"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -62,7 +62,7 @@
                 android:focusable="true"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="6dp"
-                android:text="↻ Làm mới"
+                android:text="@string/ui_refresh_2"
                 android:textColor="@color/primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -91,7 +91,7 @@
                     android:background="@drawable/bg_soft_pill"
                     android:backgroundTint="@color/primary"
                     android:gravity="center"
-                    android:text="Tất cả"
+                    android:text="@string/filter_status_all"
                     android:textColor="@color/white"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -138,7 +138,7 @@
                 android:background="@drawable/bg_soft_pill"
                 android:backgroundTint="@color/card_bg"
                 android:gravity="center"
-                android:text="Tất cả"
+                android:text="@string/filter_status_all"
                 android:textColor="@color/primary_dark"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
@@ -149,7 +149,7 @@
                 android:layout_height="26dp"
                 android:layout_weight="1.1"
                 android:gravity="center"
-                android:text="Chưa trả lời"
+                android:text="@string/filter_status_unanswered"
                 android:textColor="@color/text_muted"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
@@ -160,7 +160,7 @@
                 android:layout_height="26dp"
                 android:layout_weight="1.0"
                 android:gravity="center"
-                android:text="Đã trả lời"
+                android:text="@string/filter_status_answered"
                 android:textColor="@color/text_muted"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
@@ -182,7 +182,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Bài viết: "
+                android:text="@string/ui_post"
                 android:textColor="@color/primary_dark"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -194,7 +194,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Tất cả bài viết"
+                android:text="@string/filter_post_all"
                 android:textColor="@color/text_primary"
                 android:textSize="11sp" />
 
@@ -263,7 +263,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Tự động trả lời có kiểm soát"
+                            android:text="@string/ui_controlled_auto_reply"
                             android:textColor="@color/text_primary"
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
@@ -272,7 +272,7 @@
                             android:id="@+id/tvAutoReplyModeHint"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Chỉ Khen ngợi &amp; FAQ • Khóa Tiêu cực, TT cá nhân, chưa chắc"
+                            android:text="@string/ui_praise_and_faqs_only_negative_personal_and_uncertain_content_bloc"
                             android:textColor="@color/text_muted"
                             android:textSize="9.5sp" />
                     </LinearLayout>
@@ -293,7 +293,7 @@
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minHeight="0dp"
-                    android:text="Chạy Bot trả lời có kiểm soát"
+                    android:text="@string/ui_run_controlled_auto_reply"
                     android:textColor="@color/white"
                     android:textSize="11.5sp"
                     android:textStyle="bold"
@@ -346,7 +346,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:paddingHorizontal="4dp"
-                        android:text="Đặt lại lọc"
+                        android:text="@string/ui_reset_filters"
                         android:textColor="@color/primary"
                         android:textSize="10.5sp"
                         android:textStyle="bold"
@@ -384,7 +384,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Không có bình luận phù hợp"
+                                android:text="@string/ui_no_matching_comments"
                                 android:textColor="@color/text_primary"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
@@ -394,7 +394,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:gravity="center"
-                                android:text="Thử thay đổi bộ lọc Kênh / Bài viết / Trạng thái hoặc kéo xuống để đồng bộ mới."
+                                android:text="@string/ui_change_the_channel_post_or_status_filter_or_pull_down_to_sync"
                                 android:textColor="@color/text_muted"
                                 android:textSize="11sp" />
 
@@ -406,7 +406,7 @@
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
                                 android:minHeight="0dp"
-                                android:text="Xem tất cả bình luận"
+                                android:text="@string/ui_view_all_comments"
                                 android:textColor="@color/primary_dark"
                                 android:textSize="11sp"
                                 android:textStyle="bold"

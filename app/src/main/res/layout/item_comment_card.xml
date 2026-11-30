@@ -56,7 +56,7 @@
                 android:backgroundTint="@color/status_green_bg"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="2dp"
-                android:text="Khen ngợi"
+                android:text="@string/badge_praise"
                 android:textColor="@color/status_green"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -99,7 +99,7 @@
                 android:id="@+id/tvReplyStatusBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Chưa trả lời"
+                android:text="@string/filter_status_unanswered"
                 android:textColor="@color/status_amber"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -121,7 +121,7 @@
                 android:ellipsize="end"
                 android:gravity="end"
                 android:maxLines="1"
-                android:text="Chạm để duyệt &amp; trả lời"
+                android:text="@string/ui_tap_to_review_and_reply"
                 android:textColor="@color/primary"
                 android:textSize="10sp" />
         </LinearLayout>

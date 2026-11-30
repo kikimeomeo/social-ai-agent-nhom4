@@ -48,7 +48,7 @@ public class AnalyticsFragment extends Fragment {
     private void loadAnalytics() {
         boolean isOffline = !NetworkUtils.isNetworkAvailable(requireContext());
         if (isOffline && isAdded()) {
-            Toast.makeText(getContext(), "📴 Chế độ Offline: Đang hiển thị dữ liệu lịch sử từ SQLite cục bộ", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_offline_showing_saved_data), Toast.LENGTH_SHORT).show();
         }
 
         AnalyticsData data = repository.getAnalyticsData();

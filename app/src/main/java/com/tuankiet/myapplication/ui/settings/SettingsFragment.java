@@ -55,16 +55,33 @@ public class SettingsFragment extends Fragment {
     }
 
     private void setupSpinners() {
-        String[] models = new String[] {
-            "gemini-3.1-flash-lite",
-            "gemini-2.5-flash-lite",
-            "gemini-2.0-flash",
-            "gemini-1.5-flash",
-            "gpt-4o",
-            "gpt-4o-mini",
-            "anthropic/claude-3.5-sonnet",
-            "deepseek/deepseek-chat"
-        };
+        updateSpinnersForProvider(LLMConfig.PROVIDER_GEMINI);
+    }
+
+    private void updateSpinnersForProvider(String provider) {
+        String[] models;
+        if (LLMConfig.PROVIDER_OPENAI.equalsIgnoreCase(provider)) {
+            models = new String[] {
+                "gpt-4o-mini",
+                "gpt-4o",
+                "gpt-3.5-turbo"
+            };
+        } else if (LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(provider)) {
+            models = new String[] {
+                "openai/gpt-4o-mini",
+                "anthropic/claude-3.5-sonnet",
+                "deepseek/deepseek-chat",
+                "google/gemini-2.0-flash-lite-001"
+            };
+        } else {
+            models = new String[] {
+                "gemini-3.1-flash-lite",
+                "gemini-2.5-flash-lite",
+                "gemini-2.0-flash",
+                "gemini-1.5-flash"
+            };
+        }
+
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
             requireContext(), android.R.layout.simple_spinner_item, models
         );
@@ -112,7 +129,7 @@ public class SettingsFragment extends Fragment {
         setSpinnerSelection(binding.spnModelPost, config.getPostGenerationModel());
         setSpinnerSelection(binding.spnModelComment, config.getCommentClassificationModel());
         setSpinnerSelection(binding.spnModelImage, config.getImagePromptModel());
-        String currentLocale = AppCompatDelegate.getApplicationLocales().toLanguageTags();
+        String currentLocale = getResources().getConfiguration().getLocales().toLanguageTags();
         if (currentLocale.contains("en")) {
             binding.rbEn.setChecked(true);
         } else {
@@ -126,15 +143,19 @@ public class SettingsFragment extends Fragment {
         } else {
             binding.rbGemini.setChecked(true);
         }
+        updateSpinnersForProvider(config.getProvider());
+        setSpinnerSelection(binding.spnModelPost, config.getPostGenerationModel());
+        setSpinnerSelection(binding.spnModelComment, config.getCommentClassificationModel());
+        setSpinnerSelection(binding.spnModelImage, config.getImagePromptModel());
 
         if (config.getApiKey() != null && !config.getApiKey().isEmpty()) {
             binding.etApiKey.setText(config.getApiKey());
             binding.tvApiKeyStatus.setVisibility(View.VISIBLE);
-            binding.tvApiKeyStatus.setText("Trạng thái Key: Đã lưu API Key mã hóa (" + config.getProvider() + ")");
+            binding.tvApiKeyStatus.setText(getString(com.tuankiet.myapplication.R.string.message_key_status_encrypted_api_key_saved) + config.getProvider() + ")");
             binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.status_green));
         } else {
             binding.tvApiKeyStatus.setVisibility(View.VISIBLE);
-            binding.tvApiKeyStatus.setText("Trạng thái Key: Chưa cấu hình API Key");
+            binding.tvApiKeyStatus.setText(getString(com.tuankiet.myapplication.R.string.message_key_status_api_key_not_configured));
             binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.text_secondary));
         }
 
@@ -153,11 +174,11 @@ public class SettingsFragment extends Fragment {
 
     private void updateHelperLinkText() {
         if (binding.rbOpenAI.isChecked()) {
-            binding.tvGetApiKeyLink.setText("🔗 Chưa có Key? Lấy OpenAI API Key tại platform.openai.com ↗");
+            binding.tvGetApiKeyLink.setText(getString(com.tuankiet.myapplication.R.string.message_get_an_openai_api_key_at_platform_openai_com));
         } else if (binding.rbOpenRouter.isChecked()) {
-            binding.tvGetApiKeyLink.setText("🔗 Chưa có Key? Lấy OpenRouter Key tại openrouter.ai ↗");
+            binding.tvGetApiKeyLink.setText(getString(com.tuankiet.myapplication.R.string.message_get_an_openrouter_key_at_openrouter_ai));
         } else {
-            binding.tvGetApiKeyLink.setText("🔗 Chưa có Key? Lấy Google Gemini API Key miễn phí tại Google AI Studio ↗");
+            binding.tvGetApiKeyLink.setText(getString(com.tuankiet.myapplication.R.string.message_get_a_free_gemini_key_from_google_ai_studio));
         }
     }
 
@@ -184,7 +205,10 @@ public class SettingsFragment extends Fragment {
         });
 
         // Provider Selection Listener
-        binding.rgProvider.setOnCheckedChangeListener((group, checkedId) -> updateHelperLinkText());
+        binding.rgProvider.setOnCheckedChangeListener((group, checkedId) -> {
+            updateHelperLinkText();
+            updateSpinnersForProvider(getSelectedProvider());
+        });
 
         // Helper Link Click Listener (Open Browser to Get Key)
         binding.tvGetApiKeyLink.setOnClickListener(v -> {
@@ -198,7 +222,7 @@ public class SettingsFragment extends Fragment {
                 Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                 startActivity(intent);
             } catch (Exception e) {
-                Toast.makeText(getContext(), "Không thể mở trình duyệt!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_unable_to_open_the_browser), Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -211,10 +235,10 @@ public class SettingsFragment extends Fragment {
             String token = binding.etSettingsFbToken.getText() != null ?
                     binding.etSettingsFbToken.getText().toString().trim() : "";
             if (token.isEmpty()) {
-                Toast.makeText(getContext(), "Vui lòng nhập Facebook Page / User Token!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_please_enter_a_facebook_page_or_user_token), Toast.LENGTH_SHORT).show();
                 return;
             }
-            Toast.makeText(getContext(), "Đang xác thực Facebook Token...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_validating_facebook_token), Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).connectFacebookWithToken("", token, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
@@ -235,7 +259,7 @@ public class SettingsFragment extends Fragment {
         });
 
         binding.btnRefreshFbToken.setOnClickListener(v -> {
-            Toast.makeText(getContext(), "Đang kiểm tra kết nối Facebook Page...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_checking_facebook_page_connection), Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).checkAndRefreshTokenIfNeeded(SocialPlatform.FACEBOOK, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
@@ -258,7 +282,7 @@ public class SettingsFragment extends Fragment {
         binding.btnDisconnectFb.setOnClickListener(v -> {
             OAuthManager.getInstance(requireContext()).disconnectChannel(SocialPlatform.FACEBOOK);
             binding.etSettingsFbToken.setText("");
-            Toast.makeText(getContext(), "Đã ngắt kết nối và xoá Facebook Token.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_disconnected_and_removed_the_facebook_token), Toast.LENGTH_SHORT).show();
             refreshAccountDisplay();
         });
 
@@ -271,10 +295,10 @@ public class SettingsFragment extends Fragment {
             String token = binding.etSettingsThreadsToken.getText() != null ?
                     binding.etSettingsThreadsToken.getText().toString().trim() : "";
             if (token.isEmpty()) {
-                Toast.makeText(getContext(), "Vui lòng nhập Threads Token!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_please_enter_a_threads_token), Toast.LENGTH_SHORT).show();
                 return;
             }
-            Toast.makeText(getContext(), "Đang xác thực Threads Token...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_validating_threads_token), Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).connectThreadsWithToken(token, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
@@ -295,7 +319,7 @@ public class SettingsFragment extends Fragment {
         });
 
         binding.btnRefreshThreadsToken.setOnClickListener(v -> {
-            Toast.makeText(getContext(), "Đang gửi yêu cầu làm mới Threads Token qua API...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_refreshing_threads_token), Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).checkAndRefreshTokenIfNeeded(SocialPlatform.THREADS, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
@@ -318,7 +342,7 @@ public class SettingsFragment extends Fragment {
         binding.btnDisconnectThreads.setOnClickListener(v -> {
             OAuthManager.getInstance(requireContext()).disconnectChannel(SocialPlatform.THREADS);
             binding.etSettingsThreadsToken.setText("");
-            Toast.makeText(requireContext(), "Đã ngắt kết nối và xoá Threads Token!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), getString(com.tuankiet.myapplication.R.string.message_disconnected_and_removed_the_threads_token), Toast.LENGTH_SHORT).show();
             refreshAccountDisplay();
         });
 
@@ -327,7 +351,7 @@ public class SettingsFragment extends Fragment {
             prefManager.setDemoMode(isChecked);
             updateApiKeyInputState(isChecked);
             refreshAccountDisplay();
-            String status = isChecked ? "Đã BẬT Chế độ Demo (Không tốn token API)" : "Đã TẮT Chế độ Demo (Sử dụng API Key thực tế)";
+            String status = isChecked ? getString(com.tuankiet.myapplication.R.string.message_demo_mode_enabled_no_api_token_usage) : getString(com.tuankiet.myapplication.R.string.message_demo_mode_disabled_uses_your_api_key);
             Toast.makeText(getContext(), status, Toast.LENGTH_SHORT).show();
         });
 
@@ -338,12 +362,12 @@ public class SettingsFragment extends Fragment {
                     binding.etApiKey.getText().toString().trim() : "";
 
             if (apiKey.isEmpty()) {
-                Toast.makeText(getContext(), "Vui lòng nhập API Key để kiểm tra!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_please_enter_an_api_key_to_check), Toast.LENGTH_SHORT).show();
                 return;
             }
 
             binding.tvApiKeyStatus.setVisibility(View.VISIBLE);
-            binding.tvApiKeyStatus.setText("🔄 Đang gửi request kiểm tra kết nối với " + provider + "...");
+            binding.tvApiKeyStatus.setText(getString(com.tuankiet.myapplication.R.string.message_checking_the_connection_to) + provider + "...");
             binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.primary));
 
             new AIAgentOrchestrator(requireContext()).validateApiKey(provider, apiKey, new AIAgentOrchestrator.ValidationCallback() {
@@ -352,7 +376,7 @@ public class SettingsFragment extends Fragment {
                     if (isAdded()) {
                         binding.tvApiKeyStatus.setText("✅ " + message);
                         binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.status_green));
-                        Toast.makeText(getContext(), "✅ Key hợp lệ!", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_api_key_is_valid), Toast.LENGTH_SHORT).show();
                     }
                 }
 
@@ -361,7 +385,7 @@ public class SettingsFragment extends Fragment {
                     if (isAdded()) {
                         binding.tvApiKeyStatus.setText("⚠️ " + error);
                         binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.status_red));
-                        Toast.makeText(getContext(), "⚠️ Lỗi kết nối Key!", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_api_key_connection_error), Toast.LENGTH_SHORT).show();
                     }
                 }
             });
@@ -381,13 +405,13 @@ public class SettingsFragment extends Fragment {
             prefManager.saveConfig(provider, apiKey, isDemo, modelPost, modelComment, modelImage);
             binding.tvApiKeyStatus.setVisibility(View.VISIBLE);
             if (isDemo) {
-                binding.tvApiKeyStatus.setText("Trạng thái Key: Đang hoạt động ở Chế độ Demo (Giả lập)");
+                binding.tvApiKeyStatus.setText(getString(com.tuankiet.myapplication.R.string.message_key_status_demo_mode));
                 binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.primary));
             } else {
-                binding.tvApiKeyStatus.setText("Trạng thái Key: Đã lưu API Key mã hóa (" + provider + ")");
+                binding.tvApiKeyStatus.setText(getString(com.tuankiet.myapplication.R.string.message_key_status_encrypted_api_key_saved) + provider + ")");
                 binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.status_green));
             }
-            Toast.makeText(getContext(), "💾 Đã lưu cấu hình LLM thành công!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_ai_configuration_saved), Toast.LENGTH_SHORT).show();
         });
 
         // Reset Tokens
@@ -395,7 +419,7 @@ public class SettingsFragment extends Fragment {
             prefManager.resetTokenStats();
             LLMConfig updated = prefManager.getConfig();
             updateTokenMetrics(updated);
-            Toast.makeText(getContext(), "Đã đặt lại bộ đếm token về 0", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_token_statistics_reset_to_zero), Toast.LENGTH_SHORT).show();
         });
     }
 
@@ -406,7 +430,7 @@ public class SettingsFragment extends Fragment {
         for (SocialAccount acc : accounts) {
             if (acc.getPlatform() == SocialPlatform.FACEBOOK) {
                 if (acc.isConnected()) {
-                    binding.tvSettingsFbDesc.setText("● Đã kết nối • " + acc.getAccountName());
+                    binding.tvSettingsFbDesc.setText(getString(com.tuankiet.myapplication.R.string.message_connected) + acc.getAccountName());
                     binding.tvSettingsFbDesc.setTextColor(getResources().getColor(R.color.status_green));
                     String fbToken = prefManager.getFacebookToken();
                     if (fbToken != null && !fbToken.isEmpty() && binding.etSettingsFbToken.getText().toString().isEmpty()) {
@@ -414,22 +438,22 @@ public class SettingsFragment extends Fragment {
                     }
                 } else {
                     String msg = (acc.getStatusMessage() != null && acc.getStatusMessage().contains("hết hạn"))
-                            ? "○ Token hết hạn • Cần kết nối lại"
-                            : "○ Chưa kết nối";
+                            ? getString(com.tuankiet.myapplication.R.string.message_token_expired_reconnect_your_account)
+                            : getString(com.tuankiet.myapplication.R.string.message_not_connected_2);
                     binding.tvSettingsFbDesc.setText(msg);
                     binding.tvSettingsFbDesc.setTextColor(getResources().getColor(
                             msg.contains("hết hạn") ? R.color.status_red : R.color.text_muted));
                 }
             } else if (acc.getPlatform() == SocialPlatform.THREADS) {
                 if (acc.isConnected()) {
-                    binding.tvSettingsThreadsDesc.setText("● Đã kết nối • @" + acc.getAccountName());
+                    binding.tvSettingsThreadsDesc.setText(getString(com.tuankiet.myapplication.R.string.message_connected_2) + acc.getAccountName());
                     binding.tvSettingsThreadsDesc.setTextColor(getResources().getColor(R.color.status_green));
                     String token = prefManager.getThreadsToken();
                     if (token != null && !token.isEmpty() && binding.etSettingsThreadsToken.getText().toString().isEmpty()) {
                         binding.etSettingsThreadsToken.setText(token);
                     }
                 } else {
-                    binding.tvSettingsThreadsDesc.setText("○ Chưa cấu hình");
+                    binding.tvSettingsThreadsDesc.setText(getString(com.tuankiet.myapplication.R.string.message_not_configured));
                     binding.tvSettingsThreadsDesc.setTextColor(getResources().getColor(R.color.text_muted));
                 }
             }

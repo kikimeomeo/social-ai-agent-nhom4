@@ -11,7 +11,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Đăng Bài Lên Facebook Page Thật"
+        android:text="@string/ui_publish_to_facebook_page"
         android:textColor="@color/text_primary"
         android:textSize="18sp"
         android:textStyle="bold" />
@@ -21,7 +21,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:lineSpacingExtra="2dp"
-        android:text="Ứng dụng sẽ gửi HTTP POST trực tiếp đến Meta Graph API để đưa bài viết lên Fanpage của bạn."
+        android:text="@string/ui_publish_this_post_to_your_facebook_page"
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
 
@@ -41,7 +41,7 @@
         android:layout_marginTop="4dp"
         android:background="@drawable/bg_badge_rounded"
         android:backgroundTint="@color/bg_main"
-        android:hint="VD: 104523908123456"
+        android:hint="@string/ui_e_g_104523908123456"
         android:inputType="number"
         android:padding="12dp"
         android:textColor="@color/text_primary"
@@ -63,7 +63,7 @@
         android:layout_marginTop="4dp"
         android:background="@drawable/bg_badge_rounded"
         android:backgroundTint="@color/bg_main"
-        android:hint="Dán token EAAG... của Page"
+        android:hint="@string/ui_paste_the_page_token_eaag"
         android:inputType="textPassword"
         android:padding="12dp"
         android:textColor="@color/text_primary"
@@ -82,7 +82,7 @@
             android:layout_height="48dp"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:text="Đóng"
+            android:text="@string/ui_close"
             android:textColor="@color/text_secondary"
             app:cornerRadius="10dp" />
 
@@ -92,7 +92,7 @@
             android:layout_height="48dp"
             android:layout_marginStart="6dp"
             android:layout_weight="1.2"
-            android:text="Xuất bản lên Page"
+            android:text="@string/ui_publish_to_page"
             android:textColor="@color/white"
             app:backgroundTint="@color/facebook_blue"
             app:cornerRadius="10dp" />

@@ -68,7 +68,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
 
         void bind(Post post) {
             binding.tvTopicTitle.setText(post.getTopic());
-            binding.tvToneBadge.setText(post.getTone() != null ? post.getTone() : "Chuyên gia");
+            binding.tvToneBadge.setText(post.getTone() != null ? post.getTone() : binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.tone_expert));
 
             String snippet = firstNonEmpty(
                     post.getContentFacebook(),
@@ -83,27 +83,27 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             // Status Badge
             String status = post.getStatus();
             if (Post.STATUS_PUBLISHED.equals(status)) {
-                binding.tvStatusBadge.setText("Đã Đăng");
+                binding.tvStatusBadge.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_published));
                 binding.tvStatusBadge.setTextColor(Color.parseColor("#10B981"));
                 binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#ECFDF5"));
             } else if (Post.STATUS_PUBLISHING.equals(status)) {
-                binding.tvStatusBadge.setText("Đang Đăng...");
+                binding.tvStatusBadge.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_publishing_2));
                 binding.tvStatusBadge.setTextColor(Color.parseColor("#0284C7"));
                 binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#E0F2FE"));
             } else if (Post.STATUS_HANDED_OFF.equals(status)) {
-                binding.tvStatusBadge.setText("Đã Bàn Giao");
+                binding.tvStatusBadge.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_handed_off));
                 binding.tvStatusBadge.setTextColor(Color.parseColor("#7C3AED"));
                 binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#F5F3FF"));
             } else if (Post.STATUS_PENDING.equals(status)) {
-                binding.tvStatusBadge.setText("Hàng Đợi (Offline)");
+                binding.tvStatusBadge.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_queued_offline));
                 binding.tvStatusBadge.setTextColor(Color.parseColor("#2563EB"));
                 binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#EFF6FF"));
             } else if (Post.STATUS_DRAFT.equals(status)) {
-                binding.tvStatusBadge.setText("Bản Nháp");
+                binding.tvStatusBadge.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_draft));
                 binding.tvStatusBadge.setTextColor(Color.parseColor("#F59E0B"));
                 binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#FFFBEB"));
             } else {
-                binding.tvStatusBadge.setText("Thất Bại");
+                binding.tvStatusBadge.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_failed));
                 binding.tvStatusBadge.setTextColor(Color.parseColor("#EF4444"));
                 binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#FEF2F2"));
             }
@@ -151,7 +151,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 binding.tvMetrics.setText(String.format(Locale.US, "👁 —  •  👍 %,d  •  💬 %,d  •  ↗ %s  •  ⚡ —",
                         metrics[0], metrics[1], shares));
             } else {
-                binding.tvMetrics.setText("Chưa có số liệu");
+                binding.tvMetrics.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_no_metrics_available_yet));
             }
 
             CharSequence timeStr = DateUtils.getRelativeTimeSpanString(
@@ -175,12 +175,12 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         }
 
         private String formatChannelLabel(String channelStatus) {
-            if (Post.STATUS_PUBLISHED.equals(channelStatus)) return "Đã đăng";
-            if (Post.STATUS_PUBLISHING.equals(channelStatus)) return "Đang đăng";
-            if (Post.STATUS_HANDED_OFF.equals(channelStatus)) return "Đã bàn giao";
-            if (Post.STATUS_PENDING.equals(channelStatus)) return "Chờ mạng";
-            if (Post.STATUS_FAILED.equals(channelStatus)) return "Lỗi";
-            return "Nháp";
+            if (Post.STATUS_PUBLISHED.equals(channelStatus)) return binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_published_2);
+            if (Post.STATUS_PUBLISHING.equals(channelStatus)) return binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_publishing_3);
+            if (Post.STATUS_HANDED_OFF.equals(channelStatus)) return binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_handed_off_2);
+            if (Post.STATUS_PENDING.equals(channelStatus)) return binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_waiting_for_connection);
+            if (Post.STATUS_FAILED.equals(channelStatus)) return binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_error_2);
+            return binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_draft_2);
         }
 
         private boolean isValidHttpUrl(String url) {
@@ -192,7 +192,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                 anchor.getContext().startActivity(intent);
             } catch (Exception e) {
-                Toast.makeText(anchor.getContext(), "Không thể mở liên kết bài viết.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(anchor.getContext(), binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_unable_to_open_the_post_link), Toast.LENGTH_SHORT).show();
             }
         }
     }

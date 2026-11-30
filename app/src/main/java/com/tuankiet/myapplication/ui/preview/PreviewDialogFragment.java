@@ -136,7 +136,7 @@ public class PreviewDialogFragment extends DialogFragment {
         } else {
             workingPost = new Post();
             String initialContent = args != null ? args.getString(ARG_CONTENT, "") : "";
-            workingPost.setTopic("Xem trước bài viết");
+            workingPost.setTopic(getString(com.tuankiet.myapplication.R.string.message_post_preview));
             workingPost.setTone("Chuyên gia");
             workingPost.setLanguage("Tiếng Việt");
             workingPost.setStatus(Post.STATUS_DRAFT);
@@ -206,16 +206,16 @@ public class PreviewDialogFragment extends DialogFragment {
         String content;
         if (activePlatform == SocialPlatform.THREADS) {
             binding.ivPreviewPlatformIcon.setImageResource(R.drawable.ic_threads);
-            binding.tvPreviewAuthorName.setText(resolvePreviewAuthorLabel(SocialPlatform.THREADS));
-            binding.tvPreviewSubInfo.setText("Vừa xong • 🧵 Cuộc trò chuyện mở (Tối đa 500 ký tự)");
+            binding.tvPreviewAuthorName.setText("@aitech_vietnam (Threads)");
+            binding.tvPreviewSubInfo.setText(getString(com.tuankiet.myapplication.R.string.message_just_now_open_conversation_up_to_500_characters));
             content = workingPost.getContentThreads();
             if (content.isEmpty() && !workingPost.getContentFacebook().isEmpty() && !workingPost.isTargetThreads()) {
                 content = workingPost.getContentFacebook();
             }
         } else {
             binding.ivPreviewPlatformIcon.setImageResource(R.drawable.ic_facebook);
-            binding.tvPreviewAuthorName.setText(resolvePreviewAuthorLabel(SocialPlatform.FACEBOOK));
-            binding.tvPreviewSubInfo.setText("Vừa xong • 🌐 Công khai (Tối đa 63,206 ký tự)");
+            binding.tvPreviewAuthorName.setText("AI Tech Vietnam (Facebook Page)");
+            binding.tvPreviewSubInfo.setText(getString(com.tuankiet.myapplication.R.string.message_just_now_public_up_to_63_206_characters));
             content = workingPost.getContentFacebook();
         }
 
@@ -283,8 +283,8 @@ public class PreviewDialogFragment extends DialogFragment {
         String prompt = workingPost.getImagePrompt();
         binding.tvPreviewImagePrompt.setText(
                 prompt != null && !prompt.trim().isEmpty()
-                        ? "Prompt ảnh: " + prompt.trim()
-                        : "Chưa có prompt ảnh — bấm 'Sinh lại ảnh' để Visual Agent tạo ảnh mới."
+                        ? getString(com.tuankiet.myapplication.R.string.message_image_prompt_2) + prompt.trim()
+                        : getString(com.tuankiet.myapplication.R.string.message_no_image_prompt_yet_tap_generate_image_again_to_create_one)
         );
 
         String imageUrl = workingPost.getImageUrl();
@@ -292,7 +292,7 @@ public class PreviewDialogFragment extends DialogFragment {
             binding.tvPreviewImageSource.setText("Visual Agent • Concept #" + (workingPost.getImageVariantIndex() + 1));
             PostIllustrationGenerator.loadIntoImageView(requireContext(), imageUrl, binding.ivPreviewImage, null);
         } else {
-            binding.tvPreviewImageSource.setText("Chưa có ảnh minh họa • Bấm 'Sinh lại ảnh' để tạo");
+            binding.tvPreviewImageSource.setText(getString(com.tuankiet.myapplication.R.string.message_no_illustration_yet_tap_generate_image_again_to_create_one));
             binding.ivPreviewImage.setImageResource(R.drawable.bg_image_placeholder);
         }
     }
@@ -375,6 +375,7 @@ public class PreviewDialogFragment extends DialogFragment {
                 updateCharCounterAndSafety(previousTextBeforeRewrite);
                 previousTextBeforeRewrite = null;
                 binding.btnUndoRewrite.setVisibility(View.GONE);
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_previous_content_restored), Toast.LENGTH_SHORT).show();
                 highlightSelectedHookCard(-1);
                 Toast.makeText(getContext(), "↩ Đã khôi phục nội dung trước khi AI chỉnh sửa", Toast.LENGTH_SHORT).show();
             }
@@ -496,7 +497,7 @@ public class PreviewDialogFragment extends DialogFragment {
                 ? binding.etPostContent.getText().toString()
                 : "";
         if (fullText.trim().isEmpty()) {
-            Toast.makeText(getContext(), "Nội dung bài viết đang trống!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_the_post_is_empty), Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -512,9 +513,9 @@ public class PreviewDialogFragment extends DialogFragment {
 
         String selectedSection = hasPartialSelection ? fullText.substring(selStart, selEnd) : null;
         String actionName = PostReviewPolicy.getInstructionDisplayName(instructionType);
-        String scopeLabel = hasPartialSelection ? "đoạn đã chọn" : "bài viết";
+        String scopeLabel = hasPartialSelection ? getString(com.tuankiet.myapplication.R.string.message_selected_text) : getString(com.tuankiet.myapplication.R.string.message_post_5);
 
-        setRewriteLoadingState(true, "AI đang xử lý \"" + actionName + "\" cho " + scopeLabel + "...");
+        setRewriteLoadingState(true, getString(com.tuankiet.myapplication.R.string.message_ai_is_processing) + actionName + "\" cho " + scopeLabel + "...");
 
         orchestrator.rewriteSection(
                 fullText,
@@ -548,8 +549,8 @@ public class PreviewDialogFragment extends DialogFragment {
                         updateCharCounterAndSafety(finalUpdated);
 
                         String sourceNote = usedRealLlm
-                                ? "✨ " + providerName + " đã áp dụng \"" + actionName + "\"!"
-                                : "✨ Đã áp dụng \"" + actionName + "\" (Chế độ Demo)";
+                                ? "✨ " + providerName + getString(com.tuankiet.myapplication.R.string.message_applied) + actionName + "\"!"
+                                : getString(com.tuankiet.myapplication.R.string.message_applied_2) + actionName + getString(com.tuankiet.myapplication.R.string.message_demo_mode);
                         Toast.makeText(getContext(), sourceNote, Toast.LENGTH_SHORT).show();
                     }
 
@@ -602,7 +603,7 @@ public class PreviewDialogFragment extends DialogFragment {
                             workingPost.setImagePrompt(illustration.imagePrompt);
                             workingPost.setImageVariantIndex(illustration.variantIndex);
 
-                            binding.tvPreviewImagePrompt.setText("Prompt ảnh: " + illustration.imagePrompt);
+                            binding.tvPreviewImagePrompt.setText(getString(com.tuankiet.myapplication.R.string.message_image_prompt) + illustration.imagePrompt);
                             binding.tvPreviewImageSource.setText(illustration.sourceLabel);
 
                             PostIllustrationGenerator.loadIntoImageView(
@@ -617,8 +618,8 @@ public class PreviewDialogFragment extends DialogFragment {
                             );
 
                             String msg = illustration.generatedByRealImageApi
-                                    ? "🎨 Đã sinh ảnh minh họa AI mới thành công!"
-                                    : "🎨 Đã tạo mẫu ảnh minh họa mới (" + illustration.sourceLabel + ")!";
+                                    ? getString(com.tuankiet.myapplication.R.string.message_new_ai_illustration_generated)
+                                    : getString(com.tuankiet.myapplication.R.string.message_new_template_illustration_created) + illustration.sourceLabel + ")!";
                             Toast.makeText(getContext(), msg, Toast.LENGTH_SHORT).show();
                         }
 
@@ -638,7 +639,7 @@ public class PreviewDialogFragment extends DialogFragment {
         if (binding == null) return;
         binding.overlayPreviewImageLoading.setVisibility(loading ? View.VISIBLE : View.GONE);
         binding.btnRegenerateImage.setEnabled(!loading);
-        binding.btnRegenerateImage.setText(loading ? "Đang sinh..." : "🔄 Sinh lại ảnh");
+        binding.btnRegenerateImage.setText(loading ? getString(com.tuankiet.myapplication.R.string.message_generating) : getString(com.tuankiet.myapplication.R.string.ui_generate_image_again));
         binding.btnSave.setEnabled(!loading && !isAiRewriteBusy);
     }
 
@@ -672,11 +673,11 @@ public class PreviewDialogFragment extends DialogFragment {
 
             if (!gate.allowed) {
                 AlertDialog.Builder errDialog = new AlertDialog.Builder(requireContext())
-                        .setTitle("⛔ Chưa đủ điều kiện duyệt đăng")
+                        .setTitle(getString(com.tuankiet.myapplication.R.string.message_post_is_not_ready_for_approval))
                         .setMessage(gate.blockReason)
-                        .setPositiveButton("Quay lại chỉnh sửa", null);
+                        .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_back_to_editing), null);
                 if (PostReviewPolicy.CODE_THREADS_LIMIT_EXCEEDED.equals(gate.code)) {
-                    errDialog.setNeutralButton("✂️ Dùng AI rút gọn ngay", (d, w) -> {
+                    errDialog.setNeutralButton(getString(com.tuankiet.myapplication.R.string.message_shorten_with_ai), (d, w) -> {
                         TabLayout.Tab threadsTab = binding != null ? binding.tabPreviewPlatform.getTabAt(1) : null;
                         if (threadsTab != null && !threadsTab.isSelected()) {
                             threadsTab.select();
@@ -689,7 +690,7 @@ public class PreviewDialogFragment extends DialogFragment {
             }
 
             StringBuilder confirmMsg = new StringBuilder();
-            confirmMsg.append("Bạn xác nhận đã rà soát nội dung & ảnh minh họa và cho phép xuất bản?\n\n");
+            confirmMsg.append(getString(com.tuankiet.myapplication.R.string.message_have_you_reviewed_and_approved_the_content_and_illustration_for_p));
             if (isMultiChannel) {
                 PostReviewPolicy.CharCountResult fbCount = PostReviewPolicy.evaluateCharCount(
                         workingPost.getContentFacebook(), SocialPlatform.FACEBOOK);
@@ -699,13 +700,13 @@ public class PreviewDialogFragment extends DialogFragment {
                 confirmMsg.append("• Threads: ").append(thCount.formattedCounter).append(" ✅\n");
             } else {
                 PostReviewPolicy.CharCountResult countInfo = PostReviewPolicy.evaluateCharCount(activeText, activePlatform);
-                confirmMsg.append("• Kênh duyệt: ").append(activePlatform.getDisplayName()).append("\n");
-                confirmMsg.append("• Độ dài: ").append(countInfo.formattedCounter).append(" ✅\n");
+                confirmMsg.append(getString(com.tuankiet.myapplication.R.string.message_approved_channel)).append(activePlatform.getDisplayName()).append("\n");
+                confirmMsg.append(getString(com.tuankiet.myapplication.R.string.message_length)).append(countInfo.formattedCounter).append(" ✅\n");
             }
-            confirmMsg.append("• Ảnh minh họa: ")
+            confirmMsg.append(getString(com.tuankiet.myapplication.R.string.message_illustration))
                     .append(workingPost.getImageUrl() != null && !workingPost.getImageUrl().isEmpty()
-                            ? "Đã sẵn sàng (Concept #" + (workingPost.getImageVariantIndex() + 1) + ")"
-                            : "Chưa đính kèm ảnh")
+                            ? getString(com.tuankiet.myapplication.R.string.message_ready_concept) + (workingPost.getImageVariantIndex() + 1) + ")"
+                            : getString(com.tuankiet.myapplication.R.string.message_no_image_attached))
                     .append("\n");
 
             if (gate.hasSafetyWarning && gate.safetyWarningMessage != null) {
@@ -713,16 +714,16 @@ public class PreviewDialogFragment extends DialogFragment {
             }
 
             new AlertDialog.Builder(requireContext())
-                    .setTitle("🛡️ Xác nhận duyệt bài (Human-in-the-loop)")
+                    .setTitle(getString(com.tuankiet.myapplication.R.string.message_confirm_post_approval))
                     .setMessage(confirmMsg.toString())
-                    .setNegativeButton("Xem lại", null)
-                    .setPositiveButton("✅ Xác nhận duyệt", (d, w) -> {
+                    .setNegativeButton(getString(com.tuankiet.myapplication.R.string.message_review_again), null)
+                    .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_confirm_approval), (d, w) -> {
                         workingPost.setUserApproved(true);
                         if (actionListener != null) {
                             actionListener.onPostUpdated(workingPost);
                             actionListener.onApprovedForPublish(workingPost, activePlatform);
                         } else {
-                            Toast.makeText(getContext(), "✅ Đã duyệt & lưu nội dung bài viết!", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_post_approved_and_saved), Toast.LENGTH_SHORT).show();
                         }
                         dismiss();
                     })

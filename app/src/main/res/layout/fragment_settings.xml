@@ -19,7 +19,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Cài đặt"
+            android:text="@string/nav_settings"
             android:textColor="@color/text_primary"
             android:textSize="19sp"
             android:textStyle="bold" />
@@ -61,7 +61,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Ngôn ngữ ứng dụng (App Language)"
+                        android:text="@string/ui_app_language"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -79,7 +79,7 @@
                             android:layout_height="32dp"
                             android:layout_weight="1"
                             android:checked="true"
-                            android:text="Tiếng Việt (VI)"
+                            android:text="@string/ui_ti_ng_vi_t_vi"
                             android:textColor="@color/text_primary"
                             android:textSize="11sp" />
 
@@ -110,7 +110,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Quản lý tài khoản MXH"
+                        android:text="@string/ui_social_accounts"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -143,7 +143,7 @@
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
                                 android:maxLines="1"
-                                android:text="● Đã kết nối • AI Tech Vietnam"
+                                android:text="@string/ui_connected_ai_tech_vietnam"
                                 android:textColor="@color/status_green"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -153,7 +153,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Đăng bài • Đọc/trả lời comment • Mention • Số liệu F7"
+                                android:text="@string/ui_publish_read_and_reply_to_comments_growth_analytics"
                                 android:textColor="@color/text_muted"
                                 android:textSize="9sp" />
                         </LinearLayout>
@@ -186,7 +186,7 @@
                         android:layout_height="36dp"
                         android:layout_marginTop="6dp"
                         android:background="@drawable/bg_soft_input"
-                        android:hint="Dán Facebook Page / User Access Token..."
+                        android:hint="@string/ui_paste_facebook_page_user_access_token"
                         android:inputType="textPassword"
                         android:paddingHorizontal="12dp"
                         android:textColor="@color/text_primary"
@@ -208,7 +208,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Lưu Token"
+                            android:text="@string/ui_save_token"
                             android:textColor="@color/white"
                             android:textSize="10sp"
                             android:textStyle="bold"
@@ -224,7 +224,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Làm mới"
+                            android:text="@string/ui_refresh"
                             android:textColor="@color/primary_dark"
                             android:textSize="10sp"
                             android:textStyle="bold"
@@ -241,7 +241,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Ngắt kết nối"
+                            android:text="@string/ui_disconnect"
                             android:textColor="@color/status_red"
                             android:textSize="10sp"
                             android:textStyle="bold"
@@ -291,7 +291,7 @@
                                 android:id="@+id/tvSettingsThreadsDesc"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Chưa cấu hình"
+                                android:text="@string/ui_not_configured"
                                 android:textColor="@color/text_muted"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -301,7 +301,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Đăng bài v1.0 • Đọc/trả lời replies • Mention • Lấy permalink"
+                                android:text="@string/ui_publish_read_and_reply_mentions_post_links"
                                 android:textColor="@color/text_muted"
                                 android:textSize="9sp" />
                         </LinearLayout>
@@ -328,7 +328,7 @@
                         android:layout_height="36dp"
                         android:layout_marginTop="6dp"
                         android:background="@drawable/bg_soft_input"
-                        android:hint="Dán Threads Access Token..."
+                        android:hint="@string/ui_paste_threads_access_token"
                         android:inputType="textPassword"
                         android:paddingHorizontal="12dp"
                         android:textColor="@color/text_primary"
@@ -350,7 +350,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Lưu Token"
+                            android:text="@string/ui_save_token"
                             android:textColor="@color/white"
                             android:textSize="10sp"
                             android:textStyle="bold"
@@ -366,7 +366,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Làm mới"
+                            android:text="@string/ui_refresh"
                             android:textColor="@color/primary_dark"
                             android:textSize="10sp"
                             android:textStyle="bold"
@@ -383,7 +383,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Ngắt kết nối"
+                            android:text="@string/ui_disconnect"
                             android:textColor="@color/primary_dark"
                             android:textSize="10sp"
                             android:textStyle="bold"
@@ -418,7 +418,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Chế độ Demo"
+                            android:text="@string/ui_demo_mode"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -519,7 +519,7 @@
                         android:ellipsize="end"
                         android:focusable="true"
                         android:maxLines="1"
-                        android:text="Lấy API Key miễn phí tại Google AI Studio ↗"
+                        android:text="@string/ui_get_a_free_api_key_from_google_ai_studio"
                         android:textColor="@color/primary"
                         android:textSize="10sp" />
 
@@ -533,7 +533,7 @@
                         android:maxLines="1"
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="5dp"
-                        android:text="Trạng thái Key: Chưa kết nối"
+                        android:text="@string/ui_key_status_not_connected"
                         android:textColor="@color/text_secondary"
                         android:textSize="10sp"
                         android:visibility="gone" />
@@ -554,7 +554,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Kiểm tra Key"
+                            android:text="@string/ui_check_key"
                             android:textColor="@color/primary_dark"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -571,7 +571,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Lưu API Key"
+                            android:text="@string/ui_save_api_key"
                             android:textColor="@color/white"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -599,7 +599,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Hôm nay:"
+                                android:text="@string/ui_today"
                                 android:textColor="@color/text_muted"
                                 android:textSize="11sp" />
                             <TextView
@@ -620,7 +620,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Tháng này:"
+                                android:text="@string/ui_this_month"
                                 android:textColor="@color/text_muted"
                                 android:textSize="11sp" />
                             <TextView
@@ -642,7 +642,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Tổng tích lũy:"
+                                android:text="@string/ui_all_time"
                                 android:textColor="@color/text_muted"
                                 android:textSize="11sp" />
                             <TextView
@@ -684,7 +684,7 @@
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
                             android:paddingHorizontal="8dp"
-                            android:text="Đặt lại thống kê"
+                            android:text="@string/ui_reset_statistics"
                             android:textColor="@color/status_red"
                             android:textSize="11sp"
                             android:textStyle="bold" />
@@ -708,7 +708,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Cấu hình Model theo tác vụ"
+                        android:text="@string/ui_models_for_each_task"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -718,7 +718,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Model viết bài đăng (Post Gen):"
+                        android:text="@string/ui_post_generation_model"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                     <Spinner
@@ -734,7 +734,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Model phân loại &amp; trả lời bình luận:"
+                        android:text="@string/ui_comment_classification_and_reply_model"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                     <Spinner
@@ -750,7 +750,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Model sinh mô tả ảnh (Image Prompt):"
+                        android:text="@string/ui_image_description_model"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                     <Spinner

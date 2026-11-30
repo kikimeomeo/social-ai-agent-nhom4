@@ -82,23 +82,23 @@ public class ChannelDetailDialogFragment extends DialogFragment {
         if (platform == SocialPlatform.FACEBOOK) {
             binding.ivDetailPlatformIcon.setImageResource(R.drawable.ic_facebook);
             binding.tvDetailAccountName.setText(target != null ? target.getAccountName() : "Facebook Page");
-            binding.tvDetailHandle.setText(target != null ? target.getHandle() : "Chưa liên kết Page ID");
-            binding.tvCapPublish.setText("✅ Đăng bài Facebook Page tự động qua Meta Graph API v19.0");
-            binding.tvCapComments.setText("✅ Đọc bình luận & theo dõi Mention trên Page (pages_read_engagement)");
-            binding.tvCapReplies.setText("✅ AI Agent tự động trả lời có kiểm soát (pages_manage_posts)");
-            binding.tvCapAnalytics.setText("✅ Theo dõi số liệu Reach, Likes, Shares và Biểu đồ tăng trưởng (F7)");
+            binding.tvDetailHandle.setText(target != null ? target.getHandle() : getString(com.tuankiet.myapplication.R.string.message_no_page_id_connected));
+            binding.tvCapPublish.setText(getString(com.tuankiet.myapplication.R.string.message_publish_to_facebook_page));
+            binding.tvCapComments.setText(getString(com.tuankiet.myapplication.R.string.message_read_page_comments_and_mentions));
+            binding.tvCapReplies.setText(getString(com.tuankiet.myapplication.R.string.message_controlled_ai_replies));
+            binding.tvCapAnalytics.setText(getString(com.tuankiet.myapplication.R.string.message_track_reach_likes_shares_and_growth));
         } else {
             binding.ivDetailPlatformIcon.setImageResource(R.drawable.ic_threads);
             binding.tvDetailAccountName.setText(target != null ? target.getAccountName() : "Meta Threads");
-            binding.tvDetailHandle.setText(target != null ? target.getHandle() : "Chưa liên kết @username");
-            binding.tvCapPublish.setText("✅ Đăng bài Threads Container 2 bước chính thức (Official API v1.0)");
-            binding.tvCapComments.setText("✅ Đọc replies & Mention tự động (threads_read_replies)");
-            binding.tvCapReplies.setText("✅ AI Agent tự động trả lời có kiểm soát & chặn tiêu cực (F6)");
-            binding.tvCapAnalytics.setText("✅ Lấy permalink bài viết gốc và đo lường số liệu tương tác");
+            binding.tvDetailHandle.setText(target != null ? target.getHandle() : getString(com.tuankiet.myapplication.R.string.message_no_username_connected));
+            binding.tvCapPublish.setText(getString(com.tuankiet.myapplication.R.string.message_publish_to_threads));
+            binding.tvCapComments.setText(getString(com.tuankiet.myapplication.R.string.message_read_replies_and_mentions));
+            binding.tvCapReplies.setText(getString(com.tuankiet.myapplication.R.string.message_controlled_ai_replies_with_negative_content_blocked));
+            binding.tvCapAnalytics.setText(getString(com.tuankiet.myapplication.R.string.message_get_original_post_links_and_engagement_metrics));
         }
 
         boolean isConnected = target != null && target.isConnected();
-        binding.tvDetailStatusBadge.setText(isConnected ? "● Đã kết nối" : "○ Chưa kết nối");
+        binding.tvDetailStatusBadge.setText(isConnected ? getString(com.tuankiet.myapplication.R.string.ui_connected) : getString(com.tuankiet.myapplication.R.string.message_not_connected));
         binding.tvDetailStatusBadge.setTextColor(getResources().getColor(isConnected ? R.color.status_green : R.color.text_muted));
         binding.tvDetailStatusBadge.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
                 isConnected ? 0xFFE6F4EA : 0xFFF1F5F9
@@ -106,13 +106,13 @@ public class ChannelDetailDialogFragment extends DialogFragment {
 
         String statusMsg = (target != null && target.getStatusMessage() != null)
                 ? target.getStatusMessage()
-                : (isConnected ? "Đang kết nối qua OAuth 2.0 Token" : "Chưa cấu hình kết nối");
+                : (isConnected ? getString(com.tuankiet.myapplication.R.string.message_account_connected) : getString(com.tuankiet.myapplication.R.string.message_connection_not_configured));
         binding.tvDetailStatusMessage.setText(statusMsg);
     }
 
     private void setupListeners() {
         binding.btnDetailRefreshToken.setOnClickListener(v -> {
-            Toast.makeText(getContext(), "Đang gửi yêu cầu làm mới Token...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_refreshing_token), Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).checkAndRefreshTokenIfNeeded(platform, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform p, String message) {
@@ -139,7 +139,7 @@ public class ChannelDetailDialogFragment extends DialogFragment {
 
         binding.btnDetailDisconnect.setOnClickListener(v -> {
             OAuthManager.getInstance(requireContext()).disconnectChannel(platform);
-            Toast.makeText(getContext(), "Đã ngắt kết nối và xoá token của " + platform.getDisplayName(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_disconnected_and_removed_the_token_for) + platform.getDisplayName(), Toast.LENGTH_SHORT).show();
             loadAccountData();
         });
 
