@@ -1,6 +1,9 @@
 package com.tuankiet.myapplication.ui.analytics;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +28,8 @@ public class AnalyticsFragment extends Fragment {
 
     private FragmentAnalyticsBinding binding;
     private MockDataRepository repository;
+    private boolean syncInProgress;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Nullable
     @Override
@@ -37,7 +42,6 @@ public class AnalyticsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         repository = MockDataRepository.getInstance(requireContext());
-        loadAnalytics();
     }
 
     private void loadAnalytics() {
@@ -48,63 +52,35 @@ public class AnalyticsFragment extends Fragment {
 
         AnalyticsData data = repository.getAnalyticsData();
 
-        // Persist at most one snapshot per day
-        DatabaseHelper.getInstance(requireContext()).upsertDailyAnalyticsSnapshot(
-                "ALL", data.getTotalReach(), data.getTotalLikes(), data.getTotalComments(), 0, 1540
-        );
-
-        // Asynchronously fetch real follower count & update snapshot
-        new Thread(() -> {
-            try {
-                SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(requireContext());
-                int fbFollowers = RealSocialPublisher.fetchRealFollowerCountSync(
-                        SocialPlatform.FACEBOOK, prefs.getFacebookToken(), prefs.getFacebookPageId()
-                );
-                int thFollowers = RealSocialPublisher.fetchRealFollowerCountSync(
-                        SocialPlatform.THREADS, prefs.getThreadsToken(), prefs.getThreadsUserId()
-                );
-                int totalFollowers = fbFollowers + thFollowers;
-                if (totalFollowers <= 0) {
-                    totalFollowers = 1540;
-                }
-                DatabaseHelper.getInstance(requireContext()).upsertDailyAnalyticsSnapshot(
-                        "ALL", data.getTotalReach(), data.getTotalLikes(), data.getTotalComments(), 0, totalFollowers
-                );
-            } catch (Exception ignored) {}
-        }).start();
-
         // 0. Overview KPI Cards
-        binding.tvTotalReach.setText(String.format("%,d", data.getTotalReach()));
+        binding.tvTotalReach.setText("—");
         binding.tvTotalLikes.setText(String.format("%,d", data.getTotalLikes()));
         binding.tvTotalComments.setText(String.format("%,d", data.getTotalComments()));
-        binding.tvAvgRate.setText(String.format("%.2f%%", data.getAverageEngagementRate()));
+        binding.tvAvgRate.setText("—");
 
         // 1. Chart Data from SQLite / repository
         List<AnalyticsData.DayMetric> history = DatabaseHelper.getInstance(requireContext()).getAnalyticsHistory();
-        if (history != null && !history.isEmpty()) {
-            binding.customChartView.setData(history);
-        } else if (data.getWeeklyTimeline() != null) {
-            binding.customChartView.setData(data.getWeeklyTimeline());
-        }
+        binding.customChartView.setData(history);
 
         // 1.1 Follower Growth Chart Data (Item 27)
         List<AnalyticsData.DayMetric> followerHistory = DatabaseHelper.getInstance(requireContext()).getFollowerTrendHistory();
+        binding.followerChartView.setData(followerHistory);
+        binding.tvFollowerCountHeader.setText("Chưa đủ dữ liệu người theo dõi");
         if (followerHistory != null && !followerHistory.isEmpty()) {
-            binding.followerChartView.setData(followerHistory);
             AnalyticsData.DayMetric latest = followerHistory.get(followerHistory.size() - 1);
             binding.tvFollowerCountHeader.setText(String.format("%,d người theo dõi", latest.getTotal()));
         }
 
         // 2. Comparison Table
-        binding.tvFbReach.setText(String.format("%,d", data.getFacebookReach()));
+        binding.tvFbReach.setText("—");
         binding.tvFbLikes.setText(String.format("%,d", data.getFacebookLikes()));
         binding.tvFbComments.setText(String.format("%,d", data.getFacebookComments()));
-        binding.tvFbRate.setText(String.format("%.2f%%", data.getFacebookEngagementRate()));
+        binding.tvFbRate.setText("—");
 
-        binding.tvThreadsReach.setText(String.format("%,d", data.getThreadsReach()));
+        binding.tvThreadsReach.setText("—");
         binding.tvThreadsLikes.setText(String.format("%,d", data.getThreadsLikes()));
         binding.tvThreadsComments.setText(String.format("%,d", data.getThreadsComments()));
-        binding.tvThreadsRate.setText(String.format("%.2f%%", data.getThreadsEngagementRate()));
+        binding.tvThreadsRate.setText("—");
 
         // 3. AI Weekly Summary Report
         binding.tvTopPost.setText(data.getTopPerformingPost());
@@ -121,7 +97,47 @@ public class AnalyticsFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        loadAnalytics();
+        if (binding != null) {
+            loadAnalytics();
+            syncFollowers();
+        }
+    }
+
+    private void syncFollowers() {
+        if (syncInProgress || !isAdded()) return;
+        Context appContext = requireContext().getApplicationContext();
+        if (!NetworkUtils.isNetworkAvailable(appContext)) return;
+        syncInProgress = true;
+        new Thread(() -> {
+            try {
+                SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(appContext);
+                DatabaseHelper db = DatabaseHelper.getInstance(appContext);
+                db.recoverPublishedChannelIds();
+                for (DatabaseHelper.ChannelPost post : db.getPublishedChannels()) {
+                    String token = post.platform == SocialPlatform.FACEBOOK
+                            ? prefs.getFacebookToken() : prefs.getThreadsToken();
+                    RealSocialPublisher.PostMetricsResult metrics = RealSocialPublisher.fetchRealPostMetricsSync(
+                            post.externalId, post.platform, token);
+                    if (metrics != null) db.saveChannelMetrics(post, metrics.likes, metrics.comments, metrics.shares);
+                }
+                AnalyticsData data = repository.getAnalyticsData();
+                int facebook = RealSocialPublisher.fetchRealFollowerCountSync(
+                        SocialPlatform.FACEBOOK, prefs.getFacebookToken(), prefs.getFacebookPageId());
+                int threads = RealSocialPublisher.fetchRealFollowerCountSync(
+                        SocialPlatform.THREADS, prefs.getThreadsToken(), prefs.getThreadsUserId());
+                if (facebook >= 0) db.upsertDailyAnalyticsSnapshot("FACEBOOK", data.getFacebookReach(),
+                        data.getFacebookLikes(), data.getFacebookComments(), 0, facebook);
+                if (threads >= 0) db.upsertDailyAnalyticsSnapshot("THREADS", data.getThreadsReach(),
+                        data.getThreadsLikes(), data.getThreadsComments(), 0, threads);
+            } catch (RuntimeException e) {
+                android.util.Log.e("AnalyticsFragment", "Follower sync failed", e);
+            } finally {
+                mainHandler.post(() -> {
+                    syncInProgress = false;
+                    if (isAdded() && binding != null) loadAnalytics();
+                });
+            }
+        }).start();
     }
 
     @Override

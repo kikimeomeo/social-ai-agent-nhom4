@@ -1388,7 +1388,7 @@ public class RealSocialPublisher {
 
     public static PostMetricsResult fetchRealPostMetricsSync(String postId, SocialPlatform platform, String accessToken) {
         if (accessToken == null || accessToken.trim().isEmpty() || postId == null || postId.trim().isEmpty()) {
-            return new PostMetricsResult(0, 0, 0, 0);
+            return null;
         }
         String cleanToken = accessToken.trim();
         String cleanPostId = postId.trim();
@@ -1414,32 +1414,48 @@ public class RealSocialPublisher {
                         if (obj.has("shares") && obj.getAsJsonObject("shares").has("count")) {
                             shares = obj.getAsJsonObject("shares").get("count").getAsInt();
                         }
-                        int reach = likes + comments + shares;
+                        if (!obj.has("likes") || !obj.has("comments")) return null;
+                        int reach = -1;
                         return new PostMetricsResult(reach, likes, comments, shares);
                     }
                 }
             } else if (platform == SocialPlatform.THREADS) {
-                String url = "https://graph.threads.net/v1.0/" + Uri.encode(cleanPostId) +
-                        "?fields=id,like_count,reply_count&access_token=" + Uri.encode(cleanToken);
+                String url = "https://graph.threads.net/v1.0/" + Uri.encode(cleanPostId)
+                        + "/insights?metric=likes,replies,shares&access_token=" + Uri.encode(cleanToken);
                 Request req = new Request.Builder().url(url).get().build();
                 try (Response resp = client.newCall(req).execute()) {
                     if (resp.isSuccessful() && resp.body() != null) {
                         JsonObject obj = JsonParser.parseString(resp.body().string()).getAsJsonObject();
-                        int likes = obj.has("like_count") ? obj.get("like_count").getAsInt() : 0;
-                        int comments = obj.has("reply_count") ? obj.get("reply_count").getAsInt() : 0;
-                        int reach = likes + comments;
-                        return new PostMetricsResult(reach, likes, comments, 0);
+                        int likes = insightValue(obj, "likes");
+                        int replies = insightValue(obj, "replies");
+                        int shares = insightValue(obj, "shares");
+                        if (likes >= 0 && replies >= 0) return new PostMetricsResult(-1, likes, replies, shares);
                     }
                 }
             }
         } catch (Exception ignored) {}
 
-        return new PostMetricsResult(0, 0, 0, 0);
+        return null;
+    }
+
+    private static int insightValue(JsonObject response, String name) {
+        if (!response.has("data") || !response.get("data").isJsonArray()) return -1;
+        for (com.google.gson.JsonElement element : response.getAsJsonArray("data")) {
+            JsonObject item = element.getAsJsonObject();
+            if (!item.has("name") || !name.equals(item.get("name").getAsString())) continue;
+            if (item.has("total_value") && item.getAsJsonObject("total_value").has("value"))
+                return item.getAsJsonObject("total_value").get("value").getAsInt();
+            if (item.has("values") && item.getAsJsonArray("values").size() > 0) {
+                JsonObject value = item.getAsJsonArray("values").get(0).getAsJsonObject();
+                if (value.has("value") && !value.get("value").isJsonNull()) return value.get("value").getAsInt();
+            }
+        }
+        return -1;
     }
 
     public static int fetchRealFollowerCountSync(SocialPlatform platform, String accessToken, String pageOrUserId) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
-            return 0;
+            return -1;
         }
         String cleanToken = accessToken.trim();
         try {
@@ -1458,19 +1474,18 @@ public class RealSocialPublisher {
                     }
                 }
             } else if (platform == SocialPlatform.THREADS) {
-                String url = "https://graph.threads.net/v1.0/me?fields=id,username,followers_count&access_token=" + Uri.encode(cleanToken);
+                String target = pageOrUserId != null && !pageOrUserId.trim().isEmpty() ? pageOrUserId.trim() : "me";
+                String url = "https://graph.threads.net/v1.0/" + Uri.encode(target)
+                        + "/threads_insights?metric=followers_count&access_token=" + Uri.encode(cleanToken);
                 Request req = new Request.Builder().url(url).get().build();
                 try (Response resp = client.newCall(req).execute()) {
                     if (resp.isSuccessful() && resp.body() != null) {
-                        JsonObject obj = JsonParser.parseString(resp.body().string()).getAsJsonObject();
-                        if (obj.has("followers_count")) {
-                            return obj.get("followers_count").getAsInt();
-                        }
+                        return insightValue(JsonParser.parseString(resp.body().string()).getAsJsonObject(), "followers_count");
                     }
                 }
             }
         } catch (Exception ignored) {}
 
-        return 0;
+        return -1;
     }
 }

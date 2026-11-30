@@ -72,7 +72,11 @@ public class CustomAnalyticsChartView extends View {
     }
 
     public void setData(List<AnalyticsData.DayMetric> metrics) {
-        if (metrics == null || metrics.isEmpty()) return;
+        if (metrics == null || metrics.isEmpty()) {
+            this.data = new java.util.ArrayList<>();
+            invalidate();
+            return;
+        }
         this.data = metrics;
         maxVal = 100;
         for (AnalyticsData.DayMetric m : metrics) {

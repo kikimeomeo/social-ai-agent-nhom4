@@ -416,23 +416,11 @@ public class MockDataRepository {
         }
         data.setPendingComments(pendingCount);
 
-        int fbReach = 0, fbLikes = 0, fbComments = 0;
-        int thReach = 0, thLikes = 0, thComments = 0;
-
-        for (Post p : posts) {
-            if (Post.STATUS_PUBLISHED.equals(p.getStatus())) {
-                if (p.isPublishedFacebook() || (p.isTargetFacebook() && p.getFbPostUrl() != null && !p.getFbPostUrl().isEmpty())) {
-                    fbReach += p.getReachCount();
-                    fbLikes += p.getLikeCount();
-                    fbComments += p.getCommentCount();
-                }
-                if (p.isPublishedThreads() || (p.isTargetThreads() && p.getThreadsPostUrl() != null && !p.getThreadsPostUrl().isEmpty())) {
-                    thReach += p.getReachCount();
-                    thLikes += p.getLikeCount();
-                    thComments += p.getCommentCount();
-                }
-            }
-        }
+        int[] facebook = dbHelper.getChannelTotals(SocialPlatform.FACEBOOK);
+        int[] threads = dbHelper.getChannelTotals(SocialPlatform.THREADS);
+        // Reach is unavailable until the platform supplies a reach metric.
+        int fbReach = 0, fbLikes = facebook[0], fbComments = facebook[1];
+        int thReach = 0, thLikes = threads[0], thComments = threads[1];
 
         double fbRate = fbReach > 0 ? ((fbLikes + fbComments) * 100.0 / fbReach) : 0.0;
         double thRate = thReach > 0 ? ((thLikes + thComments) * 100.0 / thReach) : 0.0;
@@ -449,7 +437,7 @@ public class MockDataRepository {
 
         data.setWeeklyEngagement(fbLikes + fbComments + thLikes + thComments);
         data.setTopPerformingPost(dbHelper.getRealTopPerformingPost());
-        data.setWeeklyAiSummary("Hiệu suất tuần này: Tổng Reach Facebook đạt " + fbReach + " và Threads đạt " + thReach + ".");
+        data.setWeeklyAiSummary("Chưa có dữ liệu reach từ nền tảng.");
         data.setNextWeekAdvice("Đề xuất: Duy trì đăng bài đều đặn trên cả hai kênh.");
 
         List<AnalyticsData.DayMetric> timeline = dbHelper.getAnalyticsHistory();

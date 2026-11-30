@@ -139,14 +139,7 @@ public class PostPublisherWorker extends Worker {
                     post.setPublishedFacebook(true);
                     post.setFbPostUrl(fbRes.postUrl);
 
-                    // Fetch real metrics using real fbRes.postId
-                    RealSocialPublisher.PostMetricsResult metrics = RealSocialPublisher.fetchRealPostMetricsSync(
-                            fbRes.postId, SocialPlatform.FACEBOOK, fbToken
-                    );
-                    post.setReachCount(metrics.reach);
-                    post.setLikeCount(metrics.likes);
-                    post.setCommentCount(metrics.comments);
-                    post.setShareCount(metrics.shares);
+                    dbHelper.savePublishedChannel(post.getId(), SocialPlatform.FACEBOOK, fbRes.postId);
 
                     post.setFbChannelStatus(Post.STATUS_PUBLISHED);
                     post.setFbError(null);
@@ -193,13 +186,7 @@ public class PostPublisherWorker extends Worker {
                     post.setPublishedThreads(true);
                     post.setThreadsPostUrl(threadsRes.postUrl);
 
-                    RealSocialPublisher.PostMetricsResult metrics = RealSocialPublisher.fetchRealPostMetricsSync(
-                            threadsRes.postId, SocialPlatform.THREADS, threadsToken
-                    );
-                    post.setReachCount(post.getReachCount() + metrics.reach);
-                    post.setLikeCount(post.getLikeCount() + metrics.likes);
-                    post.setCommentCount(post.getCommentCount() + metrics.comments);
-                    post.setShareCount(post.getShareCount() + metrics.shares);
+                    dbHelper.savePublishedChannel(post.getId(), SocialPlatform.THREADS, threadsRes.postId);
 
                     post.setThreadsChannelStatus(Post.STATUS_PUBLISHED);
                     post.setThreadsError(null);

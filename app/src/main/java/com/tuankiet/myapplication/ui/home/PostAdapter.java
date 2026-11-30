@@ -144,12 +144,14 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 binding.btnOpenThreadsUrl.setOnClickListener(null);
             }
 
-            if (post.getReachCount() > 0) {
-                double rate = post.getReachCount() > 0 ? ((post.getLikeCount() + post.getCommentCount()) * 100.0 / post.getReachCount()) : 0.0;
-                binding.tvMetrics.setText(String.format(Locale.US, "👁 %,d  •  👍 %,d  •  💬 %,d  •  ↗ %,d  •  ⚡ %.1f%%",
-                        post.getReachCount(), post.getLikeCount(), post.getCommentCount(), post.getShareCount(), rate));
+            int[] metrics = com.tuankiet.myapplication.data.DatabaseHelper
+                    .getInstance(binding.getRoot().getContext()).getPostMetrics(post.getId());
+            if (metrics[3] > 0) {
+                String shares = metrics[4] == metrics[3] ? String.format(Locale.US, "%,d", metrics[2]) : "—";
+                binding.tvMetrics.setText(String.format(Locale.US, "👁 —  •  👍 %,d  •  💬 %,d  •  ↗ %s  •  ⚡ —",
+                        metrics[0], metrics[1], shares));
             } else {
-                binding.tvMetrics.setText("Chưa phát hành số liệu");
+                binding.tvMetrics.setText("Chưa có số liệu");
             }
 
             CharSequence timeStr = DateUtils.getRelativeTimeSpanString(
