@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.content.Context;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -107,6 +108,15 @@ public class AnalyticsFragment extends Fragment {
         if (syncInProgress || !isAdded()) return;
         Context appContext = requireContext().getApplicationContext();
         if (!NetworkUtils.isNetworkAvailable(appContext)) return;
+
+        SecurePreferenceManager throttlePrefs = SecurePreferenceManager.getInstance(appContext);
+        long lastSync = throttlePrefs.getLastAnalyticsSyncTime();
+        long now = System.currentTimeMillis();
+        if (now - lastSync < 15 * 60 * 1000L) {
+            return;
+        }
+        throttlePrefs.setLastAnalyticsSyncTime(now);
+
         syncInProgress = true;
         new Thread(() -> {
             try {
@@ -130,7 +140,7 @@ public class AnalyticsFragment extends Fragment {
                 if (threads >= 0) db.upsertDailyAnalyticsSnapshot("THREADS", data.getThreadsReach(),
                         data.getThreadsLikes(), data.getThreadsComments(), 0, threads);
             } catch (RuntimeException e) {
-                android.util.Log.e("AnalyticsFragment", "Follower sync failed", e);
+                Log.e("AnalyticsFragment", "Follower sync failed", e);
             } finally {
                 mainHandler.post(() -> {
                     syncInProgress = false;
