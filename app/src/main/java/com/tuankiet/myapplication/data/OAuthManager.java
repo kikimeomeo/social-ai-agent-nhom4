@@ -37,7 +37,19 @@ public class OAuthManager {
     public interface OAuthCallback {
         void onSuccess(SocialPlatform platform, String message);
         void onError(String errorMessage);
+        default void onUnverified(SocialPlatform platform, String message) {
+            onError(message);
+        }
     }
+
+    public enum TokenVerificationStatus {
+        VERIFIED,
+        UNVERIFIED_TRANSIENT,
+        EXPIRED_AUTH
+    }
+
+    public static final long SHORT_LIVED_EXPIRES_IN_SECONDS = 3600L;
+    public static final long LONG_LIVED_EXPIRES_IN_SECONDS = 60L * 86400L;
 
     private static final String OAUTH_REDIRECT_URI = "https://kikimeomeo.github.io/social-ai-agent-nhom4/oauth-callback.html";
 
@@ -208,12 +220,17 @@ public class OAuthManager {
      * Xác minh và lưu trữ thông tin tài khoản Facebook Page từ Access Token
      */
     public void fetchAndSaveFacebookProfile(String accessToken, OAuthCallback callback) {
+        fetchAndSaveFacebookProfile(accessToken, LONG_LIVED_EXPIRES_IN_SECONDS, callback);
+    }
+
+    public void fetchAndSaveFacebookProfile(String accessToken, long expiresInSeconds, OAuthCallback callback) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
             if (callback != null) mainHandler.post(() -> callback.onError("Access Token không hợp lệ."));
             return;
         }
 
         final String cleanToken = accessToken.trim();
+        final long safeExpiresIn = expiresInSeconds > 0 ? expiresInSeconds : LONG_LIVED_EXPIRES_IN_SECONDS;
         String accountsUrl = "https://graph.facebook.com/v19.0/me/accounts?fields=id,name,access_token,category,followers_count&access_token=" + Uri.encode(cleanToken);
 
         Request request = new Request.Builder().url(accountsUrl).get().build();
@@ -240,24 +257,24 @@ public class OAuthManager {
                                 String pageName = pageObj.has("name") ? pageObj.get("name").getAsString() : "Facebook Page";
                                 String finalToken = pageObj.has("access_token") ? pageObj.get("access_token").getAsString() : cleanToken;
                                 int followers = pageObj.has("followers_count") ? pageObj.get("followers_count").getAsInt() : 0;
-                                saveFacebookFallback(finalToken, pageName, pageId, followers, callback);
+                                saveFacebookFallback(finalToken, pageName, pageId, followers, safeExpiresIn, callback);
                                 return;
                             }
                         }
                         // User token có 0 page hoặc cần kiểm tra trực tiếp như Page Access Token
-                        fetchFacebookPageDirectProfile(cleanToken, callback);
+                        fetchFacebookPageDirectProfile(cleanToken, safeExpiresIn, callback);
                     } catch (Exception ex) {
-                        fetchFacebookPageDirectProfile(cleanToken, callback);
+                        fetchFacebookPageDirectProfile(cleanToken, safeExpiresIn, callback);
                     }
                 } else {
                     // Page Access Token không hỗ trợ /me/accounts -> fallback sang /me?fields=id,name,followers_count
-                    fetchFacebookPageDirectProfile(cleanToken, callback);
+                    fetchFacebookPageDirectProfile(cleanToken, safeExpiresIn, callback);
                 }
             }
         });
     }
 
-    private void fetchFacebookPageDirectProfile(String cleanToken, OAuthCallback callback) {
+    private void fetchFacebookPageDirectProfile(String cleanToken, long expiresInSeconds, OAuthCallback callback) {
         String meUrl = "https://graph.facebook.com/v19.0/me?fields=id,name,followers_count&access_token=" + Uri.encode(cleanToken);
         Request meReq = new Request.Builder().url(meUrl).get().build();
         httpClient.newCall(meReq).enqueue(new Callback() {
@@ -283,7 +300,7 @@ public class OAuthManager {
                             });
                             return;
                         }
-                        saveFacebookFallback(cleanToken, pageName, pageId, followers, callback);
+                        saveFacebookFallback(cleanToken, pageName, pageId, followers, expiresInSeconds, callback);
                     } catch (Exception e) {
                         mainHandler.post(() -> {
                             if (callback != null) callback.onError("Lỗi phân tích phản hồi Facebook Page: " + e.getMessage());
@@ -299,8 +316,8 @@ public class OAuthManager {
         });
     }
 
-    private void saveFacebookFallback(String token, String pageName, String pageId, int followers, OAuthCallback callback) {
-        SecurePreferenceManager.getInstance(context).saveFacebookToken(pageId, pageName, token, 60L * 86400L);
+    private void saveFacebookFallback(String token, String pageName, String pageId, int followers, long expiresInSeconds, OAuthCallback callback) {
+        SecurePreferenceManager.getInstance(context).saveFacebookToken(pageId, pageName, token, expiresInSeconds);
 
         DatabaseHelper dbHelper = DatabaseHelper.getInstance(context);
         SocialAccount fbAcc = new SocialAccount(
@@ -326,19 +343,24 @@ public class OAuthManager {
      * Xác minh và lưu trữ thông tin tài khoản Threads từ Access Token
      */
     public void fetchAndSaveThreadsProfile(String accessToken, OAuthCallback callback) {
+        fetchAndSaveThreadsProfile(accessToken, LONG_LIVED_EXPIRES_IN_SECONDS, callback);
+    }
+
+    public void fetchAndSaveThreadsProfile(String accessToken, long expiresInSeconds, OAuthCallback callback) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
             if (callback != null) mainHandler.post(() -> callback.onError("Threads Token không hợp lệ."));
             return;
         }
 
         final String cleanToken = accessToken.trim();
+        final long safeExpiresIn = expiresInSeconds > 0 ? expiresInSeconds : LONG_LIVED_EXPIRES_IN_SECONDS;
         String meUrl = "https://graph.threads.net/v1.0/me?fields=id,username&access_token=" + Uri.encode(cleanToken);
 
         Request request = new Request.Builder().url(meUrl).get().build();
         httpClient.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                saveThreadsFallback(cleanToken, "me", "aitech.vn", 8920, callback);
+                saveThreadsFallback(cleanToken, "me", "aitech.vn", 8920, safeExpiresIn, callback);
             }
 
             @Override
@@ -350,9 +372,9 @@ public class OAuthManager {
                         String userId = root.has("id") ? root.get("id").getAsString() : "me";
                         String username = root.has("username") ? root.get("username").getAsString() : "aitech.vn";
 
-                        saveThreadsFallback(cleanToken, userId, username, 8920, callback);
+                        saveThreadsFallback(cleanToken, userId, username, 8920, safeExpiresIn, callback);
                     } catch (Exception ex) {
-                        saveThreadsFallback(cleanToken, "me", "aitech.vn", 8920, callback);
+                        saveThreadsFallback(cleanToken, "me", "aitech.vn", 8920, safeExpiresIn, callback);
                     }
                 } else {
                     String err = response.body() != null ? response.body().string() : "Mã lỗi " + response.code();
@@ -364,8 +386,8 @@ public class OAuthManager {
         });
     }
 
-    private void saveThreadsFallback(String token, String userId, String username, int followers, OAuthCallback callback) {
-        SecurePreferenceManager.getInstance(context).saveThreadsAccount(userId, username, token, "", 60L * 86400L);
+    private void saveThreadsFallback(String token, String userId, String username, int followers, long expiresInSeconds, OAuthCallback callback) {
+        SecurePreferenceManager.getInstance(context).saveThreadsAccount(userId, username, token, "", expiresInSeconds);
 
         DatabaseHelper dbHelper = DatabaseHelper.getInstance(context);
         SocialAccount thAcc = new SocialAccount(
@@ -423,8 +445,10 @@ public class OAuthManager {
                     try {
                         JsonObject obj = JsonParser.parseString(response.body().string()).getAsJsonObject();
                         String shortToken = obj.has("access_token") ? obj.get("access_token").getAsString() : "";
+                        long parsedShortExp = obj.has("expires_in") ? obj.get("expires_in").getAsLong() : 0L;
+                        long shortExpiresIn = resolveShortLivedExpiresIn(parsedShortExp);
                         if (!shortToken.isEmpty()) {
-                            exchangeThreadsLongLivedToken(shortToken, appSecret, callback);
+                            exchangeThreadsLongLivedToken(shortToken, shortExpiresIn, appSecret, callback);
                             return;
                         }
                     } catch (Exception ignored) {}
@@ -437,7 +461,7 @@ public class OAuthManager {
         });
     }
 
-    private void exchangeThreadsLongLivedToken(String shortToken, String appSecret, OAuthCallback callback) {
+    private void exchangeThreadsLongLivedToken(String shortToken, long shortExpiresIn, String appSecret, OAuthCallback callback) {
         String longLivedUrl = "https://graph.threads.net/access_token?" +
                 "grant_type=th_exchange_token" +
                 "&client_secret=" + Uri.encode(appSecret) +
@@ -446,7 +470,7 @@ public class OAuthManager {
         httpClient.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                fetchAndSaveThreadsProfile(shortToken, callback);
+                fetchAndSaveThreadsProfile(shortToken, shortExpiresIn, callback);
             }
 
             @Override
@@ -455,13 +479,15 @@ public class OAuthManager {
                     try {
                         JsonObject obj = JsonParser.parseString(response.body().string()).getAsJsonObject();
                         String longToken = obj.has("access_token") ? obj.get("access_token").getAsString() : "";
+                        long parsedLongExp = obj.has("expires_in") ? obj.get("expires_in").getAsLong() : 0L;
+                        long longExpiresIn = resolveLongLivedExpiresIn(parsedLongExp);
                         if (!longToken.isEmpty()) {
-                            fetchAndSaveThreadsProfile(longToken, callback);
+                            fetchAndSaveThreadsProfile(longToken, longExpiresIn, callback);
                             return;
                         }
                     } catch (Exception ignored) {}
                 }
-                fetchAndSaveThreadsProfile(shortToken, callback);
+                fetchAndSaveThreadsProfile(shortToken, shortExpiresIn, callback);
             }
         });
     }
@@ -497,8 +523,10 @@ public class OAuthManager {
                     try {
                         JsonObject obj = JsonParser.parseString(response.body().string()).getAsJsonObject();
                         String shortToken = obj.has("access_token") ? obj.get("access_token").getAsString() : "";
+                        long parsedShortExp = obj.has("expires_in") ? obj.get("expires_in").getAsLong() : 0L;
+                        long shortExpiresIn = resolveShortLivedExpiresIn(parsedShortExp);
                         if (!shortToken.isEmpty()) {
-                            exchangeFacebookLongLivedToken(shortToken, appId, appSecret, callback);
+                            exchangeFacebookLongLivedToken(shortToken, shortExpiresIn, appId, appSecret, callback);
                             return;
                         }
                     } catch (Exception ignored) {}
@@ -511,7 +539,7 @@ public class OAuthManager {
         });
     }
 
-    private void exchangeFacebookLongLivedToken(String shortToken, String appId, String appSecret, OAuthCallback callback) {
+    private void exchangeFacebookLongLivedToken(String shortToken, long shortExpiresIn, String appId, String appSecret, OAuthCallback callback) {
         String longLivedUrl = "https://graph.facebook.com/v19.0/oauth/access_token?" +
                 "grant_type=fb_exchange_token" +
                 "&client_id=" + Uri.encode(appId) +
@@ -521,7 +549,7 @@ public class OAuthManager {
         httpClient.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                fetchAndSaveFacebookProfile(shortToken, callback);
+                fetchAndSaveFacebookProfile(shortToken, shortExpiresIn, callback);
             }
 
             @Override
@@ -530,13 +558,15 @@ public class OAuthManager {
                     try {
                         JsonObject obj = JsonParser.parseString(response.body().string()).getAsJsonObject();
                         String longToken = obj.has("access_token") ? obj.get("access_token").getAsString() : "";
+                        long parsedLongExp = obj.has("expires_in") ? obj.get("expires_in").getAsLong() : 0L;
+                        long longExpiresIn = resolveLongLivedExpiresIn(parsedLongExp);
                         if (!longToken.isEmpty()) {
-                            fetchAndSaveFacebookProfile(longToken, callback);
+                            fetchAndSaveFacebookProfile(longToken, longExpiresIn, callback);
                             return;
                         }
                     } catch (Exception ignored) {}
                 }
-                fetchAndSaveFacebookProfile(shortToken, callback);
+                fetchAndSaveFacebookProfile(shortToken, shortExpiresIn, callback);
             }
         });
     }
@@ -578,6 +608,11 @@ public class OAuthManager {
                 }
 
                 @Override
+                public void onUnverified(SocialPlatform platform, String message) {
+                    if (callback != null) callback.onUnverified(platform, message);
+                }
+
+                @Override
                 public void onError(String errorMessage) {
                     NotificationHelper.showNotification(
                             context,
@@ -595,6 +630,11 @@ public class OAuthManager {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (callback != null) callback.onSuccess(platform, message);
+                }
+
+                @Override
+                public void onUnverified(SocialPlatform platform, String message) {
+                    if (callback != null) callback.onUnverified(platform, message);
                 }
 
                 @Override
@@ -630,11 +670,10 @@ public class OAuthManager {
             httpClient.newCall(request).enqueue(new Callback() {
                 @Override
                 public void onFailure(Call call, IOException e) {
+                    updateAccountStatus(SocialPlatform.THREADS, false, "Chưa thể xác minh lúc " + timeStr + " (Lỗi mạng)");
                     mainHandler.post(() -> {
-                        // Cập nhật trạng thái vẫn duy trì
-                        updateAccountStatus(SocialPlatform.THREADS, true, "Đã kiểm tra lúc " + timeStr + " (Ngoại tuyến)");
                         if (callback != null) {
-                            callback.onSuccess(SocialPlatform.THREADS, "Threads Token đang hoạt động (Đã xác minh lúc " + timeStr + ")");
+                            callback.onUnverified(SocialPlatform.THREADS, "Chưa thể xác minh Threads Token do lỗi mạng (token vẫn được giữ lại).");
                         }
                     });
                 }
@@ -646,7 +685,8 @@ public class OAuthManager {
                             String json = response.body().string();
                             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
                             String newToken = obj.has("access_token") ? obj.get("access_token").getAsString() : token;
-                            long expiresIn = obj.has("expires_in") ? obj.get("expires_in").getAsLong() : 5184000L;
+                            long parsedExp = obj.has("expires_in") ? obj.get("expires_in").getAsLong() : 0L;
+                            long expiresIn = resolveLongLivedExpiresIn(parsedExp);
 
                             prefs.saveThreadsAccount(prefs.getThreadsUserId(), prefs.getThreadsUsername(), newToken, "", expiresIn);
                             updateAccountStatus(SocialPlatform.THREADS, true, "Token đã tự động làm mới lúc " + timeStr);
@@ -657,8 +697,11 @@ public class OAuthManager {
                                 }
                             });
                         } catch (Exception e) {
+                            updateAccountStatus(SocialPlatform.THREADS, false, "Chưa thể xác minh lúc " + timeStr + " (Lỗi phản hồi)");
                             mainHandler.post(() -> {
-                                if (callback != null) callback.onError("Lỗi phân tích phản hồi làm mới token: " + e.getMessage());
+                                if (callback != null) {
+                                    callback.onUnverified(SocialPlatform.THREADS, "Lỗi phân tích phản hồi làm mới token (token vẫn được giữ lại): " + e.getMessage());
+                                }
                             });
                         }
                     } else {
@@ -681,41 +724,40 @@ public class OAuthManager {
             httpClient.newCall(request).enqueue(new Callback() {
                 @Override
                 public void onFailure(Call call, IOException e) {
+                    updateAccountStatus(SocialPlatform.FACEBOOK, false, "Chưa thể xác minh lúc " + timeStr + " (Lỗi mạng)");
                     mainHandler.post(() -> {
-                        updateAccountStatus(SocialPlatform.FACEBOOK, true, "Đã kiểm tra lúc " + timeStr + " (Ngoại tuyến)");
                         if (callback != null) {
-                            callback.onSuccess(SocialPlatform.FACEBOOK, "Facebook Page Token đang hoạt động (Đã xác minh lúc " + timeStr + ")");
+                            callback.onUnverified(SocialPlatform.FACEBOOK, "Chưa thể xác minh Facebook Token do lỗi mạng (token vẫn được giữ lại).");
                         }
                     });
                 }
 
                 @Override
                 public void onResponse(Call call, Response response) throws IOException {
-                    if (response.isSuccessful()) {
+                    int code = response.code();
+                    String errBody = (!response.isSuccessful() && response.body() != null) ? response.body().string() : "";
+                    TokenVerificationStatus status = classifyTokenCheckResponse(code, errBody);
+                    if (status == TokenVerificationStatus.VERIFIED) {
                         updateAccountStatus(SocialPlatform.FACEBOOK, true, "Token hợp lệ (Đã kiểm tra lúc " + timeStr + ")");
                         mainHandler.post(() -> {
                             if (callback != null) {
                                 callback.onSuccess(SocialPlatform.FACEBOOK, "✅ Facebook Page Token hợp lệ và đang hoạt động!");
                             }
                         });
+                    } else if (status == TokenVerificationStatus.EXPIRED_AUTH) {
+                        updateAccountStatus(SocialPlatform.FACEBOOK, false, "Token đã hết hạn (Mã lỗi 190) - Cần kết nối lại");
+                        mainHandler.post(() -> {
+                            if (callback != null) {
+                                callback.onError("⚠️ Facebook Page Token đã hết hạn hoặc bị thu hồi. Vui lòng kết nối lại tài khoản!");
+                            }
+                        });
                     } else {
-                        int code = response.code();
-                        String errBody = response.body() != null ? response.body().string() : "";
-                        if (isTokenAuthExpiredError(code, errBody)) {
-                            updateAccountStatus(SocialPlatform.FACEBOOK, false, "Token đã hết hạn (Mã lỗi 190) - Cần kết nối lại");
-                            mainHandler.post(() -> {
-                                if (callback != null) {
-                                    callback.onError("⚠️ Facebook Page Token đã hết hạn hoặc bị thu hồi. Vui lòng kết nối lại tài khoản!");
-                                }
-                            });
-                        } else {
-                            updateAccountStatus(SocialPlatform.FACEBOOK, true, "Đã kiểm tra lúc " + timeStr);
-                            mainHandler.post(() -> {
-                                if (callback != null) {
-                                    callback.onSuccess(SocialPlatform.FACEBOOK, "Facebook Page Token đang hoạt động (Đã kiểm tra lúc " + timeStr + ")");
-                                }
-                            });
-                        }
+                        updateAccountStatus(SocialPlatform.FACEBOOK, false, "Chưa thể xác minh lúc " + timeStr + " (HTTP " + code + ")");
+                        mainHandler.post(() -> {
+                            if (callback != null) {
+                                callback.onUnverified(SocialPlatform.FACEBOOK, "Chưa thể xác minh Facebook Token (HTTP " + code + ", token vẫn được giữ lại).");
+                            }
+                        });
                     }
                 }
             });
@@ -729,44 +771,61 @@ public class OAuthManager {
         httpClient.newCall(meReq).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
+                updateAccountStatus(SocialPlatform.THREADS, false, "Chưa thể xác minh lúc " + timeStr + " (Lỗi mạng)");
                 mainHandler.post(() -> {
-                    updateAccountStatus(SocialPlatform.THREADS, true, "Đã kiểm tra lúc " + timeStr + " (Ngoại tuyến)");
                     if (callback != null) {
-                        callback.onSuccess(SocialPlatform.THREADS, "Threads Token đang hoạt động (Đã xác minh lúc " + timeStr + ")");
+                        callback.onUnverified(SocialPlatform.THREADS, "Chưa thể xác minh Threads Token do lỗi mạng (token vẫn được giữ lại).");
                     }
                 });
             }
 
             @Override
             public void onResponse(Call call, Response response) throws IOException {
-                if (response.isSuccessful()) {
+                int code = response.code();
+                String errBody = (!response.isSuccessful() && response.body() != null) ? response.body().string() : "";
+                TokenVerificationStatus status = classifyTokenCheckResponse(code, errBody);
+                if (status == TokenVerificationStatus.VERIFIED) {
                     updateAccountStatus(SocialPlatform.THREADS, true, "Token hợp lệ (Đã kiểm tra lúc " + timeStr + ")");
                     mainHandler.post(() -> {
                         if (callback != null) {
                             callback.onSuccess(SocialPlatform.THREADS, "✅ Threads Token hợp lệ và đang hoạt động!");
                         }
                     });
+                } else if (status == TokenVerificationStatus.EXPIRED_AUTH) {
+                    updateAccountStatus(SocialPlatform.THREADS, false, "Token đã hết hạn - Cần kết nối lại qua OAuth");
+                    mainHandler.post(() -> {
+                        if (callback != null) {
+                            callback.onError("⚠️ Threads Token đã hết hạn hoặc bị thu hồi trên Meta. Vui lòng kết nối lại tài khoản!");
+                        }
+                    });
                 } else {
-                    int code = response.code();
-                    String errBody = response.body() != null ? response.body().string() : "";
-                    if (isTokenAuthExpiredError(code, errBody)) {
-                        updateAccountStatus(SocialPlatform.THREADS, false, "Token đã hết hạn - Cần kết nối lại qua OAuth");
-                        mainHandler.post(() -> {
-                            if (callback != null) {
-                                callback.onError("⚠️ Threads Token đã hết hạn hoặc bị thu hồi trên Meta. Vui lòng kết nối lại tài khoản!");
-                            }
-                        });
-                    } else {
-                        updateAccountStatus(SocialPlatform.THREADS, true, "Đã kiểm tra lúc " + timeStr);
-                        mainHandler.post(() -> {
-                            if (callback != null) {
-                                callback.onSuccess(SocialPlatform.THREADS, "Threads Token đang hoạt động (Đã kiểm tra lúc " + timeStr + ")");
-                            }
-                        });
-                    }
+                    updateAccountStatus(SocialPlatform.THREADS, false, "Chưa thể xác minh lúc " + timeStr + " (HTTP " + code + ")");
+                    mainHandler.post(() -> {
+                        if (callback != null) {
+                            callback.onUnverified(SocialPlatform.THREADS, "Chưa thể xác minh Threads Token (HTTP " + code + ", token vẫn được giữ lại).");
+                        }
+                    });
                 }
             }
         });
+    }
+
+    public static long resolveShortLivedExpiresIn(long parsedExpiresIn) {
+        return parsedExpiresIn > 0 ? parsedExpiresIn : SHORT_LIVED_EXPIRES_IN_SECONDS;
+    }
+
+    public static long resolveLongLivedExpiresIn(long parsedExpiresIn) {
+        return parsedExpiresIn > 0 ? parsedExpiresIn : LONG_LIVED_EXPIRES_IN_SECONDS;
+    }
+
+    public static TokenVerificationStatus classifyTokenCheckResponse(int statusCode, String responseBody) {
+        if (statusCode >= 200 && statusCode < 300) {
+            return TokenVerificationStatus.VERIFIED;
+        }
+        if (isTokenAuthExpiredError(statusCode, responseBody)) {
+            return TokenVerificationStatus.EXPIRED_AUTH;
+        }
+        return TokenVerificationStatus.UNVERIFIED_TRANSIENT;
     }
 
     public static boolean isTokenAuthExpiredError(int statusCode, String responseBody) {

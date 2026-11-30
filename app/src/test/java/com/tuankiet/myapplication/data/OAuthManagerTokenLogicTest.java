@@ -1,7 +1,12 @@
 package com.tuankiet.myapplication.data;
 
+import com.tuankiet.myapplication.model.SocialPlatform;
+
 import org.junit.Test;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -20,5 +25,63 @@ public class OAuthManagerTokenLogicTest {
         assertFalse(OAuthManager.isTokenAuthExpiredError(400, "{\"error\":{\"code\":10,\"message\":\"Token cannot be refreshed within 24 hours\"}}"));
         assertFalse(OAuthManager.isTokenAuthExpiredError(500, "Internal Server Error"));
         assertFalse(OAuthManager.isTokenAuthExpiredError(400, null));
+    }
+
+    @Test
+    public void testClassifyTokenCheckResponse_AllCases() {
+        assertEquals(
+                OAuthManager.TokenVerificationStatus.VERIFIED,
+                OAuthManager.classifyTokenCheckResponse(200, "{\"id\":\"123\"}")
+        );
+        // Refresh 400 (non-auth, e.g. token < 24h) -> UNVERIFIED_TRANSIENT
+        assertEquals(
+                OAuthManager.TokenVerificationStatus.UNVERIFIED_TRANSIENT,
+                OAuthManager.classifyTokenCheckResponse(400, "{\"error\":{\"code\":10,\"message\":\"Cannot refresh yet\"}}")
+        );
+        // API 500 -> UNVERIFIED_TRANSIENT
+        assertEquals(
+                OAuthManager.TokenVerificationStatus.UNVERIFIED_TRANSIENT,
+                OAuthManager.classifyTokenCheckResponse(500, "Internal Server Error")
+        );
+        // Real expired token -> EXPIRED_AUTH
+        assertEquals(
+                OAuthManager.TokenVerificationStatus.EXPIRED_AUTH,
+                OAuthManager.classifyTokenCheckResponse(401, "Unauthorized")
+        );
+        assertEquals(
+                OAuthManager.TokenVerificationStatus.EXPIRED_AUTH,
+                OAuthManager.classifyTokenCheckResponse(400, "{\"error\":{\"code\":190,\"message\":\"Session has expired\"}}")
+        );
+    }
+
+    @Test
+    public void testShortLivedVsLongLivedExpiresInResolution() {
+        assertEquals(3600L, OAuthManager.resolveShortLivedExpiresIn(0L));
+        assertEquals(3600L, OAuthManager.resolveShortLivedExpiresIn(-1L));
+        assertEquals(1800L, OAuthManager.resolveShortLivedExpiresIn(1800L));
+
+        assertEquals(60L * 86400L, OAuthManager.resolveLongLivedExpiresIn(0L));
+        assertEquals(5184000L, OAuthManager.resolveLongLivedExpiresIn(5184000L));
+    }
+
+    @Test
+    public void testUnverifiedCallbackDoesNotTriggerOnSuccess() {
+        AtomicBoolean successCalled = new AtomicBoolean(false);
+        AtomicBoolean errorCalled = new AtomicBoolean(false);
+        OAuthManager.OAuthCallback cb = new OAuthManager.OAuthCallback() {
+            @Override
+            public void onSuccess(SocialPlatform platform, String message) {
+                successCalled.set(true);
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                errorCalled.set(true);
+            }
+        };
+
+        cb.onUnverified(SocialPlatform.THREADS, "Network error");
+        assertFalse("Unverified network/API failure must not trigger onSuccess", successCalled.get());
+        assertTrue("Default onUnverified delegates to onError so caller knows it is unverified", errorCalled.get());
     }
 }
