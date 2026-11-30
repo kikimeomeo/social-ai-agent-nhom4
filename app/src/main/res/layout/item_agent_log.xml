@@ -47,7 +47,7 @@
                 android:backgroundTint="@color/status_green_bg"
                 android:paddingHorizontal="6dp"
                 android:paddingVertical="2dp"
-                android:text="Thành công"
+                android:text="@string/ui_success"
                 android:textColor="@color/status_green"
                 android:textSize="9sp"
                 android:textStyle="bold" />
@@ -118,7 +118,7 @@
                 android:id="@+id/tvLogExpandHint"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Chi tiết ▼"
+                android:text="@string/ui_details"
                 android:textColor="@color/primary"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -147,7 +147,7 @@
                     android:id="@+id/tvLogModelDetail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Mô hình AI: gemini-3.1-flash-lite"
+                    android:text="@string/ui_ai_model_gemini_3_1_flash_lite"
                     android:textColor="@color/primary_dark"
                     android:textSize="10sp"
                     android:textStyle="bold" />
@@ -157,7 +157,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Ước tính chi phí theo bảng giá tiêu chuẩn API."
+                    android:text="@string/ui_estimated_cost_based_on_standard_api_pricing"
                     android:textColor="@color/text_secondary"
                     android:textSize="9sp" />
             </LinearLayout>
@@ -166,7 +166,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.05"
-                android:text="PROMPT ĐÃ DÙNG"
+                android:text="@string/ui_prompt"
                 android:textColor="@color/text_muted"
                 android:textSize="9sp"
                 android:textStyle="bold" />
@@ -188,7 +188,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:letterSpacing="0.05"
-                android:text="KẾT QUẢ AI TRẢ VỀ"
+                android:text="@string/ui_ai_output"
                 android:textColor="@color/text_muted"
                 android:textSize="9sp"
                 android:textStyle="bold" />

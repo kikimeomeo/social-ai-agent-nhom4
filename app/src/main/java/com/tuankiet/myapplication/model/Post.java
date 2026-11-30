@@ -14,6 +14,8 @@ public class Post implements Serializable {
     private String topic;
     private String tone;
     private String language = "Tiếng Việt";
+    private String goal = "Tăng tương tác";
+    private String targetAudience = "Dân IT / Tech";
     private String contentFacebook;
     private String contentThreads;
     private String contentLinkedIn;
@@ -36,6 +38,8 @@ public class Post implements Serializable {
     private String idempotencyKey;
     private String fbPostUrl;
     private String threadsPostUrl;
+    private String fbPostId;
+    private String threadsPostId;
     private String publishError;
     private int retryCount;
     private String fbChannelStatus;
@@ -97,6 +101,22 @@ public class Post implements Serializable {
 
     public String getLanguage() {
         return language != null ? language : "Tiếng Việt";
+    }
+
+    public String getGoal() {
+        return goal != null && !goal.trim().isEmpty() ? goal : "Tăng tương tác";
+    }
+
+    public void setGoal(String goal) {
+        this.goal = goal;
+    }
+
+    public String getTargetAudience() {
+        return targetAudience != null && !targetAudience.trim().isEmpty() ? targetAudience : "Dân IT / Tech";
+    }
+
+    public void setTargetAudience(String targetAudience) {
+        this.targetAudience = targetAudience;
     }
 
     public void setLanguage(String language) {
@@ -237,6 +257,22 @@ public class Post implements Serializable {
 
     public void setPublishedLinkedIn(boolean publishedLinkedIn) {
         this.isPublishedLinkedIn = publishedLinkedIn;
+    }
+
+    public String getFbPostId() {
+        return fbPostId;
+    }
+
+    public void setFbPostId(String fbPostId) {
+        this.fbPostId = fbPostId;
+    }
+
+    public String getThreadsPostId() {
+        return threadsPostId;
+    }
+
+    public void setThreadsPostId(String threadsPostId) {
+        this.threadsPostId = threadsPostId;
     }
 
     public String getIdempotencyKey() {

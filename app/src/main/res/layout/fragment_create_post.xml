@@ -31,7 +31,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Tạo bài viết"
+                    android:text="@string/ui_create_post"
                     android:textColor="@color/text_primary"
                     android:textSize="19sp"
                     android:textStyle="bold" />
@@ -52,7 +52,7 @@
                 android:insetBottom="0dp"
                 android:minHeight="0dp"
                 android:paddingHorizontal="10dp"
-                android:text="📜 Nhật ký"
+                android:text="@string/ui_logs"
                 android:textColor="@color/primary_dark"
                 android:textSize="10sp"
                 android:textStyle="bold"
@@ -64,7 +64,7 @@
                 android:id="@+id/tvStepCounter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Bước 1/3"
+                android:text="@string/ui_step_1_3"
                 android:textColor="@color/primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -93,7 +93,7 @@
                     android:background="@drawable/bg_soft_pill"
                     android:backgroundTint="@color/primary"
                     android:gravity="center"
-                    android:text="1. Brief"
+                    android:text="@string/ui_1_brief"
                     android:textColor="@color/white"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -104,7 +104,7 @@
                     android:layout_height="28dp"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:text="2. AI Viết"
+                    android:text="@string/ui_2_ai_writing"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -115,7 +115,7 @@
                     android:layout_height="28dp"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:text="3. Duyệt"
+                    android:text="@string/ui_3_review"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -184,7 +184,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
-                                android:text="Chủ đề bài viết"
+                                android:text="@string/ui_post_topic"
                                 android:textColor="@color/text_primary"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
@@ -268,7 +268,7 @@
                                     android:backgroundTint="@color/bg_soft_fill"
                                     android:paddingHorizontal="10dp"
                                     android:paddingVertical="5dp"
-                                    android:text="+ Tips Mobile"
+                                    android:text="@string/ui_mobile_tips"
                                     android:textColor="@color/primary_dark"
                                     android:textSize="11sp"
                                     android:textStyle="bold" />
@@ -311,7 +311,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
-                                android:text="Giọng văn &amp; Ngôn ngữ"
+                                android:text="@string/ui_tone_and_language"
                                 android:textColor="@color/text_primary"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
@@ -333,7 +333,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:checked="true"
-                                android:text="Chuyên gia"
+                                android:text="@string/tone_expert"
                                 android:textColor="@color/chip_text_selector"
                                 android:textSize="11sp"
                                 app:checkedIconVisible="false"
@@ -350,7 +350,7 @@
                                 style="@style/Widget.Material3.Chip.Filter"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Hài hước"
+                                android:text="@string/tone_humorous"
                                 android:textColor="@color/chip_text_selector"
                                 android:textSize="11sp"
                                 app:checkedIconVisible="false"
@@ -367,7 +367,7 @@
                                 style="@style/Widget.Material3.Chip.Filter"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Thân thiện"
+                                android:text="@string/tone_friendly"
                                 android:textColor="@color/chip_text_selector"
                                 android:textSize="11sp"
                                 app:checkedIconVisible="false"
@@ -425,6 +425,152 @@
                                 app:chipStrokeWidth="0dp"
                                 app:ensureMinTouchTargetSize="false" />
                         </com.google.android.material.chip.ChipGroup>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="@string/brief_goal_label"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupGoal"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            app:chipSpacingHorizontal="6dp"
+                            app:chipSpacingVertical="6dp"
+                            app:selectionRequired="true"
+                            app:singleLine="false"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipGoalEngagement"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="@string/brief_goal_engagement"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipGoalKnowledge"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/brief_goal_knowledge"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipGoalSales"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/brief_goal_sales"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+                        </com.google.android.material.chip.ChipGroup>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/brief_audience_label"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupAudience"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            app:chipSpacingHorizontal="6dp"
+                            app:chipSpacingVertical="6dp"
+                            app:selectionRequired="true"
+                            app:singleLine="false"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipAudienceTech"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="@string/brief_audience_tech"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipAudienceStudents"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/brief_audience_students"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipAudienceBusiness"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/brief_audience_business"
+                                android:textColor="@color/chip_text_selector"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg_selector"
+                                app:chipCornerRadius="20dp"
+                                app:chipEndPadding="10dp"
+                                app:chipMinHeight="28dp"
+                                app:chipStartPadding="10dp"
+                                app:chipStrokeWidth="0dp"
+                                app:ensureMinTouchTargetSize="false" />
+                        </com.google.android.material.chip.ChipGroup>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -462,7 +608,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
-                                android:text="Kênh xuất bản"
+                                android:text="@string/ui_publishing_channels"
                                 android:textColor="@color/text_primary"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
@@ -483,7 +629,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="36dp"
                             android:checked="true"
-                            android:text="Threads (≤ 500 ký tự)"
+                            android:text="@string/ui_threads_up_to_500_characters"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp" />
                     </LinearLayout>
@@ -500,7 +646,7 @@
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minHeight="0dp"
-                    android:text="Bắt đầu tạo bài viết"
+                    android:text="@string/ui_start_generating_post"
                     android:textColor="@color/white"
                     android:textSize="12sp"
                     android:textStyle="bold"
@@ -553,7 +699,7 @@
                                 android:backgroundTint="@color/primary_light"
                                 android:paddingHorizontal="12dp"
                                 android:paddingVertical="4dp"
-                                android:text="Bước 1/6"
+                                android:text="@string/ui_step_1_6"
                                 android:textColor="@color/primary_dark"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
@@ -570,7 +716,7 @@
                                 android:backgroundTint="#EFF6FF"
                                 android:paddingHorizontal="10dp"
                                 android:paddingVertical="4dp"
-                                android:text="⚡ Multi-Agent Streaming"
+                                android:text="@string/ui_ai_writing_progress"
                                 android:textColor="@color/primary"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -584,7 +730,7 @@
                             android:layout_marginTop="8dp"
                             android:singleLine="true"
                             android:ellipsize="end"
-                            android:text="Master Orchestrator"
+                            android:text="@string/ui_ai_coordinator"
                             android:textColor="@color/primary"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -597,7 +743,7 @@
                             android:layout_marginTop="4dp"
                             android:lineSpacingExtra="2dp"
                             android:maxLines="3"
-                            android:text="Đang phân tích brief chiến lược..."
+                            android:text="@string/ui_analyzing_your_brief"
                             android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
                     </LinearLayout>
@@ -643,7 +789,7 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minHeight="0dp"
-                android:text="Huỷ tạo bài viết"
+                android:text="@string/ui_cancel_generation"
                 android:textColor="@color/status_red"
                 android:textSize="12sp"
                 android:textStyle="bold"
@@ -679,7 +825,7 @@
                     android:id="@+id/tvHumanGateStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="🛡️ Chốt chặn an toàn: AI không tự ý đăng — chỉ xuất bản sau khi bạn bấm xác nhận duyệt"
+                    android:text="@string/ui_posts_are_published_only_after_you_confirm_approval"
                     android:textColor="@color/status_green"
                     android:textSize="10.5sp"
                     android:textStyle="bold" />
@@ -777,7 +923,7 @@
                                         android:id="@+id/tvReviewSubInfo"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:text="Vừa xong • Công khai"
+                                        android:text="@string/ui_just_now_public_2"
                                         android:textColor="@color/text_muted"
                                         android:textSize="10sp" />
                                 </LinearLayout>
@@ -791,7 +937,7 @@
                                     android:insetBottom="0dp"
                                     android:minHeight="0dp"
                                     android:paddingHorizontal="6dp"
-                                    android:text="↻ Viết lại kênh"
+                                    android:text="@string/ui_rewrite_channel"
                                     android:textColor="@color/primary"
                                     android:textSize="11sp"
                                     android:textStyle="bold" />
@@ -818,7 +964,7 @@
                                         android:insetBottom="0dp"
                                         android:minHeight="0dp"
                                         android:paddingHorizontal="10dp"
-                                        android:text="✂️ Ngắn hơn"
+                                        android:text="@string/ui_shorter"
                                         android:textColor="@color/primary_dark"
                                         android:textSize="11sp"
                                         android:textStyle="bold"
@@ -835,7 +981,7 @@
                                         android:insetBottom="0dp"
                                         android:minHeight="0dp"
                                         android:paddingHorizontal="10dp"
-                                        android:text="👔 Trang trọng hơn"
+                                        android:text="@string/ui_more_formal"
                                         android:textColor="@color/primary_dark"
                                         android:textSize="11sp"
                                         android:textStyle="bold"
@@ -852,7 +998,7 @@
                                         android:insetBottom="0dp"
                                         android:minHeight="0dp"
                                         android:paddingHorizontal="10dp"
-                                        android:text="🪝 Đổi Hook mở đầu"
+                                        android:text="@string/ui_change_opening_hook"
                                         android:textColor="@color/primary_dark"
                                         android:textSize="11sp"
                                         android:textStyle="bold"
@@ -868,7 +1014,7 @@
                                         android:insetBottom="0dp"
                                         android:minHeight="0dp"
                                         android:paddingHorizontal="10dp"
-                                        android:text="↩ Hoàn tác"
+                                        android:text="@string/ui_undo"
                                         android:textColor="@color/text_secondary"
                                         android:textSize="11sp"
                                         android:textStyle="bold"
@@ -900,7 +1046,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
-                                    android:text="AI đang kết nối LLM để viết lại..."
+                                    android:text="@string/ui_connecting_to_ai_to_rewrite"
                                     android:textColor="@color/primary_dark"
                                     android:textSize="11sp"
                                     android:textStyle="bold" />
@@ -952,7 +1098,7 @@
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
                                         android:layout_marginStart="6dp"
-                                        android:text="Cảnh báo nội dung nhạy cảm."
+                                        android:text="@string/ui_sensitive_content_warning"
                                         android:textColor="#B45309"
                                         android:textSize="11sp" />
                                 </LinearLayout>
@@ -965,7 +1111,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="6dp"
                                 android:gravity="end"
-                                android:text="0 / 63,206 ký tự (Facebook)"
+                                android:text="@string/ui_0_63_206_characters_facebook"
                                 android:textColor="@color/text_secondary"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
@@ -987,7 +1133,7 @@
                                     android:insetBottom="0dp"
                                     android:minHeight="0dp"
                                     android:paddingHorizontal="10dp"
-                                    android:text="🖼️ Thêm ảnh AI"
+                                    android:text="@string/ui_add_ai_image"
                                     android:textColor="@color/primary_dark"
                                     android:textSize="10sp"
                                     android:textStyle="bold"
@@ -1005,7 +1151,7 @@
                                     <TextView
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:text="🎨 Ảnh minh họa bài viết"
+                                        android:text="@string/ui_post_illustration"
                                         android:textColor="@color/text_primary"
                                         android:textSize="12sp"
                                         android:textStyle="bold" />
@@ -1014,7 +1160,7 @@
                                         android:id="@+id/tvImageSourceBadge"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:text="Visual Agent • Đang chờ"
+                                        android:text="@string/ui_image_generation_waiting"
                                         android:textColor="@color/text_muted"
                                         android:textSize="10sp" />
                                 </LinearLayout>
@@ -1039,7 +1185,7 @@
                                         android:id="@+id/ivReviewImagePreview"
                                         android:layout_width="match_parent"
                                         android:layout_height="match_parent"
-                                        android:contentDescription="Ảnh minh họa bài đăng"
+                                        android:contentDescription="@string/ui_post_illustration_2"
                                         android:scaleType="centerCrop"
                                         android:src="@drawable/bg_image_placeholder" />
 
@@ -1062,7 +1208,7 @@
                                             android:layout_width="wrap_content"
                                             android:layout_height="wrap_content"
                                             android:layout_marginTop="6dp"
-                                            android:text="Visual Agent đang sinh ảnh mới..."
+                                            android:text="@string/ui_generating_a_new_image"
                                             android:textColor="@color/white"
                                             android:textSize="11sp"
                                             android:textStyle="bold" />
@@ -1078,7 +1224,7 @@
                                         android:insetBottom="0dp"
                                         android:minHeight="0dp"
                                         android:paddingHorizontal="10dp"
-                                        android:text="✕ Bỏ ảnh"
+                                        android:text="@string/ui_remove_image"
                                         android:textColor="@color/white"
                                         android:textSize="11sp"
                                         android:textStyle="bold"
@@ -1096,7 +1242,7 @@
                                         android:insetBottom="0dp"
                                         android:minHeight="0dp"
                                         android:paddingHorizontal="10dp"
-                                        android:text="🔄 Sinh lại ảnh"
+                                        android:text="@string/ui_generate_image_again"
                                         android:textColor="@color/white"
                                         android:textSize="11sp"
                                         android:textStyle="bold"
@@ -1113,7 +1259,7 @@
                                 android:layout_marginTop="6dp"
                                 android:ellipsize="end"
                                 android:maxLines="2"
-                                android:text="Prompt ảnh: Minimal tech..."
+                                android:text="@string/ui_image_prompt_minimal_tech"
                                 android:textColor="@color/text_muted"
                                 android:textSize="10sp" />
                         </LinearLayout>
@@ -1135,7 +1281,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="✅ Duyệt &amp; Đăng ngay"
+                            android:text="@string/ui_approve_and_publish"
                             android:textColor="@color/white"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -1151,7 +1297,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Lưu nháp"
+                            android:text="@string/ui_save_draft"
                             android:textColor="@color/text_primary"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -1176,7 +1322,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="👁️ Xem trước Preview"
+                            android:text="@string/ui_preview"
                             android:textColor="@color/primary_dark"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -1193,7 +1339,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="Chia sẻ / API thật"
+                            android:text="@string/ui_share_or_publish"
                             android:textColor="@color/primary_dark"
                             android:textSize="11sp"
                             android:textStyle="bold"

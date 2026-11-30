@@ -107,7 +107,7 @@ public class OAuthManager {
             authUrl = "https://threads.net/oauth/authorize?" +
                     "client_id=" + Uri.encode(appId) +
                     "&redirect_uri=" + Uri.encode(OAUTH_REDIRECT_URI) +
-                    "&scope=" + Uri.encode("threads_basic,threads_content_publish,threads_read_replies,threads_manage_replies") +
+                    "&scope=" + Uri.encode("threads_basic,threads_content_publish,threads_read_replies,threads_manage_replies,threads_manage_insights") +
                     "&response_type=" + responseType +
                     "&state=threads";
         }

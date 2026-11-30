@@ -65,12 +65,12 @@ public class AgentLogAdapter extends RecyclerView.Adapter<AgentLogAdapter.LogVie
                 || output.startsWith("❌") || output.startsWith("[LỖI]");
 
         if (isError) {
-            holder.tvLogStatus.setText("Lỗi");
+            holder.tvLogStatus.setText(holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.message_error));
             holder.tvLogStatus.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.status_red));
             holder.tvLogStatus.setBackgroundTintList(ColorStateList.valueOf(
                     ContextCompat.getColor(holder.itemView.getContext(), R.color.status_red_bg)));
         } else {
-            holder.tvLogStatus.setText("Thành công");
+            holder.tvLogStatus.setText(holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.ui_success));
             holder.tvLogStatus.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.status_green));
             holder.tvLogStatus.setBackgroundTintList(ColorStateList.valueOf(
                     ContextCompat.getColor(holder.itemView.getContext(), R.color.status_green_bg)));
@@ -81,21 +81,21 @@ public class AgentLogAdapter extends RecyclerView.Adapter<AgentLogAdapter.LogVie
                 log.getTokensUsed(), log.getCostEstimate(), log.getDurationMs()));
 
         String prompt = (log.getPromptUsed() != null && !log.getPromptUsed().trim().isEmpty())
-                ? log.getPromptUsed() : "(Không có prompt)";
+                ? log.getPromptUsed() : holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.message_no_prompt);
         holder.tvLogPrompt.setText(prompt);
-        holder.tvLogOutput.setText(!output.trim().isEmpty() ? output : "(Không có kết quả)");
+        holder.tvLogOutput.setText(!output.trim().isEmpty() ? output : holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.message_no_result));
 
         String model = (log.getModelName() != null && !log.getModelName().trim().isEmpty())
                 ? log.getModelName() : "gemini-3.1-flash-lite";
         holder.tvLogModel.setText(model);
-        holder.tvLogModelDetail.setText("Mô hình AI: " + model);
+        holder.tvLogModelDetail.setText(holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.message_ai_model) + model);
         holder.tvLogCostRateDetail.setText(String.format(Locale.US,
-                "Tiêu thụ: %,d tokens • Chi phí ước tính: $%.4f USD",
+                holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.message_usage_d_tokens_estimated_cost_4f_usd),
                 log.getTokensUsed(), log.getCostEstimate()));
 
         boolean isExpanded = expandedIds.contains(itemKey);
         holder.layoutLogDetail.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
-        holder.tvLogExpandHint.setText(isExpanded ? "Thu gọn ▲" : "Chi tiết ▼");
+        holder.tvLogExpandHint.setText(isExpanded ? holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.message_collapse) : holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.ui_details));
 
         holder.itemView.setOnClickListener(v -> {
             if (expandedIds.contains(itemKey)) {

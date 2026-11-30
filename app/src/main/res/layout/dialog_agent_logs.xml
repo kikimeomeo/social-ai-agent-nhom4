@@ -36,7 +36,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Nhật ký AI Agent"
+                android:text="@string/ui_ai_agent_logs"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -45,7 +45,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
-                android:text="Minh bạch Prompt, Kết quả, Token &amp; Chi phí"
+                android:text="@string/ui_prompts_results_tokens_and_costs"
                 android:textColor="@color/text_secondary"
                 android:textSize="10sp" />
         </LinearLayout>
@@ -59,7 +59,7 @@
             android:insetBottom="0dp"
             android:minHeight="0dp"
             android:paddingHorizontal="8dp"
-            android:text="Xoá log"
+            android:text="@string/ui_clear_logs"
             android:textColor="@color/status_red"
             android:textSize="10sp"
             android:textStyle="bold" />
@@ -84,7 +84,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Số bước"
+                android:text="@string/ui_steps"
                 android:textColor="@color/text_muted"
                 android:textSize="9sp" />
 
@@ -93,7 +93,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
-                android:text="0 bước"
+                android:text="@string/ui_0_steps"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -111,7 +111,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Tổng Token"
+                android:text="@string/ui_total_tokens"
                 android:textColor="@color/text_muted"
                 android:textSize="9sp" />
 
@@ -138,7 +138,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Chi phí ($)"
+                android:text="@string/ui_cost"
                 android:textColor="@color/text_muted"
                 android:textSize="9sp" />
 
@@ -167,7 +167,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Chưa có nhật ký AI nào"
+            android:text="@string/ui_no_ai_logs_yet"
             android:textColor="@color/text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -177,7 +177,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:gravity="center"
-            android:text="Hãy tạo một bài viết mới để xem chi tiết từng bước Agent."
+            android:text="@string/ui_create_a_post_to_see_the_details_of_each_ai_step"
             android:textColor="@color/text_muted"
             android:textSize="11sp" />
     </LinearLayout>
@@ -200,7 +200,7 @@
         android:insetTop="0dp"
         android:insetBottom="0dp"
         android:minHeight="0dp"
-        android:text="Đóng"
+        android:text="@string/ui_close"
         android:textColor="@color/text_primary"
         android:textSize="11sp"
         android:textStyle="bold"

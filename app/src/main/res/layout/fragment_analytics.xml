@@ -26,7 +26,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Tăng trưởng"
+                android:text="@string/ui_growth"
                 android:textColor="@color/text_primary"
                 android:textSize="19sp"
                 android:textStyle="bold" />
@@ -98,7 +98,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Tổng tiếp cận"
+                                android:text="@string/ui_total_reach"
                                 android:textColor="@color/text_muted"
                                 android:textSize="10sp" />
 
@@ -131,7 +131,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Tổng lượt thích"
+                                android:text="@string/total_likes"
                                 android:textColor="@color/text_muted"
                                 android:textSize="10sp" />
 
@@ -172,7 +172,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Tổng bình luận"
+                                android:text="@string/total_comments"
                                 android:textColor="@color/text_muted"
                                 android:textSize="10sp" />
 
@@ -205,7 +205,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Tỉ lệ tương tác"
+                                android:text="@string/avg_rate"
                                 android:textColor="@color/text_muted"
                                 android:textSize="10sp" />
 
@@ -223,7 +223,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Chart Card -->
+            <!-- Engagement Chart Card -->
             <com.google.android.material.card.MaterialCardView
                 style="@style/SocialCard"
                 android:layout_width="match_parent"
@@ -238,7 +238,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Biểu đồ tăng trưởng (CustomChart)"
+                        android:text="@string/ui_engagement_chart"
                         android:textColor="@color/text_primary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -246,6 +246,52 @@
                     <!-- Custom Analytics Canvas View -->
                     <com.tuankiet.myapplication.ui.custom.CustomAnalyticsChartView
                         android:id="@+id/customChartView"
+                        android:layout_width="match_parent"
+                        android:layout_height="90dp"
+                        android:layout_marginTop="4dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Follower Growth Chart Card (Item 27) -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/SocialCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Thống kê Follower theo thời gian"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvFollowerCountHeader"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/status_green"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            tools:text="0 người theo dõi" />
+                    </LinearLayout>
+
+                    <com.tuankiet.myapplication.ui.custom.CustomAnalyticsChartView
+                        android:id="@+id/followerChartView"
                         android:layout_width="match_parent"
                         android:layout_height="90dp"
                         android:layout_marginTop="4dp" />
@@ -268,7 +314,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="So sánh Facebook Page vs Threads"
+                        android:text="@string/ui_facebook_page_vs_threads"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -399,7 +445,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Top bài viết &amp; Gợi ý tuần tới"
+                    android:text="@string/ui_top_posts_and_recommendations"
                     android:textColor="@color/primary_dark"
                     android:textSize="12sp"
                     android:textStyle="bold" />

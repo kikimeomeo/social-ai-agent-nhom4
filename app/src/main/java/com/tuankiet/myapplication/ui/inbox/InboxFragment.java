@@ -182,7 +182,7 @@ public class InboxFragment extends Fragment {
     private void showPostFilterDialog() {
         List<String> distinctPosts = InboxFilterHelper.extractDistinctPosts(cachedComments, selectedChannel);
         List<String> options = new ArrayList<>();
-        options.add("Tất cả bài viết");
+        options.add(getString(com.tuankiet.myapplication.R.string.filter_post_all));
         options.addAll(distinctPosts);
 
         int checkedIndex = 0;
@@ -197,13 +197,13 @@ public class InboxFragment extends Fragment {
 
         CharSequence[] items = options.toArray(new CharSequence[0]);
         new AlertDialog.Builder(requireContext())
-                .setTitle("Lọc bình luận theo bài viết")
+                .setTitle(getString(com.tuankiet.myapplication.R.string.message_filter_comments_by_post))
                 .setSingleChoiceItems(items, checkedIndex, (dialog, which) -> {
                     selectedPost = (which == 0) ? InboxFilterHelper.POST_ALL : options.get(which);
                     applyAllFilters();
                     dialog.dismiss();
                 })
-                .setNegativeButton("Đóng", null)
+                .setNegativeButton(getString(com.tuankiet.myapplication.R.string.ui_close), null)
                 .show();
     }
 
@@ -221,9 +221,9 @@ public class InboxFragment extends Fragment {
 
         // Update Status Pill visuals + live counts
         int[] statusCounts = InboxFilterHelper.countByStatus(cachedComments, selectedChannel, selectedPost);
-        binding.tabStatusAll.setText("Tất cả (" + statusCounts[0] + ")");
-        binding.tabStatusUnanswered.setText("Chưa trả lời (" + statusCounts[1] + ")");
-        binding.tabStatusAnswered.setText("Đã trả lời (" + statusCounts[2] + ")");
+        binding.tabStatusAll.setText(getString(com.tuankiet.myapplication.R.string.message_all) + statusCounts[0] + ")");
+        binding.tabStatusUnanswered.setText(getString(com.tuankiet.myapplication.R.string.message_unanswered) + statusCounts[1] + ")");
+        binding.tabStatusAnswered.setText(getString(com.tuankiet.myapplication.R.string.message_answered) + statusCounts[2] + ")");
 
         int cardBg = getResources().getColor(R.color.card_bg);
         int primaryDark = getResources().getColor(R.color.primary_dark);
@@ -233,15 +233,15 @@ public class InboxFragment extends Fragment {
 
         // Update Post Filter Pill label
         boolean isSpecificPost = !InboxFilterHelper.POST_ALL.equals(selectedPost);
-        binding.tvSelectedPostFilter.setText(isSpecificPost ? selectedPost : "Tất cả bài viết");
+        binding.tvSelectedPostFilter.setText(isSpecificPost ? selectedPost : getString(com.tuankiet.myapplication.R.string.filter_post_all));
         binding.tvClearPostFilter.setVisibility(isSpecificPost ? View.VISIBLE : View.GONE);
 
         // Summary + Reset link + Empty State
         int shown = adapter.getFilteredCount();
         int riskCount = adapter.getRiskAlertCountInDisplayed();
-        String summaryText = "Hiển thị " + shown + " bình luận";
+        String summaryText = getString(com.tuankiet.myapplication.R.string.message_showing) + shown + getString(com.tuankiet.myapplication.R.string.message_comments);
         if (riskCount > 0) {
-            summaryText += " • " + riskCount + " cảnh báo an toàn";
+            summaryText += " • " + riskCount + getString(com.tuankiet.myapplication.R.string.message_safety_alerts);
         }
         binding.tvFilterSummary.setText(summaryText);
 
@@ -305,8 +305,8 @@ public class InboxFragment extends Fragment {
                         String msg = output.getString(CommentSyncWorker.KEY_STATUS_MESSAGE);
                         if (msg == null || msg.trim().isEmpty()) {
                             msg = (state == WorkInfo.State.SUCCEEDED)
-                                    ? "Đã đồng bộ bình luận thành công!"
-                                    : "Đồng bộ bình luận chưa hoàn tất, vui lòng thử lại.";
+                                    ? getString(com.tuankiet.myapplication.R.string.message_comments_synced)
+                                    : getString(com.tuankiet.myapplication.R.string.message_comment_sync_incomplete_please_try_again);
                         }
                         if (getContext() != null) {
                             Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
@@ -320,9 +320,9 @@ public class InboxFragment extends Fragment {
         long lastSync = prefManager.getLastCommentSyncTime();
         if (lastSync > 0L) {
             String timeStr = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(lastSync));
-            binding.tvSyncStatus.setText("Cập nhật lúc " + timeStr + " • Đồng bộ nền 15p (WorkManager)");
+            binding.tvSyncStatus.setText(getString(com.tuankiet.myapplication.R.string.message_updated_at) + timeStr + getString(com.tuankiet.myapplication.R.string.message_background_sync_every_15_minutes));
         } else {
-            binding.tvSyncStatus.setText("Đồng bộ nền định kỳ 15p • WorkManager");
+            binding.tvSyncStatus.setText(getString(com.tuankiet.myapplication.R.string.message_automatic_sync_every_15_minutes));
         }
     }
 
@@ -338,8 +338,8 @@ public class InboxFragment extends Fragment {
                 Toast.makeText(
                         getContext(),
                         isChecked
-                                ? "Đã BẬT chế độ tự động trả lời có kiểm soát (chỉ Khen ngợi & FAQ)"
-                                : "Đã TẮT tự động trả lời — Mọi bình luận sẽ chờ duyệt thủ công",
+                                ? getString(com.tuankiet.myapplication.R.string.message_auto_reply_enabled_praise_and_faqs_only)
+                                : getString(com.tuankiet.myapplication.R.string.message_auto_reply_disabled_all_comments_require_manual_approval),
                         Toast.LENGTH_SHORT
                 ).show();
             }
@@ -351,8 +351,8 @@ public class InboxFragment extends Fragment {
     private void updateAutoReplyModeVisuals(boolean enabled) {
         if (binding == null) return;
         binding.tvAutoReplyModeHint.setText(enabled
-                ? "BẬT • Chỉ tự trả lời Khen ngợi & FAQ • Khóa Tiêu cực, TT cá nhân, chưa chắc"
-                : "TẮT • Chỉ phân loại AI & soạn gợi ý, không tự gửi trả lời");
+                ? getString(com.tuankiet.myapplication.R.string.message_on_praise_and_faqs_only_negative_personal_and_uncertain_content_b)
+                : getString(com.tuankiet.myapplication.R.string.message_off_ai_classification_and_suggestions_only));
         binding.btnRunControlledAutoReply.setEnabled(enabled && !isBotRunning);
         binding.btnRunControlledAutoReply.setAlpha(enabled && !isBotRunning ? 1.0f : 0.55f);
     }
@@ -367,20 +367,20 @@ public class InboxFragment extends Fragment {
     private void runControlledAutoReplyBatch() {
         if (isBotRunning || binding == null || !isAdded()) return;
         if (!prefManager.isControlledAutoReplyEnabled()) {
-            Toast.makeText(getContext(), "Hãy bật công tắc Tự động trả lời có kiểm soát trước khi chạy Bot.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_enable_controlled_auto_reply_first), Toast.LENGTH_SHORT).show();
             return;
         }
 
         isBotRunning = true;
         binding.btnRunControlledAutoReply.setEnabled(false);
-        binding.btnRunControlledAutoReply.setText("Đang kiểm tra an toàn & phản hồi...");
+        binding.btnRunControlledAutoReply.setText(getString(com.tuankiet.myapplication.R.string.message_checking_safety_and_preparing_replies));
 
         final String threadsToken = prefManager.getThreadsToken();
         final String fbPageToken = prefManager.getFacebookPageToken();
 
         if (backgroundExecutor.isShutdown()) {
             isBotRunning = false;
-            binding.btnRunControlledAutoReply.setText("Chạy Bot trả lời có kiểm soát");
+            binding.btnRunControlledAutoReply.setText(getString(com.tuankiet.myapplication.R.string.ui_run_controlled_auto_reply));
             updateAutoReplyModeVisuals(prefManager.isControlledAutoReplyEnabled());
             return;
         }
@@ -480,33 +480,33 @@ public class InboxFragment extends Fragment {
                 isBotRunning = false;
                 if (binding == null || !isAdded()) return;
 
-                binding.btnRunControlledAutoReply.setText("Chạy Bot trả lời có kiểm soát");
+                binding.btnRunControlledAutoReply.setText(getString(com.tuankiet.myapplication.R.string.ui_run_controlled_auto_reply));
                 updateAutoReplyModeVisuals(prefManager.isControlledAutoReplyEnabled());
                 loadComments();
 
                 StringBuilder report = new StringBuilder();
-                report.append("Tuân thủ nghiêm ngặt quy tắc Tự động trả lời có kiểm soát (F6):\n\n");
-                report.append("✅ Đã tự động trả lời: ").append(totalAuto).append(" bình luận an toàn");
+                report.append(getString(com.tuankiet.myapplication.R.string.message_controlled_auto_reply_results_n_n));
+                report.append(getString(com.tuankiet.myapplication.R.string.message_replied_automatically_2)).append(totalAuto).append(getString(com.tuankiet.myapplication.R.string.message_safe_comments));
                 if (totalAuto > 0) {
-                    report.append(" (").append(fPraise).append(" Khen ngợi, ").append(fFaq).append(" FAQ)");
+                    report.append(" (").append(fPraise).append(getString(com.tuankiet.myapplication.R.string.message_praise)).append(fFaq).append(" FAQ)");
                 }
                 if (fLive > 0) {
-                    report.append("\n   ↳ Đã gửi qua API thật: ").append(fLive);
+                    report.append(getString(com.tuankiet.myapplication.R.string.message_n_sent_to_the_platform)).append(fLive);
                 }
-                report.append("\n\n🛡️ Đã CHẶN tự động để duyệt thủ công:");
-                report.append("\n• Tiêu cực: ").append(fNeg);
-                report.append("\n• Chứa thông tin cá nhân (PII): ").append(fPii);
-                report.append("\n• AI chưa chắc chắn (<75%): ").append(fLowConf);
+                report.append(getString(com.tuankiet.myapplication.R.string.message_n_n_blocked_for_manual_review));
+                report.append(getString(com.tuankiet.myapplication.R.string.message_n_negative)).append(fNeg);
+                report.append(getString(com.tuankiet.myapplication.R.string.message_n_personal_information)).append(fPii);
+                report.append(getString(com.tuankiet.myapplication.R.string.message_n_low_confidence_below_75)).append(fLowConf);
                 report.append("\n• Spam: ").append(fSpam);
-                report.append("\n• Góp ý / Câu hỏi chuyên sâu: ").append(fManual);
+                report.append(getString(com.tuankiet.myapplication.R.string.message_n_feedback_or_detailed_questions)).append(fManual);
                 if (fApiFail > 0) {
-                    report.append("\n\n⚠️ Gửi qua API thất bại (giữ nguyên chưa trả lời): ").append(fApiFail);
+                    report.append(getString(com.tuankiet.myapplication.R.string.message_n_n_sending_failed_kept_unanswered)).append(fApiFail);
                 }
 
                 new AlertDialog.Builder(requireContext())
-                        .setTitle("🤖 Kết Quả Bot Phản Hồi Có Kiểm Soát")
+                        .setTitle(getString(com.tuankiet.myapplication.R.string.message_controlled_auto_reply_results))
                         .setMessage(report.toString())
-                        .setPositiveButton("Xác nhận", null)
+                        .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_confirm), null)
                         .show();
             });
         });
@@ -532,7 +532,7 @@ public class InboxFragment extends Fragment {
         }
 
         dialogBinding.tvDialogAuthorName.setText(item.getAuthorName() + " • " + (item.getTimeAgo() != null ? item.getTimeAgo() : ""));
-        dialogBinding.tvDialogPostTitle.setText("Về bài: " + (item.getPostTitle() != null ? item.getPostTitle() : "Bài viết"));
+        dialogBinding.tvDialogPostTitle.setText(getString(com.tuankiet.myapplication.R.string.message_about_post) + (item.getPostTitle() != null ? item.getPostTitle() : getString(com.tuankiet.myapplication.R.string.message_post_2)));
         dialogBinding.tvDialogCommentText.setText(item.getContent());
 
         final boolean[] manualDraftRevealed = {false};
@@ -560,18 +560,18 @@ public class InboxFragment extends Fragment {
                 && remoteId != null && fbPageToken != null && !fbPageToken.isEmpty();
 
         if (canSendThreadsApi) {
-            dialogBinding.tvDeliveryChannelHint.setText("🌐 Sẽ gửi phản hồi trực tiếp lên Meta Threads API (reply_to_id=" + remoteId + ")");
+            dialogBinding.tvDeliveryChannelHint.setText(getString(com.tuankiet.myapplication.R.string.message_reply_will_be_sent_to_threads) + remoteId + ")");
         } else if (canSendFbApi) {
-            dialogBinding.tvDeliveryChannelHint.setText("🌐 Sẽ gửi phản hồi trực tiếp lên Facebook Page Graph API (comment_id=" + remoteId + ")");
+            dialogBinding.tvDeliveryChannelHint.setText(getString(com.tuankiet.myapplication.R.string.message_reply_will_be_sent_to_facebook) + remoteId + ")");
         } else {
             String platformName = item.getPlatform() != null ? item.getPlatform().getShortName() : "MXH";
-            dialogBinding.tvDeliveryChannelHint.setText("💾 Chế độ Demo cục bộ (" + platformName + ") — cấu hình Token & đồng bộ bài thật để gửi qua API thật");
+            dialogBinding.tvDeliveryChannelHint.setText(getString(com.tuankiet.myapplication.R.string.message_local_demo) + platformName + getString(com.tuankiet.myapplication.R.string.message_connect_an_account_and_sync_published_posts_to_send_replies));
         }
 
         // Nút "Tạo lại" gợi ý theo ngữ cảnh bài viết bằng AI
         dialogBinding.btnRegenerateSuggestion.setOnClickListener(v -> {
             dialogBinding.btnRegenerateSuggestion.setEnabled(false);
-            dialogBinding.tvAiSuggestedText.setText("⏳ AI đang phân tích ngữ cảnh bài viết & soạn gợi ý mới...");
+            dialogBinding.tvAiSuggestedText.setText(getString(com.tuankiet.myapplication.R.string.message_ai_is_preparing_a_suggestion));
             if (item.getPostContent() == null || item.getPostContent().trim().isEmpty()) {
                 item.setPostContent(repository.findPostContentByTitle(item.getPostTitle()));
             }
@@ -582,7 +582,7 @@ public class InboxFragment extends Fragment {
                 repository.updateCommentAnalysis(item);
                 bindDialogAnalysisState(dialogBinding, item, manualDraftRevealed[0]);
                 loadComments();
-                Toast.makeText(getContext(), "✨ AI đã cập nhật phân loại & gợi ý theo ngữ cảnh bài viết!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_classification_and_reply_suggestion_updated), Toast.LENGTH_SHORT).show();
             });
         });
 
@@ -609,13 +609,13 @@ public class InboxFragment extends Fragment {
                     ? dialogBinding.etReplyInput.getText().toString().trim()
                     : "";
             if (reply.isEmpty()) {
-                Toast.makeText(getContext(), "Vui lòng nhập nội dung câu trả lời!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_please_enter_a_reply), Toast.LENGTH_SHORT).show();
                 return;
             }
 
             if (canSendThreadsApi) {
                 dialogBinding.btnSendReply.setEnabled(false);
-                dialogBinding.btnSendReply.setText("Đang gửi Threads...");
+                dialogBinding.btnSendReply.setText(getString(com.tuankiet.myapplication.R.string.message_sending_to_threads));
                 RealSocialPublisher.replyToThreadsCommentViaApi(threadsToken, remoteId, reply, new RealSocialPublisher.ApiPublishCallback() {
                     @Override
                     public void onSuccess(String realPostUrl, String postId) {
@@ -623,7 +623,7 @@ public class InboxFragment extends Fragment {
                         if (isAdded()) {
                             loadComments();
                             dialog.dismiss();
-                            Toast.makeText(getContext(), "🎉 Đã gửi trả lời thật lên Threads tới " + item.getAuthorName() + "!", Toast.LENGTH_LONG).show();
+                            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_reply_sent_on_threads_to) + item.getAuthorName() + "!", Toast.LENGTH_LONG).show();
                         }
                     }
 
@@ -631,14 +631,14 @@ public class InboxFragment extends Fragment {
                     public void onError(String errorMessage) {
                         if (isAdded() && dialog.isShowing()) {
                             dialogBinding.btnSendReply.setEnabled(true);
-                            dialogBinding.btnSendReply.setText("Gửi trả lời");
-                            Toast.makeText(getContext(), "⚠️ Lỗi gửi reply lên Threads: " + errorMessage, Toast.LENGTH_LONG).show();
+                            dialogBinding.btnSendReply.setText(getString(com.tuankiet.myapplication.R.string.ui_send_reply));
+                            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_unable_to_reply_on_threads) + errorMessage, Toast.LENGTH_LONG).show();
                         }
                     }
                 });
             } else if (canSendFbApi) {
                 dialogBinding.btnSendReply.setEnabled(false);
-                dialogBinding.btnSendReply.setText("Đang gửi Facebook...");
+                dialogBinding.btnSendReply.setText(getString(com.tuankiet.myapplication.R.string.message_sending_to_facebook));
                 RealSocialPublisher.replyToFacebookCommentViaApi(fbPageToken, remoteId, reply, new RealSocialPublisher.ApiPublishCallback() {
                     @Override
                     public void onSuccess(String realPostUrl, String postId) {
@@ -646,7 +646,7 @@ public class InboxFragment extends Fragment {
                         if (isAdded()) {
                             loadComments();
                             dialog.dismiss();
-                            Toast.makeText(getContext(), "🎉 Đã gửi trả lời thật lên Facebook Page tới " + item.getAuthorName() + "!", Toast.LENGTH_LONG).show();
+                            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_reply_sent_on_facebook_to) + item.getAuthorName() + "!", Toast.LENGTH_LONG).show();
                         }
                     }
 
@@ -654,8 +654,8 @@ public class InboxFragment extends Fragment {
                     public void onError(String errorMessage) {
                         if (isAdded() && dialog.isShowing()) {
                             dialogBinding.btnSendReply.setEnabled(true);
-                            dialogBinding.btnSendReply.setText("Gửi trả lời");
-                            Toast.makeText(getContext(), "⚠️ Lỗi gửi reply lên Facebook: " + errorMessage, Toast.LENGTH_LONG).show();
+                            dialogBinding.btnSendReply.setText(getString(com.tuankiet.myapplication.R.string.ui_send_reply));
+                            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_unable_to_reply_on_facebook) + errorMessage, Toast.LENGTH_LONG).show();
                         }
                     }
                 });
@@ -663,7 +663,7 @@ public class InboxFragment extends Fragment {
                 repository.replyToComment(item.getId(), reply, false);
                 loadComments();
                 dialog.dismiss();
-                Toast.makeText(getContext(), "🎉 Đã lưu phản hồi gửi đến " + item.getAuthorName() + "!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_reply_saved_for) + item.getAuthorName() + "!", Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -675,10 +675,10 @@ public class InboxFragment extends Fragment {
 
         CommentSafetyPolicy.AutoReplyDecision decision = CommentSafetyPolicy.evaluateAutoReply(item);
         int confPct = (int) Math.round(item.getAiConfidence() * 100.0);
-        String meta = "Độ tin cậy AI: " + confPct + "% • "
+        String meta = getString(com.tuankiet.myapplication.R.string.message_ai_confidence) + confPct + "% • "
                 + (item.isAnswered()
-                ? (item.isAutoReplied() ? "Bot đã tự động trả lời" : "Đã trả lời thủ công")
-                : (decision.allowed ? "Đủ điều kiện tự động trả lời" : "Yêu cầu duyệt thủ công"));
+                ? (item.isAutoReplied() ? getString(com.tuankiet.myapplication.R.string.message_replied_automatically_3) : getString(com.tuankiet.myapplication.R.string.message_replied_manually))
+                : (decision.allowed ? getString(com.tuankiet.myapplication.R.string.message_eligible_for_auto_reply) : getString(com.tuankiet.myapplication.R.string.message_manual_review_required)));
         dialogBinding.tvDialogAiMeta.setText(meta);
 
         boolean showAlert = CommentSafetyPolicy.shouldShowSafetyAlert(item);
@@ -702,21 +702,21 @@ public class InboxFragment extends Fragment {
             dialogBinding.cardAiSuggestedReply.setVisibility(View.GONE);
             dialogBinding.etReplyInput.setHint(
                     CommentItem.CATEGORY_SPAM.equalsIgnoreCase(item.getCategory())
-                            ? "Khuyến nghị bỏ qua spam hoặc nhập phản hồi thủ công..."
-                            : "Nhập câu trả lời thủ công sau khi cân nhắc kỹ..."
+                            ? getString(com.tuankiet.myapplication.R.string.message_consider_ignoring_spam_or_enter_a_manual_reply)
+                            : getString(com.tuankiet.myapplication.R.string.message_enter_a_reply_after_careful_review)
             );
         } else {
             dialogBinding.cardAiSuggestedReply.setVisibility(View.VISIBLE);
             dialogBinding.tvAiSuggestedLabel.setText(
                     isNegative
-                            ? "Bản nháp hòa giải tham khảo (chỉ duyệt tay):"
+                            ? getString(com.tuankiet.myapplication.R.string.message_suggested_conciliatory_draft_manual_review_only)
                             : (showAlert
-                            ? "Gợi ý thận trọng từ AI (chỉ duyệt tay):"
-                            : "Gợi ý AI theo ngữ cảnh bài đăng:")
+                            ? getString(com.tuankiet.myapplication.R.string.message_cautious_ai_suggestion_manual_review_only)
+                            : getString(com.tuankiet.myapplication.R.string.message_ai_suggestion_based_on_the_post))
             );
             String suggested = item.getAiSuggestedReply();
             if (suggested == null || suggested.trim().isEmpty()) {
-                suggested = "Cảm ơn bạn đã quan tâm và để lại bình luận cho bài viết!";
+                suggested = getString(com.tuankiet.myapplication.R.string.message_thank_you_for_your_interest_and_comment);
             }
             dialogBinding.tvAiSuggestedText.setText(suggested);
             final String finalSuggested = suggested;
@@ -724,13 +724,16 @@ public class InboxFragment extends Fragment {
                 dialogBinding.etReplyInput.setText(finalSuggested);
                 dialogBinding.etReplyInput.setSelection(finalSuggested.length());
             });
-            dialogBinding.etReplyInput.setHint("Chỉnh sửa gợi ý hoặc nhập phản hồi của bạn...");
+            dialogBinding.etReplyInput.setHint(getString(com.tuankiet.myapplication.R.string.message_edit_the_suggestion_or_enter_your_reply));
         }
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        if (!com.tuankiet.myapplication.util.NetworkUtils.isNetworkAvailable(requireContext())) {
+            android.widget.Toast.makeText(requireContext(), getString(com.tuankiet.myapplication.R.string.message_offline_showing_saved_data), android.widget.Toast.LENGTH_SHORT).show();
+        }
         loadComments();
         updateSyncStatusLabel();
         openPendingCommentIfNeeded();

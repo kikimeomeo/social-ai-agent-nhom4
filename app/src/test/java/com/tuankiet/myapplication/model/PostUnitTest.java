@@ -62,4 +62,21 @@ public class PostUnitTest {
         assertTrue(post.isPublishedThreads());
         assertEquals(Post.STATUS_PUBLISHED, post.getStatus());
     }
+
+    @Test
+    public void testPostGoalAndTargetAudienceDefaultsAndFallback() {
+        Post post = new Post();
+        assertEquals("Tăng tương tác", post.getGoal());
+        assertEquals("Dân IT / Tech", post.getTargetAudience());
+
+        post.setGoal("Bán hàng / CTA");
+        post.setTargetAudience("Doanh nghiệp");
+        assertEquals("Bán hàng / CTA", post.getGoal());
+        assertEquals("Doanh nghiệp", post.getTargetAudience());
+
+        post.setGoal("   ");
+        post.setTargetAudience(null);
+        assertEquals("Tăng tương tác", post.getGoal());
+        assertEquals("Dân IT / Tech", post.getTargetAudience());
+    }
 }

@@ -37,7 +37,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Xin chào,"
+                        android:text="@string/ui_hello"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
 
@@ -103,7 +103,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:letterSpacing="0.05"
-                        android:text="TƯƠNG TÁC TUẦN NÀY"
+                        android:text="@string/ui_this_week_s_engagement"
                         android:textColor="#E6FFFFFF"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -114,7 +114,7 @@
                         android:background="@drawable/bg_soft_pill"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="2dp"
-                        android:text="↑ Tuần này"
+                        android:text="@string/ui_this_week"
                         android:textColor="@color/primary_dark"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -141,7 +141,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:layout_marginBottom="3dp"
-                        android:text="lượt tương tác  •  "
+                        android:text="@string/ui_interactions"
                         android:textColor="#E6FFFFFF"
                         android:textSize="11sp" />
 
@@ -160,7 +160,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:layout_marginBottom="3dp"
-                        android:text="bài viết"
+                        android:text="@string/ui_posts"
                         android:textColor="#E6FFFFFF"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -182,7 +182,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center"
-                        android:text="T2"
+                        android:text="@string/ui_mon"
                         android:textColor="#CCFFFFFF"
                         android:textSize="10sp" />
 
@@ -191,7 +191,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center"
-                        android:text="T3"
+                        android:text="@string/ui_tue"
                         android:textColor="#CCFFFFFF"
                         android:textSize="10sp" />
 
@@ -200,7 +200,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center"
-                        android:text="T4"
+                        android:text="@string/ui_wed"
                         android:textColor="#CCFFFFFF"
                         android:textSize="10sp" />
 
@@ -209,7 +209,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center"
-                        android:text="T5"
+                        android:text="@string/ui_thu"
                         android:textColor="#CCFFFFFF"
                         android:textSize="10sp" />
 
@@ -218,7 +218,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center"
-                        android:text="T6"
+                        android:text="@string/ui_fri"
                         android:textColor="#CCFFFFFF"
                         android:textSize="10sp" />
 
@@ -227,7 +227,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center"
-                        android:text="T7"
+                        android:text="@string/ui_sat"
                         android:textColor="#CCFFFFFF"
                         android:textSize="10sp" />
 
@@ -237,7 +237,7 @@
                         android:background="@drawable/bg_soft_pill"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="2dp"
-                        android:text="CN"
+                        android:text="@string/ui_sun"
                         android:textColor="@color/primary_dark"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -256,7 +256,7 @@
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
                     android:layout_centerVertical="true"
-                    android:text="Kênh của tôi"
+                    android:text="@string/ui_my_channels"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -267,7 +267,7 @@
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
-                    android:text="Quản lý"
+                    android:text="@string/ui_manage"
                     android:textColor="@color/primary"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -324,7 +324,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="● Đã kết nối"
+                                android:text="@string/ui_connected"
                                 android:textColor="@color/status_green"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -384,7 +384,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="● Đã kết nối"
+                                android:text="@string/ui_connected"
                                 android:textColor="@color/status_green"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -405,7 +405,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:layout_marginBottom="8dp"
-                android:text="Truy cập nhanh"
+                android:text="@string/ui_quick_actions"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -442,7 +442,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Viết bài"
+                        android:text="@string/ui_write_post"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -475,7 +475,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Hộp thư"
+                        android:text="@string/nav_inbox"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -508,7 +508,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Thống kê"
+                        android:text="@string/nav_analytics"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -587,7 +587,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="4dp"
-                                android:text="bình luận cần xử lý"
+                                android:text="@string/ui_comments_need_attention"
                                 android:textColor="@color/text_primary"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
@@ -597,7 +597,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Chạm để mở Hộp thư Inbox"
+                            android:text="@string/ui_tap_to_open_inbox"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -609,7 +609,7 @@
                         android:backgroundTint="@color/primary"
                         android:paddingHorizontal="14dp"
                         android:paddingVertical="7dp"
-                        android:text="Xem ngay"
+                        android:text="@string/ui_view_now"
                         android:textColor="@color/white"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -628,7 +628,7 @@
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
                     android:layout_centerVertical="true"
-                    android:text="Bài viết gần đây"
+                    android:text="@string/ui_recent_posts"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -639,7 +639,7 @@
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
-                    android:text="Làm mới"
+                    android:text="@string/ui_refresh"
                     android:textColor="@color/primary"
                     android:textSize="12sp"
                     android:textStyle="bold" />
