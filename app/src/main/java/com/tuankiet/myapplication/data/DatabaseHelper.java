@@ -290,6 +290,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
         if (oldVersion < 7) {
             createPostMetricsTable(db);
+            addColumnIfMissing(db, "posts", "fb_post_id", "TEXT");
+            addColumnIfMissing(db, "posts", "threads_post_id", "TEXT");
         }
         if (oldVersion < 6) {
             addColumnIfMissing(db, "posts", "fb_channel_status", "TEXT");
@@ -374,6 +376,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         cv.put("threads_channel_status", post.getThreadsChannelStatus());
         cv.put("fb_error", post.getFbError());
         cv.put("threads_error", post.getThreadsError());
+        cv.put("fb_post_id", post.getFbPostId());
+        cv.put("threads_post_id", post.getThreadsPostId());
         long id = db.insert("posts", null, cv);
         if (id > 0 && post.getId() == 0) {
             post.setId(id);
@@ -464,6 +468,16 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             post.setThreadsError(cursor.getString(colThErr));
         }
 
+        int colFbPostId = cursor.getColumnIndex("fb_post_id");
+        if (colFbPostId != -1 && !cursor.isNull(colFbPostId)) {
+            post.setFbPostId(cursor.getString(colFbPostId));
+        }
+
+        int colThreadsPostId = cursor.getColumnIndex("threads_post_id");
+        if (colThreadsPostId != -1 && !cursor.isNull(colThreadsPostId)) {
+            post.setThreadsPostId(cursor.getString(colThreadsPostId));
+        }
+
         return post;
     }
 
@@ -545,6 +559,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         cv.put("threads_channel_status", post.getThreadsChannelStatus());
         cv.put("fb_error", post.getFbError());
         cv.put("threads_error", post.getThreadsError());
+        cv.put("fb_post_id", post.getFbPostId());
+        cv.put("threads_post_id", post.getThreadsPostId());
         db.update("posts", cv, "id = ?", new String[]{String.valueOf(post.getId())});
     }
 
