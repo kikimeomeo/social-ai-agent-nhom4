@@ -72,7 +72,11 @@ public class CustomAnalyticsChartView extends View {
     }
 
     public void setData(List<AnalyticsData.DayMetric> metrics) {
-        if (metrics == null || metrics.isEmpty()) return;
+        if (metrics == null || metrics.isEmpty()) {
+            this.data = new java.util.ArrayList<>();
+            invalidate();
+            return;
+        }
         this.data = metrics;
         maxVal = 100;
         for (AnalyticsData.DayMetric m : metrics) {
@@ -115,7 +119,7 @@ public class CustomAnalyticsChartView extends View {
             AnalyticsData.DayMetric m = data.get(i);
             float centerX = paddingLeft + i * stepX;
 
-            float totalRatio = (float) (m.getFacebookEngagement() + m.getThreadsEngagement()) / (maxVal * 1.8f);
+            float totalRatio = (float) m.getTotal() / (maxVal * 1.8f);
             float totalY = paddingTop + chartHeight - (chartHeight * Math.min(1.0f, totalRatio));
 
             if (i == 0) {

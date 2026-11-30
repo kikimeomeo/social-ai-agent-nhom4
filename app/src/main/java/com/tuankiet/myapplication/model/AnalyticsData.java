@@ -28,7 +28,7 @@ public class AnalyticsData implements Serializable {
         }
 
         public int getTotal() {
-            return facebookEngagement + threadsEngagement;
+            return Math.max(0, facebookEngagement) + Math.max(0, threadsEngagement);
         }
     }
 
