@@ -17,6 +17,7 @@ import android.text.TextPaint;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.Locale;
 
 /**
  * Utility tạo ảnh graphic card offline chuẩn kích thước bằng Android Canvas.
@@ -45,8 +46,9 @@ public class FallbackImageTemplateGenerator {
         String safeTopic = (topic != null && !topic.trim().isEmpty()) ? topic.trim() : "SocialAI Content Highlights";
         String safePlatform = (platform != null && !platform.trim().isEmpty()) ? platform.trim() : "SocialAI";
 
-        int width = 1200;
-        int height = 675; // Tỉ lệ 16:9 chuẩn đồ họa mạng xã hội, khớp tuyệt đối khung hiển thị điện thoại
+        boolean isThreads = safePlatform.toLowerCase(Locale.ROOT).contains("thread");
+        int width = isThreads ? 900 : 1200;
+        int height = isThreads ? 900 : 675; // 1:1 cho Threads, 16:9 cho Facebook Page
 
         try {
             Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
@@ -79,7 +81,7 @@ public class FallbackImageTemplateGenerator {
             badgeTextPaint.setColor(Color.WHITE);
             badgeTextPaint.setTextSize(26);
             badgeTextPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            canvas.drawText("✦ " + safePlatform.toUpperCase() + " AI CARD", 110, 121, badgeTextPaint);
+            canvas.drawText("✦ " + safePlatform.toUpperCase(Locale.ROOT) + " AI CARD", 110, 121, badgeTextPaint);
 
             // 4. Vẽ Dấu ngoặc kép biểu tượng (Quote Mark)
             Paint quotePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -133,7 +135,7 @@ public class FallbackImageTemplateGenerator {
             footerSub.setColor(Color.WHITE);
             footerSub.setAlpha(170);
             footerSub.setTextSize(22);
-            canvas.drawText("• Human-in-the-loop Verified", 300, height - 52, footerSub);
+            canvas.drawText(isThreads ? "• 1:1 Threads Card" : "• 16:9 Facebook Cover", 300, height - 52, footerSub);
 
             // 8. Lưu file ra cache cục bộ thiết bị
             File cacheDir = new File(context.getCacheDir(), "ai_templates");
