@@ -132,6 +132,42 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return new int[5];
     }
 
+    public static class ChannelMetricSnapshot {
+        public final SocialPlatform platform;
+        public final int likes;
+        public final int comments;
+        public final int shares;
+        public final boolean hasShares;
+
+        public ChannelMetricSnapshot(SocialPlatform platform, int likes, int comments, int shares, boolean hasShares) {
+            this.platform = platform;
+            this.likes = likes;
+            this.comments = comments;
+            this.shares = shares;
+            this.hasShares = hasShares;
+        }
+    }
+
+    public List<ChannelMetricSnapshot> getPostChannelMetrics(long postId) {
+        List<ChannelMetricSnapshot> list = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT platform, likes, comments, shares FROM post_channel_metrics " +
+                        "WHERE post_id = ? AND updated_at IS NOT NULL ORDER BY platform",
+                new String[]{String.valueOf(postId)})) {
+            while (c.moveToNext()) {
+                try {
+                    SocialPlatform plat = SocialPlatform.valueOf(c.getString(0));
+                    int likes = c.isNull(1) ? 0 : c.getInt(1);
+                    int comments = c.isNull(2) ? 0 : c.getInt(2);
+                    boolean hasShares = !c.isNull(3);
+                    int shares = hasShares ? c.getInt(3) : 0;
+                    list.add(new ChannelMetricSnapshot(plat, likes, comments, shares, hasShares));
+                } catch (Exception ignored) {}
+            }
+        }
+        return list;
+    }
+
     public int[] getChannelTotals(SocialPlatform platform) {
         try (Cursor c = getReadableDatabase().rawQuery("SELECT SUM(m.likes), SUM(m.comments), SUM(m.shares), COUNT(m.updated_at) " +
                 "FROM post_channel_metrics m JOIN posts p ON p.id = m.post_id WHERE m.platform = ? AND " +

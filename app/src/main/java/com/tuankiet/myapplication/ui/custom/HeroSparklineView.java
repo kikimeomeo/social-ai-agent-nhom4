@@ -10,8 +10,13 @@ import android.view.View;
 
 import androidx.annotation.Nullable;
 
+import com.tuankiet.myapplication.model.AnalyticsData;
+
+import java.util.List;
+
 /**
- * Draws the minimalist white sparkline curve with circular nodes inside the Home Hero Card.
+ * Draws the minimalist white sparkline curve with circular nodes inside the Home Hero Card
+ * from real stored analytics history.
  */
 public class HeroSparklineView extends View {
 
@@ -19,8 +24,7 @@ public class HeroSparklineView extends View {
     private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path linePath = new Path();
 
-    // Normalized Y values (0 = bottom, 1 = top) matching T2..CN trend
-    private final float[] points = {0.20f, 0.38f, 0.30f, 0.56f, 0.48f, 0.68f, 0.78f};
+    private float[] points = new float[0];
 
     public HeroSparklineView(Context context) {
         super(context);
@@ -49,6 +53,27 @@ public class HeroSparklineView extends View {
         dotPaint.setStyle(Paint.Style.FILL);
     }
 
+    public void setMetrics(@Nullable List<AnalyticsData.DayMetric> history) {
+        if (history == null || history.isEmpty()) {
+            this.points = new float[0];
+            invalidate();
+            return;
+        }
+        int maxVal = 0;
+        for (AnalyticsData.DayMetric m : history) {
+            if (m.getTotal() > maxVal) {
+                maxVal = m.getTotal();
+            }
+        }
+        float[] normalized = new float[history.size()];
+        for (int i = 0; i < history.size(); i++) {
+            int val = history.get(i).getTotal();
+            normalized[i] = maxVal > 0 ? Math.max(0.08f, Math.min(0.95f, 0.12f + 0.80f * ((float) val / maxVal))) : 0.15f;
+        }
+        this.points = normalized;
+        invalidate();
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
@@ -57,10 +82,24 @@ public class HeroSparklineView extends View {
         if (w <= 0 || h <= 0) return;
 
         float density = getResources().getDisplayMetrics().density;
-        float padX = 8f * density;
+        float padX = 10f * density;
         float padY = 6f * density;
         float usableW = w - padX * 2f;
         float usableH = h - padY * 2f;
+
+        if (points.length == 0) {
+            float y = padY + usableH * 0.7f;
+            canvas.drawLine(padX, y, w - padX, y, linePaint);
+            return;
+        }
+
+        if (points.length == 1) {
+            float cx = w / 2f;
+            float cy = padY + usableH * (1f - points[0]);
+            canvas.drawLine(padX, cy, w - padX, cy, linePaint);
+            canvas.drawCircle(cx, cy, 4.2f * density, dotPaint);
+            return;
+        }
 
         linePath.reset();
         float[] xs = new float[points.length];
@@ -78,11 +117,10 @@ public class HeroSparklineView extends View {
 
         canvas.drawPath(linePath, linePaint);
 
-        // Draw circular nodes at T2, T4, T6, and larger highlighted node at CN
-        int[] dotIndices = {0, 2, 4, 6};
-        for (int idx : dotIndices) {
-            float radius = (idx == 6 ? 4.2f : 3.0f) * density;
-            canvas.drawCircle(xs[idx], ys[idx], radius, dotPaint);
+        for (int i = 0; i < points.length; i++) {
+            boolean isLatest = (i == points.length - 1);
+            float radius = (isLatest ? 4.2f : 2.8f) * density;
+            canvas.drawCircle(xs[i], ys[i], radius, dotPaint);
         }
     }
 }

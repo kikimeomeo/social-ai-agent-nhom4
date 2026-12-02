@@ -1,9 +1,12 @@
 package com.tuankiet.myapplication.ui.home;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -31,13 +34,18 @@ import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class HomeFragment extends Fragment {
 
     private FragmentHomeBinding binding;
     private PostAdapter adapter;
     private MockDataRepository repository;
+    private final ExecutorService syncExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Nullable
     @Override
@@ -73,7 +81,28 @@ public class HomeFragment extends Fragment {
 
         binding.tvViewAll.setOnClickListener(v -> {
             loadData();
-            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_latest_data_loaded), Toast.LENGTH_SHORT).show();
+            if (getContext() == null) return;
+            android.content.Context appContext = requireContext().getApplicationContext();
+            if (!NetworkUtils.isNetworkAvailable(appContext)) {
+                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_latest_data_loaded), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            binding.tvViewAll.setEnabled(false);
+            syncExecutor.execute(() -> {
+                boolean synced = com.tuankiet.myapplication.util.RealSocialPublisher.syncAllPublishedAnalyticsSync(appContext, true);
+                mainHandler.post(() -> {
+                    if (!isAdded() || binding == null) return;
+                    binding.tvViewAll.setEnabled(true);
+                    loadData();
+                    Toast.makeText(
+                            getContext(),
+                            synced
+                                    ? getString(com.tuankiet.myapplication.R.string.message_analytics_updated)
+                                    : getString(com.tuankiet.myapplication.R.string.message_latest_data_loaded),
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
+            });
         });
     }
 
@@ -161,11 +190,15 @@ public class HomeFragment extends Fragment {
                         if (errorMsg == null || errorMsg.isEmpty()) {
                             errorMsg = getString(com.tuankiet.myapplication.R.string.message_unable_to_publish_please_check_your_channel_settings);
                         }
-                        new AlertDialog.Builder(requireContext())
-                                .setTitle(getString(com.tuankiet.myapplication.R.string.message_publishing_error))
-                                .setMessage(errorMsg)
-                                .setPositiveButton(getString(com.tuankiet.myapplication.R.string.ui_close), null)
-                                .show();
+                        com.tuankiet.myapplication.util.AppDialogHelper.showInfoSheet(
+                                requireContext(),
+                                getString(com.tuankiet.myapplication.R.string.message_publishing_error),
+                                errorMsg,
+                                getString(com.tuankiet.myapplication.R.string.ui_close),
+                                null,
+                                null,
+                                null
+                        );
                     }
                 });
     }
@@ -182,32 +215,93 @@ public class HomeFragment extends Fragment {
         );
 
         // Accounts info
+        SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(requireContext());
+        boolean realFbConnected = (prefs.getFacebookToken() != null && !prefs.getFacebookToken().trim().isEmpty())
+                || (prefs.getFacebookPageToken() != null && !prefs.getFacebookPageToken().trim().isEmpty());
+        boolean realThConnected = prefs.getThreadsToken() != null && !prefs.getThreadsToken().trim().isEmpty();
         List<SocialAccount> accounts = repository.getAccounts();
         for (SocialAccount acc : accounts) {
             if (acc.getPlatform() == SocialPlatform.FACEBOOK) {
-                String fbName = acc.getAccountName() != null ? acc.getAccountName().replace("Vietnam", "VN") : "AI Tech VN";
+                String fbName = realFbConnected && prefs.getFacebookPageName() != null && !prefs.getFacebookPageName().trim().isEmpty()
+                        ? prefs.getFacebookPageName().trim()
+                        : (acc.getAccountName() != null ? acc.getAccountName().replace("Vietnam", "VN") : "AI Tech VN");
                 binding.tvFbPageName.setText(fbName);
                 binding.tvFbFollowers.setText(acc.getFollowerCount() + getString(com.tuankiet.myapplication.R.string.message_followers));
-                binding.tvFbStatus.setText(acc.isConnected() ? getString(com.tuankiet.myapplication.R.string.ui_connected) : getString(com.tuankiet.myapplication.R.string.message_not_connected));
-                binding.tvFbStatus.setTextColor(getResources().getColor(acc.isConnected() ? R.color.status_green : R.color.text_muted));
+                if (realFbConnected) {
+                    binding.tvFbStatus.setText(getString(com.tuankiet.myapplication.R.string.ui_connected));
+                    binding.tvFbStatus.setTextColor(getResources().getColor(R.color.status_green));
+                } else if (demoMode) {
+                    binding.tvFbStatus.setText(getString(com.tuankiet.myapplication.R.string.ui_demo_badge));
+                    binding.tvFbStatus.setTextColor(getResources().getColor(R.color.primary_dark));
+                } else {
+                    binding.tvFbStatus.setText(getString(com.tuankiet.myapplication.R.string.message_not_connected));
+                    binding.tvFbStatus.setTextColor(getResources().getColor(R.color.text_muted));
+                }
             } else if (acc.getPlatform() == SocialPlatform.THREADS) {
-                String thName = acc.getHandle() != null ? acc.getHandle() : "@aitech.vn";
-                binding.tvThreadsProfileName.setText(thName);
+                String rawHandle = realThConnected && prefs.getThreadsUsername() != null && !prefs.getThreadsUsername().trim().isEmpty()
+                        ? prefs.getThreadsUsername().trim()
+                        : (acc.getHandle() != null ? acc.getHandle().trim() : "@aitech.vn");
+                if (rawHandle.contains(" ")) {
+                    rawHandle = "@aitech.vn";
+                }
+                if (!rawHandle.startsWith("@")) {
+                    rawHandle = "@" + rawHandle;
+                }
+                binding.tvThreadsProfileName.setText(rawHandle);
                 binding.tvThreadsFollowers.setText(acc.getFollowerCount() + getString(com.tuankiet.myapplication.R.string.message_followers));
-                binding.tvThreadsStatus.setText(acc.isConnected() ? getString(com.tuankiet.myapplication.R.string.ui_connected) : getString(com.tuankiet.myapplication.R.string.message_not_connected));
-                binding.tvThreadsStatus.setTextColor(getResources().getColor(acc.isConnected() ? R.color.status_green : R.color.text_muted));
+                if (realThConnected) {
+                    binding.tvThreadsStatus.setText(getString(com.tuankiet.myapplication.R.string.ui_connected));
+                    binding.tvThreadsStatus.setTextColor(getResources().getColor(R.color.status_green));
+                } else if (demoMode) {
+                    binding.tvThreadsStatus.setText(getString(com.tuankiet.myapplication.R.string.ui_demo_badge));
+                    binding.tvThreadsStatus.setTextColor(getResources().getColor(R.color.primary_dark));
+                } else {
+                    binding.tvThreadsStatus.setText(getString(com.tuankiet.myapplication.R.string.message_not_connected));
+                    binding.tvThreadsStatus.setTextColor(getResources().getColor(R.color.text_muted));
+                }
             }
         }
 
         // KPIs
         AnalyticsData analytics = repository.getAnalyticsData();
         binding.tvTotalPostsCount.setText(String.valueOf(analytics.getTotalPostsCreated()));
-        binding.tvWeeklyEngagement.setText(String.format("%,d", analytics.getWeeklyEngagement()));
+        binding.tvWeeklyEngagement.setText(String.format(Locale.US, "%,d", analytics.getWeeklyEngagement()));
         binding.tvPendingComments.setText(String.valueOf(analytics.getPendingComments()));
+        binding.tvHeroWeekBadge.setVisibility(analytics.getWeeklyEngagement() > 0 ? View.VISIBLE : View.GONE);
+
+        List<AnalyticsData.DayMetric> history = DatabaseHelper.getInstance(requireContext()).getAnalyticsHistory();
+        boolean hasHistory = history != null && !history.isEmpty();
+        binding.heroSparklineView.setVisibility(hasHistory ? View.VISIBLE : View.GONE);
+        if (hasHistory) {
+            binding.heroSparklineView.setMetrics(history);
+        }
+        bindHeroDayLabels(history);
 
         // Posts
         List<Post> posts = repository.getPosts();
         adapter.setPosts(posts);
+    }
+
+    private void bindHeroDayLabels(List<AnalyticsData.DayMetric> history) {
+        if (binding == null) return;
+        TextView[] dayViews = {
+                binding.tvSparkDay0, binding.tvSparkDay1, binding.tvSparkDay2,
+                binding.tvSparkDay3, binding.tvSparkDay4, binding.tvSparkDay5, binding.tvSparkDay6
+        };
+        if (history == null || history.isEmpty()) {
+            binding.layoutHeroDays.setVisibility(View.GONE);
+            return;
+        }
+        binding.layoutHeroDays.setVisibility(View.VISIBLE);
+        int count = Math.min(history.size(), dayViews.length);
+        for (int i = 0; i < dayViews.length; i++) {
+            if (i < count) {
+                dayViews[i].setVisibility(View.VISIBLE);
+                dayViews[i].setText(history.get(i).getDayLabel());
+            } else {
+                dayViews[i].setVisibility(View.GONE);
+            }
+        }
     }
 
     @Override
@@ -223,6 +317,12 @@ public class HomeFragment extends Fragment {
     public void onDestroyView() {
         super.onDestroyView();
         binding = null;
+    }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        syncExecutor.shutdownNow();
     }
 }
 

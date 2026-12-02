@@ -144,14 +144,27 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 binding.btnOpenThreadsUrl.setOnClickListener(null);
             }
 
-            int[] metrics = com.tuankiet.myapplication.data.DatabaseHelper
-                    .getInstance(binding.getRoot().getContext()).getPostMetrics(post.getId());
-            if (metrics[3] > 0) {
-                String shares = metrics[4] == metrics[3] ? String.format(Locale.US, "%,d", metrics[2]) : "—";
-                binding.tvMetrics.setText(String.format(Locale.US, "👁 —  •  👍 %,d  •  💬 %,d  •  ↗ %s  •  ⚡ —",
-                        metrics[0], metrics[1], shares));
+            android.content.Context ctx = binding.getRoot().getContext();
+            List<com.tuankiet.myapplication.data.DatabaseHelper.ChannelMetricSnapshot> channelMetrics =
+                    com.tuankiet.myapplication.data.DatabaseHelper.getInstance(ctx).getPostChannelMetrics(post.getId());
+            if (!channelMetrics.isEmpty()) {
+                String likesLabel = ctx.getString(com.tuankiet.myapplication.R.string.ui_metric_likes);
+                String commentsLabel = ctx.getString(com.tuankiet.myapplication.R.string.ui_metric_comments);
+                String sharesLabel = ctx.getString(com.tuankiet.myapplication.R.string.ui_metric_shares);
+                StringBuilder metricText = new StringBuilder();
+                for (int i = 0; i < channelMetrics.size(); i++) {
+                    com.tuankiet.myapplication.data.DatabaseHelper.ChannelMetricSnapshot snap = channelMetrics.get(i);
+                    if (i > 0) metricText.append("  •  ");
+                    String chPrefix = snap.platform == com.tuankiet.myapplication.model.SocialPlatform.THREADS ? "Threads" : "FB";
+                    metricText.append(chPrefix).append(": ")
+                            .append(String.format(Locale.US, "%,d %s · %,d %s", snap.likes, likesLabel, snap.comments, commentsLabel));
+                    if (snap.hasShares && snap.shares > 0) {
+                        metricText.append(String.format(Locale.US, " · %,d %s", snap.shares, sharesLabel));
+                    }
+                }
+                binding.tvMetrics.setText(metricText.toString());
             } else {
-                binding.tvMetrics.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_no_metrics_available_yet));
+                binding.tvMetrics.setText(ctx.getString(com.tuankiet.myapplication.R.string.message_no_metrics_available_yet));
             }
 
             CharSequence timeStr = DateUtils.getRelativeTimeSpanString(
