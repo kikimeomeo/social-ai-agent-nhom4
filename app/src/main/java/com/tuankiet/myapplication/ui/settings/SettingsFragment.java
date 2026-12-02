@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
 import android.widget.SpinnerAdapter;
@@ -36,6 +37,7 @@ public class SettingsFragment extends Fragment {
     private SecurePreferenceManager prefManager;
     private MockDataRepository repository;
     private boolean updatingAccountUi = false;
+    private boolean suppressModelAutoSave = false;
 
     @Nullable
     @Override
@@ -57,6 +59,14 @@ public class SettingsFragment extends Fragment {
 
     private void setupSpinners() {
         updateSpinnersForProvider(LLMConfig.PROVIDER_GEMINI);
+    }
+
+    private ArrayAdapter<String> buildModelAdapter(String[] models) {
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                requireContext(), android.R.layout.simple_spinner_item, models
+        );
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        return adapter;
     }
 
     private void updateSpinnersForProvider(String provider) {
@@ -83,21 +93,20 @@ public class SettingsFragment extends Fragment {
             };
         }
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-            requireContext(), android.R.layout.simple_spinner_item, models
-        );
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        binding.spnModelPost.setAdapter(adapter);
-        binding.spnModelComment.setAdapter(adapter);
-        binding.spnModelImage.setAdapter(adapter);
+        suppressModelAutoSave = true;
+        binding.spnModelPost.setAdapter(buildModelAdapter(models));
+        binding.spnModelComment.setAdapter(buildModelAdapter(models));
+        binding.spnModelImage.setAdapter(buildModelAdapter(models));
+        binding.spnModelImage.post(() -> suppressModelAutoSave = false);
     }
 
     private void setSpinnerSelection(Spinner spinner, String value) {
         if (value == null) return;
         SpinnerAdapter adapter = spinner.getAdapter();
+        if (adapter == null) return;
         for (int i = 0; i < adapter.getCount(); i++) {
             if (value.equals(adapter.getItem(i))) {
-                spinner.setSelection(i);
+                spinner.setSelection(i, false);
                 break;
             }
         }
@@ -124,12 +133,10 @@ public class SettingsFragment extends Fragment {
 
         // 2. LLM Config
         LLMConfig config = prefManager.getConfig();
+        suppressModelAutoSave = true;
         binding.switchDemoMode.setChecked(config.isDemoMode());
         updateApiKeyInputState(config.isDemoMode());
 
-        setSpinnerSelection(binding.spnModelPost, config.getPostGenerationModel());
-        setSpinnerSelection(binding.spnModelComment, config.getCommentClassificationModel());
-        setSpinnerSelection(binding.spnModelImage, config.getImagePromptModel());
         LocaleListCompat appLocales = AppCompatDelegate.getApplicationLocales();
         String primaryLocale = !appLocales.isEmpty() && appLocales.get(0) != null
                 ? appLocales.get(0).toLanguageTag()
@@ -151,6 +158,7 @@ public class SettingsFragment extends Fragment {
         setSpinnerSelection(binding.spnModelPost, config.getPostGenerationModel());
         setSpinnerSelection(binding.spnModelComment, config.getCommentClassificationModel());
         setSpinnerSelection(binding.spnModelImage, config.getImagePromptModel());
+        binding.spnModelImage.post(() -> suppressModelAutoSave = false);
 
         if (config.getApiKey() != null && !config.getApiKey().isEmpty()) {
             binding.etApiKey.setText(config.getApiKey());
@@ -212,7 +220,24 @@ public class SettingsFragment extends Fragment {
         binding.rgProvider.setOnCheckedChangeListener((group, checkedId) -> {
             updateHelperLinkText();
             updateSpinnersForProvider(getSelectedProvider());
+            if (!suppressModelAutoSave) {
+                binding.spnModelImage.post(this::persistSelectedModels);
+            }
         });
+
+        AdapterView.OnItemSelectedListener modelAutoSaveListener = new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (suppressModelAutoSave || !isAdded() || binding == null || prefManager == null) return;
+                persistSelectedModels();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        };
+        binding.spnModelPost.setOnItemSelectedListener(modelAutoSaveListener);
+        binding.spnModelComment.setOnItemSelectedListener(modelAutoSaveListener);
+        binding.spnModelImage.setOnItemSelectedListener(modelAutoSaveListener);
 
         // Helper Link Click Listener (Open Browser to Get Key)
         binding.tvGetApiKeyLink.setOnClickListener(v -> {
@@ -445,6 +470,26 @@ public class SettingsFragment extends Fragment {
             updateTokenMetrics(updated);
             Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_token_statistics_reset_to_zero), Toast.LENGTH_SHORT).show();
         });
+    }
+
+    private void persistSelectedModels() {
+        if (binding == null || prefManager == null) return;
+        LLMConfig current = prefManager.getConfig();
+        String provider = getSelectedProvider();
+        String apiKey = binding.etApiKey.getText() != null
+                ? binding.etApiKey.getText().toString().trim()
+                : current.getApiKey();
+        boolean isDemo = binding.switchDemoMode.isChecked();
+        String modelPost = binding.spnModelPost.getSelectedItem() != null
+                ? binding.spnModelPost.getSelectedItem().toString()
+                : current.getPostGenerationModel();
+        String modelComment = binding.spnModelComment.getSelectedItem() != null
+                ? binding.spnModelComment.getSelectedItem().toString()
+                : current.getCommentClassificationModel();
+        String modelImage = binding.spnModelImage.getSelectedItem() != null
+                ? binding.spnModelImage.getSelectedItem().toString()
+                : current.getImagePromptModel();
+        prefManager.saveConfig(provider, apiKey, isDemo, modelPost, modelComment, modelImage);
     }
 
     private void refreshAccountDisplay() {

@@ -726,52 +726,73 @@
                         android:textStyle="bold" />
 
                     <!-- Post Gen Model -->
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="@string/ui_post_generation_model"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp" />
-                    <Spinner
-                        android:id="@+id/spnModelPost"
-                        android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:layout_marginTop="4dp"
-                        android:background="@drawable/bg_soft_input"
-                        android:paddingHorizontal="8dp" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="0.85"
+                            android:text="@string/ui_post_generation_model"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp" />
+                        <Spinner
+                            android:id="@+id/spnModelPost"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_weight="1.15"
+                            android:background="@drawable/bg_soft_input"
+                            android:paddingHorizontal="8dp" />
+                    </LinearLayout>
 
                     <!-- Comment Model -->
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/ui_comment_classification_and_reply_model"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp" />
-                    <Spinner
-                        android:id="@+id/spnModelComment"
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:layout_marginTop="4dp"
-                        android:background="@drawable/bg_soft_input"
-                        android:paddingHorizontal="8dp" />
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="0.85"
+                            android:text="@string/ui_comment_classification_and_reply_model"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp" />
+                        <Spinner
+                            android:id="@+id/spnModelComment"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_weight="1.15"
+                            android:background="@drawable/bg_soft_input"
+                            android:paddingHorizontal="8dp" />
+                    </LinearLayout>
 
                     <!-- Image Prompt Model -->
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/ui_image_description_model"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp" />
-                    <Spinner
-                        android:id="@+id/spnModelImage"
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:layout_marginTop="4dp"
-                        android:background="@drawable/bg_soft_input"
-                        android:paddingHorizontal="8dp" />
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="0.85"
+                            android:text="@string/ui_image_description_model"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp" />
+                        <Spinner
+                            android:id="@+id/spnModelImage"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_weight="1.15"
+                            android:background="@drawable/bg_soft_input"
+                            android:paddingHorizontal="8dp" />
+                    </LinearLayout>
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
