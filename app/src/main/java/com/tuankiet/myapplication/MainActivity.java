@@ -25,18 +25,37 @@ import com.tuankiet.myapplication.ui.settings.SettingsFragment;
 
 public class MainActivity extends AppCompatActivity {
 
+    private static final String TAG_HOME = "tab_home";
+    private static final String TAG_CREATE = "tab_create";
+    private static final String TAG_INBOX = "tab_inbox";
+    private static final String TAG_ANALYTICS = "tab_analytics";
+    private static final String TAG_SETTINGS = "tab_settings";
+
     private ActivityMainBinding binding;
-    private final HomeFragment homeFragment = new HomeFragment();
-    private final CreatePostFragment createPostFragment = new CreatePostFragment();
-    private final InboxFragment inboxFragment = new InboxFragment();
-    private final AnalyticsFragment analyticsFragment = new AnalyticsFragment();
-    private final SettingsFragment settingsFragment = new SettingsFragment();
+    private HomeFragment homeFragment;
+    private CreatePostFragment createPostFragment;
+    private InboxFragment inboxFragment;
+    private AnalyticsFragment analyticsFragment;
+    private SettingsFragment settingsFragment;
+    private Fragment activeFragment;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+
+        FragmentManager fm = getSupportFragmentManager();
+        homeFragment = (HomeFragment) fm.findFragmentByTag(TAG_HOME);
+        if (homeFragment == null) homeFragment = new HomeFragment();
+        createPostFragment = (CreatePostFragment) fm.findFragmentByTag(TAG_CREATE);
+        if (createPostFragment == null) createPostFragment = new CreatePostFragment();
+        inboxFragment = (InboxFragment) fm.findFragmentByTag(TAG_INBOX);
+        if (inboxFragment == null) inboxFragment = new InboxFragment();
+        analyticsFragment = (AnalyticsFragment) fm.findFragmentByTag(TAG_ANALYTICS);
+        if (analyticsFragment == null) analyticsFragment = new AnalyticsFragment();
+        settingsFragment = (SettingsFragment) fm.findFragmentByTag(TAG_SETTINGS);
+        if (settingsFragment == null) settingsFragment = new SettingsFragment();
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.main, (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -82,7 +101,18 @@ public class MainActivity extends AppCompatActivity {
 
         // Default to Home Fragment
         if (savedInstanceState == null) {
-            switchFragment(homeFragment);
+            switchFragment(homeFragment, TAG_HOME);
+        } else {
+            Fragment[] all = {homeFragment, createPostFragment, inboxFragment, analyticsFragment, settingsFragment};
+            for (Fragment f : all) {
+                if (f != null && f.isAdded() && !f.isHidden()) {
+                    activeFragment = f;
+                    break;
+                }
+            }
+            if (activeFragment == null) {
+                switchFragment(homeFragment, TAG_HOME);
+            }
         }
 
         handleIncomingIntent(getIntent());
@@ -147,19 +177,19 @@ public class MainActivity extends AppCompatActivity {
         binding.bottomNavigation.setOnItemSelectedListener(item -> {
             int itemId = item.getItemId();
             if (itemId == R.id.nav_home) {
-                switchFragment(homeFragment);
+                switchFragment(homeFragment, TAG_HOME);
                 return true;
             } else if (itemId == R.id.nav_create) {
-                switchFragment(createPostFragment);
+                switchFragment(createPostFragment, TAG_CREATE);
                 return true;
             } else if (itemId == R.id.nav_inbox) {
-                switchFragment(inboxFragment);
+                switchFragment(inboxFragment, TAG_INBOX);
                 return true;
             } else if (itemId == R.id.nav_analytics) {
-                switchFragment(analyticsFragment);
+                switchFragment(analyticsFragment, TAG_ANALYTICS);
                 return true;
             } else if (itemId == R.id.nav_settings) {
-                switchFragment(settingsFragment);
+                switchFragment(settingsFragment, TAG_SETTINGS);
                 return true;
             }
             return false;
@@ -170,10 +200,27 @@ public class MainActivity extends AppCompatActivity {
         binding.bottomNavigation.setSelectedItemId(navItemId);
     }
 
-    private void switchFragment(Fragment fragment) {
+    private void switchFragment(Fragment fragment, String tag) {
+        if (fragment == null || fragment == activeFragment) {
+            return;
+        }
         FragmentManager fm = getSupportFragmentManager();
         FragmentTransaction transaction = fm.beginTransaction();
-        transaction.replace(R.id.fragmentContainer, fragment);
+        if (activeFragment != null && activeFragment.isAdded()) {
+            transaction.hide(activeFragment);
+        }
+        if (fragment.isAdded()) {
+            transaction.show(fragment);
+        } else {
+            transaction.add(R.id.fragmentContainer, fragment, tag);
+        }
         transaction.commit();
+        activeFragment = fragment;
+
+        if (fragment == homeFragment && homeFragment.isAdded()) {
+            homeFragment.loadData();
+        } else if (fragment == settingsFragment && settingsFragment.isAdded()) {
+            settingsFragment.loadSettings();
+        }
     }
 }

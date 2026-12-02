@@ -833,6 +833,7 @@
 
             <!-- Channel Switcher Card (Facebook vs Threads only, NO LinkedIn!) -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardReviewPlatformTabs"
                 style="@style/SocialCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -866,9 +867,9 @@
             <androidx.core.widget.NestedScrollView
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
+                android:layout_marginTop="10dp"
                 android:layout_weight="1"
                 android:clipToPadding="false"
-                android:paddingTop="10dp"
                 android:paddingBottom="20dp">
 
                 <LinearLayout
@@ -948,6 +949,8 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="10dp"
+                                android:clipToPadding="false"
+                                android:paddingEnd="8dp"
                                 android:scrollbars="none">
 
                                 <LinearLayout
@@ -963,7 +966,7 @@
                                         android:insetTop="0dp"
                                         android:insetBottom="0dp"
                                         android:minHeight="0dp"
-                                        android:paddingHorizontal="10dp"
+                                        android:paddingHorizontal="9dp"
                                         android:text="@string/ui_shorter"
                                         android:textColor="@color/primary_dark"
                                         android:textSize="11sp"
@@ -980,7 +983,7 @@
                                         android:insetTop="0dp"
                                         android:insetBottom="0dp"
                                         android:minHeight="0dp"
-                                        android:paddingHorizontal="10dp"
+                                        android:paddingHorizontal="9dp"
                                         android:text="@string/ui_more_formal"
                                         android:textColor="@color/primary_dark"
                                         android:textSize="11sp"
@@ -997,7 +1000,7 @@
                                         android:insetTop="0dp"
                                         android:insetBottom="0dp"
                                         android:minHeight="0dp"
-                                        android:paddingHorizontal="10dp"
+                                        android:paddingHorizontal="9dp"
                                         android:text="@string/ui_change_opening_hook"
                                         android:textColor="@color/primary_dark"
                                         android:textSize="11sp"
@@ -1261,7 +1264,8 @@
                                 android:maxLines="2"
                                 android:text="@string/ui_image_prompt_minimal_tech"
                                 android:textColor="@color/text_muted"
-                                android:textSize="10sp" />
+                                android:textSize="10sp"
+                                android:visibility="gone" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
@@ -1275,34 +1279,40 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnPublishNow"
                             android:layout_width="0dp"
-                            android:layout_height="40dp"
+                            android:layout_height="42dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
+                            android:maxLines="1"
                             android:minHeight="0dp"
+                            android:paddingHorizontal="8dp"
                             android:text="@string/ui_approve_and_publish"
                             android:textColor="@color/white"
-                            android:textSize="11sp"
+                            android:textSize="12sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/primary"
-                            app:cornerRadius="20dp" />
+                            app:cornerRadius="21dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSaveDraft"
                             android:layout_width="0dp"
-                            android:layout_height="40dp"
+                            android:layout_height="42dp"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
+                            android:maxLines="1"
                             android:minHeight="0dp"
+                            android:paddingHorizontal="8dp"
                             android:text="@string/ui_save_draft"
                             android:textColor="@color/text_primary"
-                            android:textSize="11sp"
+                            android:textSize="12sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/card_bg"
-                            app:cornerRadius="20dp"
+                            app:cornerRadius="21dp"
                             app:strokeWidth="0dp" />
                     </LinearLayout>
 
@@ -1316,35 +1326,41 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnOpenPreviewDialog"
                             android:layout_width="0dp"
-                            android:layout_height="38dp"
+                            android:layout_height="40dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
+                            android:maxLines="1"
                             android:minHeight="0dp"
+                            android:paddingHorizontal="8dp"
                             android:text="@string/ui_preview"
                             android:textColor="@color/primary_dark"
-                            android:textSize="11sp"
+                            android:textSize="12sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/primary_light"
-                            app:cornerRadius="19dp"
+                            app:cornerRadius="20dp"
                             app:strokeWidth="0dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnShareToRealApp"
                             android:layout_width="0dp"
-                            android:layout_height="38dp"
+                            android:layout_height="40dp"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
+                            android:maxLines="1"
                             android:minHeight="0dp"
+                            android:paddingHorizontal="8dp"
                             android:text="@string/ui_share_or_publish"
                             android:textColor="@color/primary_dark"
-                            android:textSize="11sp"
+                            android:textSize="12sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/bg_soft_fill"
-                            app:cornerRadius="19dp"
+                            app:cornerRadius="20dp"
                             app:strokeWidth="0dp" />
 
                         <com.google.android.material.button.MaterialButton
