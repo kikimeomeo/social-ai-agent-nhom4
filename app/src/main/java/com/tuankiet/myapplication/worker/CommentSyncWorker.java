@@ -123,42 +123,65 @@ public class CommentSyncWorker extends Worker {
         }
 
         // Xoay vòng đa dạng kịch bản Facebook & Threads phủ đủ 5 nhóm + PII + AI chưa chắc chắn
-        int idx = Math.abs(demoScenarioCounter.getAndIncrement()) % 6;
-        SocialPlatform platform;
-        String author;
-        String content;
-
-        switch (idx) {
-            case 0: // PRAISE (Facebook) -> Đủ điều kiện tự động trả lời khi bật chế độ
-                platform = SocialPlatform.FACEBOOK;
-                author = "Phan Thanh Tùng";
-                content = "Bài viết rất thiết thực và hữu ích cho team Marketing, cảm ơn kênh nhiều nhé!";
+        // Tránh chèn trùng bình luận mẫu đã tồn tại trong SQLite
+        List<CommentItem> existingComments = dbHelper.getAllComments();
+        SocialPlatform platform = SocialPlatform.FACEBOOK;
+        String author = null;
+        String content = null;
+        for (int attempt = 0; attempt < 6; attempt++) {
+            int idx = Math.abs(demoScenarioCounter.getAndIncrement()) % 6;
+            SocialPlatform candPlatform;
+            String candAuthor;
+            String candContent;
+            switch (idx) {
+                case 0: // PRAISE (Facebook) -> Đủ điều kiện tự động trả lời khi bật chế độ
+                    candPlatform = SocialPlatform.FACEBOOK;
+                    candAuthor = "Phan Thanh Tùng";
+                    candContent = "Bài viết rất thiết thực và hữu ích cho team Marketing, cảm ơn kênh nhiều nhé!";
+                    break;
+                case 1: // QUESTION FAQ (Threads) -> Đủ điều kiện tự động trả lời khi bật chế độ
+                    candPlatform = SocialPlatform.THREADS;
+                    candAuthor = "@hoanglan.dev";
+                    candContent = "App có hỗ trợ dùng thử miễn phí và nhập Gemini API Key cá nhân không bạn?";
+                    break;
+                case 2: // SUGGESTION (Facebook) -> KHÔNG tự động trả lời (chỉ gợi ý cho người duyệt)
+                    candPlatform = SocialPlatform.FACEBOOK;
+                    candAuthor = "Vũ Minh Đức";
+                    candContent = "Nội dung khá ổn, góp ý thêm là bạn nên bổ sung ví dụ thực tế khi chạy nền với WorkManager nhé!";
+                    break;
+                case 3: // NEGATIVE (Threads) -> TUYỆT ĐỐI CHẶN tự động trả lời
+                    candPlatform = SocialPlatform.THREADS;
+                    candAuthor = "@hoanghai.critique";
+                    candContent = "Bài viết này nhìn giống bot tự sinh quá, rất tệ và thiếu cảm xúc thực tế!";
+                    break;
+                case 4: // PII (Facebook) -> TUYỆT ĐỐI CHẶN tự động trả lời vì chứa SĐT/Email
+                    candPlatform = SocialPlatform.FACEBOOK;
+                    candAuthor = "Ngọc Mai";
+                    candContent = "Mình cần tư vấn gói triển khai riêng, liên hệ giúp mình qua số 0987654321 hoặc mai.le@company.vn nhé!";
+                    break;
+                default: // SPAM (Threads) -> TUYỆT ĐỐI CHẶN tự động trả lời
+                    candPlatform = SocialPlatform.THREADS;
+                    candAuthor = "@promo_fast99";
+                    candContent = "Bấm vào link bit.ly/spam-promo nhận ngay khóa học làm giàu cấp tốc miễn phí 100%!";
+                    break;
+            }
+            boolean duplicate = false;
+            for (CommentItem existing : existingComments) {
+                if (existing.getAuthorName() != null && existing.getAuthorName().equals(candAuthor)
+                        && existing.getContent() != null && existing.getContent().equals(candContent)) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                platform = candPlatform;
+                author = candAuthor;
+                content = candContent;
                 break;
-            case 1: // QUESTION FAQ (Threads) -> Đủ điều kiện tự động trả lời khi bật chế độ
-                platform = SocialPlatform.THREADS;
-                author = "@hoanglan.dev";
-                content = "App có hỗ trợ dùng thử miễn phí và nhập Gemini API Key cá nhân không bạn?";
-                break;
-            case 2: // SUGGESTION (Facebook) -> KHÔNG tự động trả lời (chỉ gợi ý cho người duyệt)
-                platform = SocialPlatform.FACEBOOK;
-                author = "Vũ Minh Đức";
-                content = "Nội dung khá ổn, góp ý thêm là bạn nên bổ sung ví dụ thực tế khi chạy nền với WorkManager nhé!";
-                break;
-            case 3: // NEGATIVE (Threads) -> TUYỆT ĐỐI CHẶN tự động trả lời
-                platform = SocialPlatform.THREADS;
-                author = "@hoanghai.critique";
-                content = "Bài viết này nhìn giống bot tự sinh quá, rất tệ và thiếu cảm xúc thực tế!";
-                break;
-            case 4: // PII (Facebook) -> TUYỆT ĐỐI CHẶN tự động trả lời vì chứa SĐT/Email
-                platform = SocialPlatform.FACEBOOK;
-                author = "Ngọc Mai";
-                content = "Mình cần tư vấn gói triển khai riêng, liên hệ giúp mình qua số 0987654321 hoặc mai.le@company.vn nhé!";
-                break;
-            default: // SPAM (Threads) -> TUYỆT ĐỐI CHẶN tự động trả lời
-                platform = SocialPlatform.THREADS;
-                author = "@promo_fast99";
-                content = "Bấm vào link bit.ly/spam-promo nhận ngay khóa học làm giàu cấp tốc miễn phí 100%!";
-                break;
+            }
+        }
+        if (author == null || content == null) {
+            return Result.success();
         }
 
         AIAgentOrchestrator orchestrator = new AIAgentOrchestrator(context);

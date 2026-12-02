@@ -37,7 +37,7 @@
         android:clipToPadding="false"
         android:paddingHorizontal="18dp"
         android:paddingTop="6dp"
-        android:paddingBottom="20dp">
+        android:paddingBottom="64dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -152,10 +152,7 @@
                                 android:id="@+id/tvSettingsFbCapabilities"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="@string/ui_publish_read_and_reply_to_comments_growth_analytics"
-                                android:textColor="@color/text_muted"
-                                android:textSize="9sp" />
+                                android:visibility="gone" />
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
@@ -202,51 +199,60 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSaveFbToken"
                             android:layout_width="0dp"
-                            android:layout_height="32dp"
+                            android:layout_height="34dp"
                             android:layout_marginEnd="4dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
+                            android:maxLines="1"
                             android:minHeight="0dp"
+                            android:paddingHorizontal="6dp"
                             android:text="@string/ui_save_token"
                             android:textColor="@color/white"
-                            android:textSize="10sp"
+                            android:textSize="11sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/primary"
-                            app:cornerRadius="16dp" />
+                            app:cornerRadius="17dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnRefreshFbToken"
                             android:layout_width="0dp"
-                            android:layout_height="32dp"
+                            android:layout_height="34dp"
                             android:layout_marginHorizontal="4dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
+                            android:maxLines="1"
                             android:minHeight="0dp"
+                            android:paddingHorizontal="6dp"
                             android:text="@string/ui_refresh"
                             android:textColor="@color/primary_dark"
-                            android:textSize="10sp"
+                            android:textSize="11sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/bg_soft_fill"
-                            app:cornerRadius="16dp"
+                            app:cornerRadius="17dp"
                             app:strokeWidth="0dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnDisconnectFb"
                             android:layout_width="0dp"
-                            android:layout_height="32dp"
+                            android:layout_height="34dp"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
+                            android:maxLines="1"
                             android:minHeight="0dp"
+                            android:paddingHorizontal="6dp"
                             android:text="@string/ui_disconnect"
                             android:textColor="@color/status_red"
-                            android:textSize="10sp"
+                            android:textSize="11sp"
                             android:textStyle="bold"
                             app:backgroundTint="#FEE2E2"
-                            app:cornerRadius="16dp"
+                            app:cornerRadius="17dp"
                             app:strokeWidth="0dp" />
                     </LinearLayout>
 
@@ -300,10 +306,7 @@
                                 android:id="@+id/tvSettingsThreadsCapabilities"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="@string/ui_publish_read_and_reply_mentions_post_links"
-                                android:textColor="@color/text_muted"
-                                android:textSize="9sp" />
+                                android:visibility="gone" />
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
@@ -344,51 +347,60 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSaveThreadsToken"
                             android:layout_width="0dp"
-                            android:layout_height="32dp"
+                            android:layout_height="34dp"
                             android:layout_marginEnd="4dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
+                            android:maxLines="1"
                             android:minHeight="0dp"
+                            android:paddingHorizontal="6dp"
                             android:text="@string/ui_save_token"
                             android:textColor="@color/white"
-                            android:textSize="10sp"
+                            android:textSize="11sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/primary"
-                            app:cornerRadius="16dp" />
+                            app:cornerRadius="17dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnRefreshThreadsToken"
                             android:layout_width="0dp"
-                            android:layout_height="32dp"
+                            android:layout_height="34dp"
                             android:layout_marginHorizontal="4dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
+                            android:maxLines="1"
                             android:minHeight="0dp"
+                            android:paddingHorizontal="6dp"
                             android:text="@string/ui_refresh"
                             android:textColor="@color/primary_dark"
-                            android:textSize="10sp"
+                            android:textSize="11sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/bg_soft_fill"
-                            app:cornerRadius="16dp"
+                            app:cornerRadius="17dp"
                             app:strokeWidth="0dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnDisconnectThreads"
                             android:layout_width="0dp"
-                            android:layout_height="32dp"
+                            android:layout_height="34dp"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
+                            android:maxLines="1"
                             android:minHeight="0dp"
+                            android:paddingHorizontal="6dp"
                             android:text="@string/ui_disconnect"
-                            android:textColor="@color/primary_dark"
-                            android:textSize="10sp"
+                            android:textColor="@color/status_red"
+                            android:textSize="11sp"
                             android:textStyle="bold"
-                            app:backgroundTint="@color/bg_soft_fill"
-                            app:cornerRadius="16dp"
+                            app:backgroundTint="#FEE2E2"
+                            app:cornerRadius="17dp"
                             app:strokeWidth="0dp" />
                     </LinearLayout>
                 </LinearLayout>

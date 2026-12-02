@@ -373,7 +373,7 @@ public class InboxFragment extends Fragment {
 
         isBotRunning = true;
         binding.btnRunControlledAutoReply.setEnabled(false);
-        binding.btnRunControlledAutoReply.setText(getString(com.tuankiet.myapplication.R.string.message_checking_safety_and_preparing_replies));
+        binding.btnRunControlledAutoReply.setAlpha(0.6f);
 
         final String threadsToken = prefManager.getThreadsToken();
         final String fbPageToken = prefManager.getFacebookPageToken();
@@ -503,11 +503,15 @@ public class InboxFragment extends Fragment {
                     report.append(getString(com.tuankiet.myapplication.R.string.message_n_n_sending_failed_kept_unanswered)).append(fApiFail);
                 }
 
-                new AlertDialog.Builder(requireContext())
-                        .setTitle(getString(com.tuankiet.myapplication.R.string.message_controlled_auto_reply_results))
-                        .setMessage(report.toString())
-                        .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_confirm), null)
-                        .show();
+                com.tuankiet.myapplication.util.AppDialogHelper.showInfoSheet(
+                        requireContext(),
+                        getString(com.tuankiet.myapplication.R.string.message_controlled_auto_reply_results),
+                        report.toString().trim(),
+                        getString(com.tuankiet.myapplication.R.string.message_confirm),
+                        null,
+                        null,
+                        null
+                );
             });
         });
     }
@@ -536,21 +540,28 @@ public class InboxFragment extends Fragment {
         dialogBinding.tvDialogCommentText.setText(item.getContent());
 
         final boolean[] manualDraftRevealed = {false};
-        bindDialogAnalysisState(dialogBinding, item, manualDraftRevealed[0]);
+        final boolean[] extraReplyUnlocked = {false};
 
-        if (item.isAnswered() && item.getReplyText() != null) {
-            dialogBinding.etReplyInput.setText(item.getReplyText());
-        } else if (!CommentSafetyPolicy.shouldHideAutoSuggestionByDefault(item)
+        if (!item.isAnswered()
+                && !CommentSafetyPolicy.shouldHideAutoSuggestionByDefault(item)
                 && item.getAiSuggestedReply() != null
-                && !item.getAiSuggestedReply().trim().isEmpty()) {
-            // Điền sẵn gợi ý vào ô soạn thảo để người dùng có thể chỉnh sửa trực tiếp trước khi gửi (chỉ với comment an toàn/góp ý/câu hỏi)
-            if (!CommentSafetyPolicy.shouldShowSafetyAlert(item)) {
-                dialogBinding.etReplyInput.setText(item.getAiSuggestedReply());
-                dialogBinding.etReplyInput.setSelection(dialogBinding.etReplyInput.getText().length());
-            }
+                && !item.getAiSuggestedReply().trim().isEmpty()
+                && !CommentSafetyPolicy.shouldShowSafetyAlert(item)) {
+            // Điền sẵn gợi ý vào ô soạn thảo để người dùng sửa trực tiếp, tránh lặp 2 khung nội dung y hệt nhau
+            dialogBinding.etReplyInput.setText(item.getAiSuggestedReply());
+            dialogBinding.etReplyInput.setSelection(dialogBinding.etReplyInput.getText().length());
         }
 
-        // Hiển thị rõ kênh gửi (API thật hay Demo cục bộ)
+        bindDialogAnalysisState(dialogBinding, item, manualDraftRevealed[0], extraReplyUnlocked[0]);
+
+        dialogBinding.btnAddExtraReply.setOnClickListener(v -> {
+            extraReplyUnlocked[0] = true;
+            dialogBinding.etReplyInput.setText("");
+            bindDialogAnalysisState(dialogBinding, item, manualDraftRevealed[0], true);
+            dialogBinding.etReplyInput.requestFocus();
+        });
+
+        // Hiển thị ngắn gọn kênh gửi (API thật hay Demo cục bộ — không lộ ID kỹ thuật)
         String remoteId = item.getEffectiveExternalCommentId();
         String threadsToken = prefManager.getThreadsToken();
         String fbPageToken = prefManager.getFacebookPageToken();
@@ -560,9 +571,9 @@ public class InboxFragment extends Fragment {
                 && remoteId != null && fbPageToken != null && !fbPageToken.isEmpty();
 
         if (canSendThreadsApi) {
-            dialogBinding.tvDeliveryChannelHint.setText(getString(com.tuankiet.myapplication.R.string.message_reply_will_be_sent_to_threads) + remoteId + ")");
+            dialogBinding.tvDeliveryChannelHint.setText(getString(com.tuankiet.myapplication.R.string.message_reply_will_be_sent_to_threads));
         } else if (canSendFbApi) {
-            dialogBinding.tvDeliveryChannelHint.setText(getString(com.tuankiet.myapplication.R.string.message_reply_will_be_sent_to_facebook) + remoteId + ")");
+            dialogBinding.tvDeliveryChannelHint.setText(getString(com.tuankiet.myapplication.R.string.message_reply_will_be_sent_to_facebook));
         } else {
             String platformName = item.getPlatform() != null ? item.getPlatform().getShortName() : "MXH";
             dialogBinding.tvDeliveryChannelHint.setText(getString(com.tuankiet.myapplication.R.string.message_local_demo) + platformName + getString(com.tuankiet.myapplication.R.string.message_connect_an_account_and_sync_published_posts_to_send_replies));
@@ -571,6 +582,7 @@ public class InboxFragment extends Fragment {
         // Nút "Tạo lại" gợi ý theo ngữ cảnh bài viết bằng AI
         dialogBinding.btnRegenerateSuggestion.setOnClickListener(v -> {
             dialogBinding.btnRegenerateSuggestion.setEnabled(false);
+            dialogBinding.tvAiSuggestedText.setVisibility(View.VISIBLE);
             dialogBinding.tvAiSuggestedText.setText(getString(com.tuankiet.myapplication.R.string.message_ai_is_preparing_a_suggestion));
             if (item.getPostContent() == null || item.getPostContent().trim().isEmpty()) {
                 item.setPostContent(repository.findPostContentByTitle(item.getPostTitle()));
@@ -580,7 +592,13 @@ public class InboxFragment extends Fragment {
                 dialogBinding.btnRegenerateSuggestion.setEnabled(true);
                 CommentSafetyPolicy.applyAnalysisToComment(item, analysis);
                 repository.updateCommentAnalysis(item);
-                bindDialogAnalysisState(dialogBinding, item, manualDraftRevealed[0]);
+                if (!CommentSafetyPolicy.shouldHideAutoSuggestionByDefault(item)
+                        && !CommentSafetyPolicy.shouldShowSafetyAlert(item)
+                        && item.getAiSuggestedReply() != null) {
+                    dialogBinding.etReplyInput.setText(item.getAiSuggestedReply());
+                    dialogBinding.etReplyInput.setSelection(dialogBinding.etReplyInput.getText().length());
+                }
+                bindDialogAnalysisState(dialogBinding, item, manualDraftRevealed[0], extraReplyUnlocked[0]);
                 loadComments();
                 Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_classification_and_reply_suggestion_updated), Toast.LENGTH_SHORT).show();
             });
@@ -598,7 +616,7 @@ public class InboxFragment extends Fragment {
                 item.setAiSuggestedReply(draft);
             }
             if (draft != null && !draft.trim().isEmpty()) {
-                bindDialogAnalysisState(dialogBinding, item, true);
+                bindDialogAnalysisState(dialogBinding, item, true, extraReplyUnlocked[0]);
             }
         });
 
@@ -670,7 +688,7 @@ public class InboxFragment extends Fragment {
         dialog.show();
     }
 
-    private void bindDialogAnalysisState(DialogReplyCommentBinding dialogBinding, CommentItem item, boolean manualDraftRevealed) {
+    private void bindDialogAnalysisState(DialogReplyCommentBinding dialogBinding, CommentItem item, boolean manualDraftRevealed, boolean extraReplyUnlocked) {
         CommentAdapter.bindCategoryBadge(dialogBinding.tvDialogCategoryBadge, item);
 
         CommentSafetyPolicy.AutoReplyDecision decision = CommentSafetyPolicy.evaluateAutoReply(item);
@@ -683,6 +701,43 @@ public class InboxFragment extends Fragment {
 
         boolean showAlert = CommentSafetyPolicy.shouldShowSafetyAlert(item);
         boolean isNegative = CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(item.getCategory());
+        boolean isReadOnlyAnswered = item.isAnswered() && !extraReplyUnlocked;
+
+        if (item.isAnswered()) {
+            dialogBinding.cardSentReply.setVisibility(View.VISIBLE);
+            dialogBinding.tvSentReplyHeader.setText(item.isAutoReplied()
+                    ? getString(com.tuankiet.myapplication.R.string.message_replied_automatically_3)
+                    : getString(com.tuankiet.myapplication.R.string.ui_sent_reply_title));
+            String sentReply = (item.getReplyText() != null && !item.getReplyText().trim().isEmpty())
+                    ? item.getReplyText().trim()
+                    : getString(com.tuankiet.myapplication.R.string.message_no_result);
+            dialogBinding.tvSentReplyText.setText(sentReply);
+            dialogBinding.btnAddExtraReply.setVisibility(isReadOnlyAnswered ? View.VISIBLE : View.GONE);
+        } else {
+            dialogBinding.cardSentReply.setVisibility(View.GONE);
+        }
+
+        if (isReadOnlyAnswered) {
+            dialogBinding.cardSafetyAlert.setVisibility(showAlert ? View.VISIBLE : View.GONE);
+            if (showAlert) {
+                String detail = item.getRiskWarning();
+                if (detail == null || detail.trim().isEmpty()) {
+                    detail = decision.reasonMessage;
+                }
+                dialogBinding.tvSafetyAlertDetail.setText(detail);
+                dialogBinding.btnRequestManualDraft.setVisibility(View.GONE);
+            }
+            dialogBinding.cardAiSuggestedReply.setVisibility(View.GONE);
+            dialogBinding.etReplyInput.setVisibility(View.GONE);
+            dialogBinding.tvDeliveryChannelHint.setVisibility(View.GONE);
+            dialogBinding.btnSendReply.setVisibility(View.GONE);
+            return;
+        }
+
+        dialogBinding.etReplyInput.setVisibility(View.VISIBLE);
+        dialogBinding.tvDeliveryChannelHint.setVisibility(View.VISIBLE);
+        dialogBinding.btnSendReply.setVisibility(View.VISIBLE);
+
         boolean hideSuggestion = CommentSafetyPolicy.shouldHideAutoSuggestionByDefault(item)
                 && !(isNegative && manualDraftRevealed);
 
@@ -712,17 +767,26 @@ public class InboxFragment extends Fragment {
                             ? getString(com.tuankiet.myapplication.R.string.message_suggested_conciliatory_draft_manual_review_only)
                             : (showAlert
                             ? getString(com.tuankiet.myapplication.R.string.message_cautious_ai_suggestion_manual_review_only)
-                            : getString(com.tuankiet.myapplication.R.string.message_ai_suggestion_based_on_the_post))
+                            : getString(com.tuankiet.myapplication.R.string.ui_ai_suggestion_compact))
             );
             String suggested = item.getAiSuggestedReply();
             if (suggested == null || suggested.trim().isEmpty()) {
                 suggested = getString(com.tuankiet.myapplication.R.string.message_thank_you_for_your_interest_and_comment);
             }
+            String currentInput = dialogBinding.etReplyInput.getText() != null
+                    ? dialogBinding.etReplyInput.getText().toString().trim()
+                    : "";
+            boolean alreadySameInInput = !currentInput.isEmpty() && currentInput.equals(suggested.trim());
             dialogBinding.tvAiSuggestedText.setText(suggested);
+            dialogBinding.tvAiSuggestedText.setVisibility(alreadySameInInput ? View.GONE : View.VISIBLE);
+            dialogBinding.btnApplySuggestion.setVisibility(alreadySameInInput ? View.GONE : View.VISIBLE);
+
             final String finalSuggested = suggested;
             dialogBinding.btnApplySuggestion.setOnClickListener(v -> {
                 dialogBinding.etReplyInput.setText(finalSuggested);
                 dialogBinding.etReplyInput.setSelection(finalSuggested.length());
+                dialogBinding.tvAiSuggestedText.setVisibility(View.GONE);
+                dialogBinding.btnApplySuggestion.setVisibility(View.GONE);
             });
             dialogBinding.etReplyInput.setHint(getString(com.tuankiet.myapplication.R.string.message_edit_the_suggestion_or_enter_your_reply));
         }

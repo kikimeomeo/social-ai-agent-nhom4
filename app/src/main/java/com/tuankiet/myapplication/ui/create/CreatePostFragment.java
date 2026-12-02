@@ -509,17 +509,20 @@ public class CreatePostFragment extends Fragment {
 
             sheetBinding.cardOptOpenThreads.setOnClickListener(opt -> {
                 sheetDialog.dismiss();
+                markPostHandedOff();
                 com.tuankiet.myapplication.util.RealSocialPublisher.shareToThreads(requireActivity(), threadsContent);
             });
 
             sheetBinding.cardOptOpenFacebook.setOnClickListener(opt -> {
                 sheetDialog.dismiss();
+                markPostHandedOff();
                 com.tuankiet.myapplication.util.RealSocialPublisher.shareToRealApp(
                         requireActivity(), SocialPlatform.FACEBOOK, fbContent);
             });
 
             sheetBinding.btnOptShareSystem.setOnClickListener(opt -> {
                 sheetDialog.dismiss();
+                markPostHandedOff();
                 Intent shareIntent = new Intent(Intent.ACTION_SEND)
                         .setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, currentTabContent);
@@ -561,6 +564,12 @@ public class CreatePostFragment extends Fragment {
             if (currentPost == null) return;
             requestHumanApprovalBeforePublish();
         });
+    }
+
+    private void markPostHandedOff() {
+        if (currentPost == null || getContext() == null) return;
+        currentPost.setStatus(Post.STATUS_HANDED_OFF);
+        MockDataRepository.getInstance(requireContext()).updatePost(currentPost);
     }
 
     private SocialPlatform getActiveReviewPlatform() {
@@ -785,17 +794,17 @@ public class CreatePostFragment extends Fragment {
         if (currentPost.isTargetFacebook()) {
             PostReviewPolicy.CharCountResult fbCount = PostReviewPolicy.evaluateCharCount(
                     currentPost.getContentFacebook(), SocialPlatform.FACEBOOK);
-            summary.append("• Facebook Page: ").append(fbCount.formattedCounter).append(" ✅\n");
+            summary.append("• Facebook Page: ").append(fbCount.formattedCounter).append("\n");
         }
         if (currentPost.isTargetThreads()) {
             PostReviewPolicy.CharCountResult thCount = PostReviewPolicy.evaluateCharCount(
                     currentPost.getContentThreads(), SocialPlatform.THREADS);
-            summary.append("• Threads: ").append(thCount.formattedCounter).append(" ✅\n");
+            summary.append("• Threads: ").append(thCount.formattedCounter).append("\n");
         }
         if (currentPost.isTargetLinkedIn()) {
             PostReviewPolicy.CharCountResult liCount = PostReviewPolicy.evaluateCharCount(
                     currentPost.getContentLinkedIn(), SocialPlatform.LINKEDIN);
-            summary.append("• LinkedIn: ").append(liCount.formattedCounter).append(" ✅\n");
+            summary.append("• LinkedIn: ").append(liCount.formattedCounter).append("\n");
         }
         summary.append(getString(com.tuankiet.myapplication.R.string.message_illustration_concept)).append(currentPost.getImageVariantIndex() + 1).append("\n");
 
@@ -803,33 +812,41 @@ public class CreatePostFragment extends Fragment {
             summary.append(getString(com.tuankiet.myapplication.R.string.message_n_content_safety_warning_n)).append(gate.safetyWarningMessage);
         }
 
-        new AlertDialog.Builder(requireContext())
-                .setTitle(getString(com.tuankiet.myapplication.R.string.message_approve_and_publish))
-                .setMessage(summary.toString())
-                .setNegativeButton(getString(com.tuankiet.myapplication.R.string.message_back_to_editing), null)
-                .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_approve_and_publish_2), (dialog, which) -> {
+        com.tuankiet.myapplication.util.AppDialogHelper.showConfirmSheet(
+                requireContext(),
+                getString(com.tuankiet.myapplication.R.string.message_approve_and_publish),
+                summary.toString().trim(),
+                getString(com.tuankiet.myapplication.R.string.message_approve_and_publish_2),
+                getString(com.tuankiet.myapplication.R.string.message_back_to_editing),
+                false,
+                () -> {
                     currentPost.setUserApproved(true);
                     executeApprovedDemoOrOfflinePublish();
-                })
-                .show();
+                }
+        );
     }
 
     private void showPublishBlockedDialog(PostReviewPolicy.PublishGateResult gate) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(requireContext())
-                .setTitle(getString(com.tuankiet.myapplication.R.string.message_please_edit_before_publishing))
-                .setMessage(gate.blockReason)
-                .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_close_and_edit), null);
-
-        if (PostReviewPolicy.CODE_THREADS_LIMIT_EXCEEDED.equals(gate.code)) {
-            builder.setNeutralButton(getString(com.tuankiet.myapplication.R.string.message_shorten_with_ai_for_threads), (d, w) -> {
-                TabLayout.Tab threadsTab = binding != null ? binding.tabPlatformReview.getTabAt(1) : null;
-                if (threadsTab != null) {
-                    threadsTab.select();
+        String neutralText = PostReviewPolicy.CODE_THREADS_LIMIT_EXCEEDED.equals(gate.code)
+                ? getString(com.tuankiet.myapplication.R.string.message_shorten_with_ai_for_threads)
+                : null;
+        com.tuankiet.myapplication.util.AppDialogHelper.showActionSheet(
+                requireContext(),
+                getString(com.tuankiet.myapplication.R.string.message_please_edit_before_publishing),
+                gate.blockReason != null ? gate.blockReason : "",
+                getString(com.tuankiet.myapplication.R.string.message_close_and_edit),
+                null,
+                neutralText,
+                null,
+                null,
+                () -> {
+                    TabLayout.Tab threadsTab = binding != null ? binding.tabPlatformReview.getTabAt(1) : null;
+                    if (threadsTab != null) {
+                        threadsTab.select();
+                    }
+                    performRealAiRewrite(PostReviewPolicy.REWRITE_SHORTER);
                 }
-                performRealAiRewrite(PostReviewPolicy.REWRITE_SHORTER);
-            });
-        }
-        builder.show();
+        );
     }
 
     private void executeApprovedDemoOrOfflinePublish() {
@@ -860,12 +877,12 @@ public class CreatePostFragment extends Fragment {
         boolean isOnline = com.tuankiet.myapplication.util.NetworkUtils.isNetworkAvailable(requireContext());
         if (isOnline) {
             // Xuất bản trực tiếp qua WorkManager với theo dõi trạng thái Realtime
-            AlertDialog progressDialog = new AlertDialog.Builder(requireContext())
-                    .setTitle(getString(com.tuankiet.myapplication.R.string.message_publishing))
-                    .setMessage(getString(com.tuankiet.myapplication.R.string.message_publishing_to_your_selected_channels_please_wait))
-                    .setCancelable(false)
-                    .create();
-            progressDialog.show();
+            com.google.android.material.bottomsheet.BottomSheetDialog progressDialog =
+                    com.tuankiet.myapplication.util.AppDialogHelper.showLoadingSheet(
+                            requireContext(),
+                            getString(com.tuankiet.myapplication.R.string.message_publishing),
+                            getString(com.tuankiet.myapplication.R.string.message_publishing_to_your_selected_channels_please_wait)
+                    );
 
             java.util.UUID workId = com.tuankiet.myapplication.worker.PostPublisherWorker.schedulePostPublish(
                     requireContext(),
@@ -886,68 +903,25 @@ public class CreatePostFragment extends Fragment {
 
                             if (workInfo.getState() == androidx.work.WorkInfo.State.SUCCEEDED) {
                                 com.tuankiet.myapplication.worker.CommentSyncWorker.scheduleSimulatedSync(requireContext(), 12);
-
-                                StringBuilder sb = new StringBuilder();
-                                sb.append(getString(com.tuankiet.myapplication.R.string.message_published_to_your_selected_channels_n_n));
-
-                                String primaryUrl = null;
-                                if (updatedPost.isTargetFacebook()) {
-                                    String fbUrl = updatedPost.getFbPostUrl() != null ? updatedPost.getFbPostUrl() : "https://facebook.com/socialai/posts/" + System.currentTimeMillis() % 100000;
-                                    sb.append(getString(com.tuankiet.myapplication.R.string.message_facebook_page_published_n_url)).append(fbUrl).append("\n\n");
-                                    if (primaryUrl == null) primaryUrl = fbUrl;
-                                }
-                                if (updatedPost.isTargetThreads()) {
-                                    String thUrl = updatedPost.getThreadsPostUrl() != null ? updatedPost.getThreadsPostUrl() : "https://www.threads.net/@socialai/post/" + System.currentTimeMillis() % 100000;
-                                    sb.append(getString(com.tuankiet.myapplication.R.string.message_threads_published_n_url)).append(thUrl).append("\n\n");
-                                    if (primaryUrl == null) primaryUrl = thUrl;
-                                }
-
-                                sb.append(getString(com.tuankiet.myapplication.R.string.message_the_post_is_saved_and_comment_monitoring_has_started));
-
-                                final String finalUrl = primaryUrl;
-                                AlertDialog.Builder builder = new AlertDialog.Builder(requireContext())
-                                        .setTitle(getString(com.tuankiet.myapplication.R.string.message_post_published))
-                                        .setMessage(sb.toString())
-                                        .setCancelable(false);
-
-                                if (finalUrl != null && (finalUrl.startsWith("http://") || finalUrl.startsWith("https://"))) {
-                                    builder.setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_open_original_post), (dialog, which) -> {
-                                        try {
-                                            Intent openUrl = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(finalUrl));
-                                            startActivity(openUrl);
-                                        } catch (Exception ignored) {}
-                                        if (getActivity() instanceof MainActivity) {
-                                            ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
-                                        }
-                                    });
-                                    builder.setNegativeButton(getString(com.tuankiet.myapplication.R.string.message_go_to_overview), (dialog, which) -> {
-                                        if (getActivity() instanceof MainActivity) {
-                                            ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
-                                        }
-                                    });
-                                } else {
-                                    builder.setPositiveButton(getString(com.tuankiet.myapplication.R.string.ui_view_overview), (dialog, which) -> {
-                                        if (getActivity() instanceof MainActivity) {
-                                            ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
-                                        }
-                                    });
-                                }
-
-                                builder.show();
+                                showPublishSuccessBottomSheet(updatedPost);
                             } else {
                                 String errorMsg = workInfo.getOutputData().getString(com.tuankiet.myapplication.worker.PostPublisherWorker.OUTPUT_ERROR_MESSAGE);
                                 if (errorMsg == null || errorMsg.isEmpty()) errorMsg = updatedPost.getPublishError();
                                 if (errorMsg == null || errorMsg.isEmpty()) errorMsg = getString(com.tuankiet.myapplication.R.string.message_authentication_failed_or_the_server_rejected_the_post);
 
-                                new AlertDialog.Builder(requireContext())
-                                        .setTitle(getString(com.tuankiet.myapplication.R.string.message_unable_to_publish))
-                                        .setMessage(getString(com.tuankiet.myapplication.R.string.message_unable_to_finish_publishing_n_n) + errorMsg + getString(com.tuankiet.myapplication.R.string.message_n_ncheck_your_account_settings_or_try_again_later))
-                                        .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_ok), (dialog, which) -> {
+                                com.tuankiet.myapplication.util.AppDialogHelper.showInfoSheet(
+                                        requireContext(),
+                                        getString(com.tuankiet.myapplication.R.string.message_unable_to_publish),
+                                        getString(com.tuankiet.myapplication.R.string.message_unable_to_finish_publishing_n_n) + errorMsg + getString(com.tuankiet.myapplication.R.string.message_n_ncheck_your_account_settings_or_try_again_later),
+                                        getString(com.tuankiet.myapplication.R.string.message_ok),
+                                        null,
+                                        () -> {
                                             if (getActivity() instanceof MainActivity) {
                                                 ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
                                             }
-                                        })
-                                        .show();
+                                        },
+                                        null
+                                );
                             }
                         }
                     });
@@ -960,17 +934,30 @@ public class CreatePostFragment extends Fragment {
             );
             com.tuankiet.myapplication.worker.PostPublisherWorker.scheduleOfflinePublisher(requireContext());
 
-            new AlertDialog.Builder(requireContext())
-                    .setTitle(getString(com.tuankiet.myapplication.R.string.message_added_to_the_offline_queue))
-                    .setMessage(getString(com.tuankiet.myapplication.R.string.message_your_device_is_offline_n_n)
-                            + getString(com.tuankiet.myapplication.R.string.message_your_post_is_queued_and_will_be_published_when_you_reconnect))
-                    .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_go_to_overview_2), (dialog, which) -> {
+            com.tuankiet.myapplication.util.AppDialogHelper.showInfoSheet(
+                    requireContext(),
+                    getString(com.tuankiet.myapplication.R.string.message_added_to_the_offline_queue),
+                    getString(com.tuankiet.myapplication.R.string.message_your_device_is_offline_n_n)
+                            + getString(com.tuankiet.myapplication.R.string.message_your_post_is_queued_and_will_be_published_when_you_reconnect),
+                    getString(com.tuankiet.myapplication.R.string.message_go_to_overview_2),
+                    null,
+                    () -> {
+                        resetFormAfterPublish();
                         if (getActivity() instanceof MainActivity) {
                             ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
                         }
-                    })
-                    .setCancelable(false)
-                    .show();
+                    },
+                    null
+            );
+        }
+    }
+
+    private void resetFormAfterPublish() {
+        currentPost = null;
+        previousReviewTextBeforeRewrite = null;
+        if (binding != null) {
+            binding.etTopic.setText("");
+            goToStep(1);
         }
     }
 
@@ -997,10 +984,26 @@ public class CreatePostFragment extends Fragment {
 
     private String resolveConnectedAuthorLabel(SocialPlatform platform, String fallbackLabel) {
         if (getContext() == null) return fallbackLabel;
+        com.tuankiet.myapplication.data.SecurePreferenceManager prefs =
+                com.tuankiet.myapplication.data.SecurePreferenceManager.getInstance(requireContext());
+        if (platform == SocialPlatform.FACEBOOK) {
+            String realPage = prefs.getFacebookPageName();
+            if (realPage != null && !realPage.trim().isEmpty()) {
+                return realPage.trim() + " (Facebook Page)";
+            }
+        } else if (platform == SocialPlatform.THREADS) {
+            String realUser = prefs.getThreadsUsername();
+            if (realUser != null && !realUser.trim().isEmpty() && !"threads_user".equalsIgnoreCase(realUser.trim())) {
+                String h = realUser.trim();
+                return (h.startsWith("@") ? h : "@" + h) + " (Threads)";
+            }
+        }
         for (SocialAccount acc : MockDataRepository.getInstance(requireContext()).getAccounts()) {
             if (acc.getPlatform() == platform) {
                 if (platform == SocialPlatform.THREADS && acc.getHandle() != null && !acc.getHandle().trim().isEmpty()) {
-                    return acc.getHandle().trim() + " (Threads)";
+                    String h = acc.getHandle().trim();
+                    if (h.contains(" ")) h = "@aitech.vn";
+                    return (h.startsWith("@") ? h : "@" + h) + " (Threads)";
                 }
                 if (acc.getAccountName() != null && !acc.getAccountName().trim().isEmpty()) {
                     return acc.getAccountName().trim() + (platform == SocialPlatform.FACEBOOK ? " (Facebook Page)" : " (Threads)");
@@ -1083,14 +1086,26 @@ public class CreatePostFragment extends Fragment {
                         boolean savedSuccessfully = false;
 
                         try {
-                            long rowId = com.tuankiet.myapplication.data.DatabaseHelper
-                                    .getInstance(appContext)
-                                    .saveThreadsPublication(
-                                            postId,
-                                            realPostUrl,
-                                            content
-                                    );
-
+                            com.tuankiet.myapplication.data.DatabaseHelper db =
+                                    com.tuankiet.myapplication.data.DatabaseHelper.getInstance(appContext);
+                            long rowId = db.saveThreadsPublication(
+                                    postId,
+                                    realPostUrl,
+                                    content
+                            );
+                            if (currentPost != null) {
+                                currentPost.setPublishedThreads(true);
+                                currentPost.setThreadsPostId(postId);
+                                currentPost.setThreadsPostUrl(realPostUrl);
+                                currentPost.setStatus(Post.STATUS_PUBLISHED);
+                                currentPost.setUserApproved(true);
+                                if (currentPost.getId() == 0) {
+                                    long insertedId = db.insertPost(currentPost);
+                                    currentPost.setId(insertedId);
+                                } else {
+                                    db.updatePost(currentPost);
+                                }
+                            }
                             savedSuccessfully = rowId != -1L;
 
                         } catch (Exception e) {
@@ -1132,31 +1147,22 @@ public class CreatePostFragment extends Fragment {
                                         + getString(com.tuankiet.myapplication.R.string.message_nplease_avoid_publishing_again_immediately_to_prevent_duplicates);
                             }
 
-                            androidx.appcompat.app.AlertDialog.Builder builder =
-                                    new androidx.appcompat.app.AlertDialog.Builder(
-                                            requireContext()
-                                    )
-                                            .setTitle(getString(com.tuankiet.myapplication.R.string.message_threads_publishing_result))
-                                            .setMessage(message);
-
-                            if (hasLink) {
-                                builder.setPositiveButton(
-                                        getString(com.tuankiet.myapplication.R.string.message_open_post_2),
-                                        (dialog, which) -> {
-                                            Intent intent = new Intent(
-                                                    Intent.ACTION_VIEW,
-                                                    android.net.Uri.parse(realPostUrl)
-                                            );
+                            com.tuankiet.myapplication.util.AppDialogHelper.showInfoSheet(
+                                    requireContext(),
+                                    getString(com.tuankiet.myapplication.R.string.message_threads_publishing_result),
+                                    message,
+                                    hasLink
+                                            ? getString(com.tuankiet.myapplication.R.string.message_open_post_2)
+                                            : getString(com.tuankiet.myapplication.R.string.ui_close),
+                                    hasLink ? getString(com.tuankiet.myapplication.R.string.ui_close) : null,
+                                    hasLink ? () -> {
+                                        try {
+                                            Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(realPostUrl));
                                             startActivity(intent);
-                                        }
-                                );
-
-                                builder.setNegativeButton(getString(com.tuankiet.myapplication.R.string.ui_close), null);
-                            } else {
-                                builder.setPositiveButton(getString(com.tuankiet.myapplication.R.string.ui_close), null);
-                            }
-
-                            builder.show();
+                                        } catch (Exception ignored) {}
+                                    } : null,
+                                    null
+                            );
                         });
 
                     }).start();
@@ -1164,12 +1170,16 @@ public class CreatePostFragment extends Fragment {
 
                 @Override
                 public void onError(String errorMessage) {
-                    if (getContext() == null) return;
-                    new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                            .setTitle(getString(com.tuankiet.myapplication.R.string.message_threads_publishing_error))
-                            .setMessage(errorMessage)
-                            .setPositiveButton(getString(com.tuankiet.myapplication.R.string.ui_close), null)
-                            .show();
+                    if (!isAdded() || getContext() == null) return;
+                    com.tuankiet.myapplication.util.AppDialogHelper.showInfoSheet(
+                            requireContext(),
+                            getString(com.tuankiet.myapplication.R.string.message_threads_publishing_error),
+                            errorMessage != null ? errorMessage : "",
+                            getString(com.tuankiet.myapplication.R.string.ui_close),
+                            null,
+                            null,
+                            null
+                    );
                 }
             });
         });
@@ -1209,25 +1219,49 @@ public class CreatePostFragment extends Fragment {
                 @Override
                 public void onSuccess(String realPostUrl, String postId) {
                     metaDialog.dismiss();
-                    new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                            .setTitle(getString(com.tuankiet.myapplication.R.string.message_published_to_facebook))
-                            .setMessage(getString(com.tuankiet.myapplication.R.string.message_your_post_is_available_on_your_page_n_npost_link) + realPostUrl)
-                            .setPositiveButton(getString(com.tuankiet.myapplication.R.string.message_open_post), (di, w) -> {
-                                Intent openBrowser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(realPostUrl));
-                                startActivity(openBrowser);
-                            })
-                            .setNegativeButton(getString(com.tuankiet.myapplication.R.string.ui_close), null)
-                            .show();
+                    if (currentPost != null && getContext() != null) {
+                        com.tuankiet.myapplication.data.DatabaseHelper db =
+                                com.tuankiet.myapplication.data.DatabaseHelper.getInstance(requireContext().getApplicationContext());
+                        currentPost.setPublishedFacebook(true);
+                        currentPost.setFbPostId(postId);
+                        currentPost.setFbPostUrl(realPostUrl);
+                        currentPost.setStatus(Post.STATUS_PUBLISHED);
+                        currentPost.setUserApproved(true);
+                        if (currentPost.getId() == 0) {
+                            currentPost.setId(db.insertPost(currentPost));
+                        } else {
+                            db.updatePost(currentPost);
+                        }
+                    }
+                    if (!isAdded() || getContext() == null) return;
+                    boolean hasUrl = realPostUrl != null && (realPostUrl.startsWith("http://") || realPostUrl.startsWith("https://"));
+                    com.tuankiet.myapplication.util.AppDialogHelper.showInfoSheet(
+                            requireContext(),
+                            getString(com.tuankiet.myapplication.R.string.message_published_to_facebook),
+                            getString(com.tuankiet.myapplication.R.string.message_your_post_is_available_on_your_page_n_npost_link) + (hasUrl ? realPostUrl : postId),
+                            hasUrl ? getString(com.tuankiet.myapplication.R.string.message_open_post) : getString(com.tuankiet.myapplication.R.string.ui_close),
+                            hasUrl ? getString(com.tuankiet.myapplication.R.string.ui_close) : null,
+                            hasUrl ? () -> {
+                                try {
+                                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(realPostUrl)));
+                                } catch (Exception ignored) {}
+                            } : null,
+                            null
+                    );
                 }
 
                 @Override
                 public void onError(String errorMessage) {
-                    if (getContext() == null) return;
-                    new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                            .setTitle(getString(com.tuankiet.myapplication.R.string.message_facebook_publishing_error))
-                            .setMessage(errorMessage)
-                            .setPositiveButton(getString(com.tuankiet.myapplication.R.string.ui_close), null)
-                            .show();
+                    if (!isAdded() || getContext() == null) return;
+                    com.tuankiet.myapplication.util.AppDialogHelper.showInfoSheet(
+                            requireContext(),
+                            getString(com.tuankiet.myapplication.R.string.message_facebook_publishing_error),
+                            errorMessage != null ? errorMessage : "",
+                            getString(com.tuankiet.myapplication.R.string.ui_close),
+                            null,
+                            null,
+                            null
+                    );
                 }
             });
         });
@@ -1244,21 +1278,23 @@ public class CreatePostFragment extends Fragment {
                 com.tuankiet.myapplication.databinding.DialogPublishSuccessBinding.inflate(getLayoutInflater());
         dialog.setContentView(dialogBinding.getRoot());
 
-        long randSeed = System.currentTimeMillis() % 100000;
-
         // Facebook
         if (post.isTargetFacebook()) {
             dialogBinding.cardSuccessFacebook.setVisibility(View.VISIBLE);
-            String fbUrl = (post.getFbPostUrl() != null && !post.getFbPostUrl().trim().isEmpty())
-                    ? post.getFbPostUrl()
-                    : "https://facebook.com/socialai/posts/" + randSeed;
-            dialogBinding.tvSuccessFacebookUrl.setText(fbUrl);
-            dialogBinding.tvSuccessFacebookUrl.setOnClickListener(v -> {
-                try {
-                    Intent browser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(dialogBinding.tvSuccessFacebookUrl.getText().toString()));
-                    startActivity(browser);
-                } catch (Exception ignored) {}
-            });
+            String fbUrl = post.getFbPostUrl();
+            boolean hasRealFbUrl = fbUrl != null && (fbUrl.trim().startsWith("http://") || fbUrl.trim().startsWith("https://"));
+            if (hasRealFbUrl) {
+                final String targetFbUrl = fbUrl.trim();
+                dialogBinding.tvSuccessFacebookUrl.setText(targetFbUrl);
+                dialogBinding.tvSuccessFacebookUrl.setOnClickListener(v -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(targetFbUrl)));
+                    } catch (Exception ignored) {}
+                });
+            } else {
+                dialogBinding.tvSuccessFacebookUrl.setText(getString(R.string.ui_published_demo_no_url));
+                dialogBinding.tvSuccessFacebookUrl.setOnClickListener(null);
+            }
         } else {
             dialogBinding.cardSuccessFacebook.setVisibility(View.GONE);
         }
@@ -1266,28 +1302,36 @@ public class CreatePostFragment extends Fragment {
         // Threads
         if (post.isTargetThreads()) {
             dialogBinding.cardSuccessThreads.setVisibility(View.VISIBLE);
-            String threadsUrl = (post.getThreadsPostUrl() != null && !post.getThreadsPostUrl().trim().isEmpty())
-                    ? post.getThreadsPostUrl()
-                    : "https://threads.net/@socialai/post/" + (randSeed + 12);
-            dialogBinding.tvSuccessThreadsUrl.setText(threadsUrl);
-            dialogBinding.tvSuccessThreadsUrl.setOnClickListener(v -> {
-                try {
-                    Intent browser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(dialogBinding.tvSuccessThreadsUrl.getText().toString()));
-                    startActivity(browser);
-                } catch (Exception ignored) {}
-            });
+            String threadsUrl = post.getThreadsPostUrl();
+            boolean hasRealThreadsUrl = threadsUrl != null && (threadsUrl.trim().startsWith("http://") || threadsUrl.trim().startsWith("https://"));
+            if (hasRealThreadsUrl) {
+                final String targetThreadsUrl = threadsUrl.trim();
+                dialogBinding.tvSuccessThreadsUrl.setText(targetThreadsUrl);
+                dialogBinding.tvSuccessThreadsUrl.setOnClickListener(v -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(targetThreadsUrl)));
+                    } catch (Exception ignored) {}
+                });
+            } else {
+                dialogBinding.tvSuccessThreadsUrl.setText(getString(R.string.ui_published_demo_no_url));
+                dialogBinding.tvSuccessThreadsUrl.setOnClickListener(null);
+            }
         } else {
             dialogBinding.cardSuccessThreads.setVisibility(View.GONE);
         }
 
         dialogBinding.btnSuccessGoDashboard.setOnClickListener(v -> {
             dialog.dismiss();
+            resetFormAfterPublish();
             if (getActivity() instanceof MainActivity) {
                 ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
             }
         });
 
-        dialogBinding.btnSuccessDismiss.setOnClickListener(v -> dialog.dismiss());
+        dialogBinding.btnSuccessDismiss.setOnClickListener(v -> {
+            dialog.dismiss();
+            resetFormAfterPublish();
+        });
 
         dialog.show();
     }

@@ -227,46 +227,6 @@ public class MockDataRepository {
                 null
         );
         dbHelper.insertComment(c8);
-
-        // 4. Seed Initial Agent Logs
-        AgentLog log1 = new AgentLog(
-                0,
-                System.currentTimeMillis() - 86400000L * 2,
-                "Orchestrator Synthesis",
-                "Master Orchestrator",
-                "Analyze topic: 5 Xu hướng AI 2026; Tone: Chuyên gia",
-                "Generated brief: Core thesis, 5 structured bullets, CTA focused on engineering leaders.",
-                820,
-                0.0032,
-                1240
-        );
-        dbHelper.insertLog(log1);
-
-        AgentLog log2 = new AgentLog(
-                0,
-                System.currentTimeMillis() - 86400000L * 2,
-                "Facebook Sub-agent",
-                "Facebook Copywriter",
-                "Convert brief into engaging FB post with hashtags, emojis, community question",
-                "Drafted 5-bullet FB post with emoji headers and discussion hook.",
-                640,
-                0.0025,
-                980
-        );
-        dbHelper.insertLog(log2);
-
-        AgentLog log3 = new AgentLog(
-                0,
-                System.currentTimeMillis() - 86400000L * 2,
-                "Threads Sub-agent",
-                "Threads Concise Writer",
-                "Convert brief into conversational Threads post under 500 characters",
-                "Drafted concise Threads post (312 chars) with open question hook.",
-                620,
-                0.0024,
-                960
-        );
-        dbHelper.insertLog(log3);
     }
 
     private Post createSeedPost(String topic,
@@ -410,7 +370,7 @@ public class MockDataRepository {
 
         int pendingCount = 0;
         for (CommentItem c : comments) {
-            if (!c.isAnswered() && !CommentItem.CATEGORY_SPAM.equals(c.getCategory())) {
+            if (!c.isAnswered() && (c.getPlatform() == SocialPlatform.FACEBOOK || c.getPlatform() == SocialPlatform.THREADS)) {
                 pendingCount++;
             }
         }

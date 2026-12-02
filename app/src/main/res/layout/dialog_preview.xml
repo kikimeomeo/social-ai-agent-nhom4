@@ -10,7 +10,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="18dp">
+
+        <View
+            android:layout_width="40dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_badge_rounded"
+            android:backgroundTint="@color/card_stroke" />
 
         <!-- Tiêu đề Dialog xem trước & duyệt bài -->
         <TextView
@@ -47,6 +57,7 @@
 
         <!-- Bộ chuyển đổi kênh xem trước: Facebook Page / Threads -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardPreviewPlatformTabs"
             style="@style/SocialCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -133,6 +144,30 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
         </LinearLayout>
+
+        <!-- Khung xem sơ bộ chỉ đọc cho bài đã đăng -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardPostContentReadOnly"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/card_bg"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/card_stroke"
+            app:strokeWidth="1dp">
+
+            <TextView
+                android:id="@+id/tvPostContentReadOnly"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="3dp"
+                android:padding="14dp"
+                android:textColor="@color/text_primary"
+                android:textIsSelectable="true"
+                android:textSize="13.5sp" />
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- Khung xem trước & chỉnh sửa trực tiếp bài viết (Human-in-the-loop) -->
         <com.google.android.material.textfield.TextInputLayout
@@ -223,6 +258,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/tvAiToolSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
@@ -261,6 +297,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:clipToPadding="false"
+            android:paddingEnd="8dp"
             android:scrollbars="none">
 
             <LinearLayout
@@ -276,10 +314,10 @@
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minHeight="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:paddingHorizontal="10dp"
                     android:text="@string/ui_shorter"
                     android:textColor="@color/primary_dark"
-                    android:textSize="12sp"
+                    android:textSize="11.5sp"
                     app:backgroundTint="@color/bg_soft_fill"
                     app:cornerRadius="18dp"
                     app:strokeColor="@color/primary_light" />
@@ -289,14 +327,14 @@
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="6dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minHeight="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:paddingHorizontal="10dp"
                     android:text="@string/ui_more_formal"
                     android:textColor="@color/primary_dark"
-                    android:textSize="12sp"
+                    android:textSize="11.5sp"
                     app:backgroundTint="@color/bg_soft_fill"
                     app:cornerRadius="18dp"
                     app:strokeColor="@color/primary_light" />
@@ -306,14 +344,14 @@
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="6dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minHeight="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:paddingHorizontal="10dp"
                     android:text="@string/ui_change_opening_hook"
                     android:textColor="@color/primary_dark"
-                    android:textSize="12sp"
+                    android:textSize="11.5sp"
                     app:backgroundTint="@color/bg_soft_fill"
                     app:cornerRadius="18dp"
                     app:strokeColor="@color/primary_light" />
@@ -339,7 +377,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🪝 Chạm chọn 1 trong 3 câu mở đầu để áp dụng ngay:"
+                    android:text="@string/ui_hook_options_prompt"
                     android:textColor="@color/primary_dark"
                     android:textSize="11.5sp"
                     android:textStyle="bold" />
@@ -350,7 +388,7 @@
                     android:layout_height="wrap_content"
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="2dp"
-                    android:text="✕ Ẩn"
+                    android:text="@string/ui_hide"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -379,7 +417,7 @@
                         android:id="@+id/tvHookLabelShock"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="⚡ Phương án 1 • Gây sốc"
+                        android:text="@string/ui_hook_option_shock"
                         android:textColor="@color/status_red"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -417,7 +455,7 @@
                         android:id="@+id/tvHookLabelQuestion"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="❓ Phương án 2 • Đặt câu hỏi"
+                        android:text="@string/ui_hook_option_question"
                         android:textColor="@color/primary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -455,7 +493,7 @@
                         android:id="@+id/tvHookLabelData"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="📊 Phương án 3 • Trích dẫn số liệu"
+                        android:text="@string/ui_hook_option_data"
                         android:textColor="@color/status_green"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -473,6 +511,7 @@
 
         <!-- Khung xem trước ảnh minh họa & Nút Sinh lại ảnh -->
         <LinearLayout
+            android:id="@+id/layoutImageHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -521,6 +560,7 @@
         </LinearLayout>
 
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardPreviewImage"
             android:layout_width="match_parent"
             android:layout_height="176dp"
             android:layout_marginTop="8dp"
@@ -577,7 +617,8 @@
             android:maxLines="2"
             android:text="@string/ui_image_prompt_minimal_3d_tech_illustration"
             android:textColor="@color/text_muted"
-            android:textSize="11sp" />
+            android:textSize="11sp"
+            android:visibility="gone" />
 
         <!-- Hàng nút đóng & xác nhận duyệt (Human-in-the-loop Gate) -->
         <LinearLayout

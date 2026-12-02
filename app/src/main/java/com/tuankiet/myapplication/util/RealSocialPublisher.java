@@ -18,8 +18,10 @@ import com.tuankiet.myapplication.agent.AIAgentOrchestrator;
 import com.tuankiet.myapplication.agent.CommentSafetyPolicy;
 import com.tuankiet.myapplication.data.DatabaseHelper;
 import com.tuankiet.myapplication.data.SecurePreferenceManager;
+import com.tuankiet.myapplication.model.AnalyticsData;
 import com.tuankiet.myapplication.model.CommentItem;
 import com.tuankiet.myapplication.model.SocialPlatform;
+import com.tuankiet.myapplication.repository.MockDataRepository;
 
 import java.io.File;
 import java.io.IOException;
@@ -613,7 +615,7 @@ public class RealSocialPublisher {
                                 comment.setAuthorName("@" + username);
                                 comment.setAuthorInitial(username.isEmpty() ? "T" : username.substring(0, 1).toUpperCase(Locale.ROOT));
                                 comment.setContent(replyText);
-                                comment.setTimeAgo("Threads • Vừa đồng bộ");
+                                comment.setTimeAgo("Vừa đồng bộ");
                                 comment.setExternalCommentId(replyId);
                                 CommentSafetyPolicy.applyAnalysisToComment(comment, analysis);
 
@@ -758,7 +760,7 @@ public class RealSocialPublisher {
                             comment.setAuthorName(authorName);
                             comment.setAuthorInitial(authorName.isEmpty() ? "F" : authorName.substring(0, 1).toUpperCase(Locale.ROOT));
                             comment.setContent(commentText);
-                            comment.setTimeAgo("Facebook • Vừa đồng bộ");
+                            comment.setTimeAgo("Vừa đồng bộ");
                             comment.setExternalCommentId(commentId);
                             CommentSafetyPolicy.applyAnalysisToComment(comment, analysis);
 
@@ -1397,6 +1399,69 @@ public class RealSocialPublisher {
         }
     }
 
+    private static final AtomicBoolean isAnalyticsSyncInProgress = new AtomicBoolean(false);
+
+    public static boolean syncAllPublishedAnalyticsSync(Context context, boolean forceRefresh) {
+        if (context == null) return false;
+        Context appContext = context.getApplicationContext();
+        if (!NetworkUtils.isNetworkAvailable(appContext)) return false;
+
+        SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(appContext);
+        if (!forceRefresh) {
+            long lastSync = prefs.getLastAnalyticsSyncTime();
+            long now = System.currentTimeMillis();
+            if (now >= lastSync && now - lastSync < 15 * 60 * 1000L) {
+                return false;
+            }
+        }
+        if (!isAnalyticsSyncInProgress.compareAndSet(false, true)) {
+            return false;
+        }
+
+        try {
+            boolean complete = true;
+            DatabaseHelper db = DatabaseHelper.getInstance(appContext);
+            db.recoverPublishedChannelIds();
+            for (DatabaseHelper.ChannelPost post : db.getPublishedChannels()) {
+                String token = post.platform == SocialPlatform.FACEBOOK
+                        ? prefs.getFacebookPageToken()
+                        : prefs.getThreadsToken();
+                PostMetricsResult metrics = fetchRealPostMetricsSync(post.externalId, post.platform, token);
+                if (metrics != null) {
+                    db.saveChannelMetrics(post, metrics.likes, metrics.comments, metrics.shares);
+                } else {
+                    complete = false;
+                }
+            }
+
+            AnalyticsData data = MockDataRepository.getInstance(appContext).getAnalyticsData();
+            int facebookFollowers = fetchRealFollowerCountSync(
+                    SocialPlatform.FACEBOOK, prefs.getFacebookPageToken(), prefs.getFacebookPageId());
+            int threadsFollowers = fetchRealFollowerCountSync(
+                    SocialPlatform.THREADS, prefs.getThreadsToken(), prefs.getThreadsUserId());
+
+            String fbTok = prefs.getFacebookPageToken();
+            String thTok = prefs.getThreadsToken();
+            if (fbTok != null && !fbTok.trim().isEmpty() && facebookFollowers < 0) complete = false;
+            if (thTok != null && !thTok.trim().isEmpty() && threadsFollowers < 0) complete = false;
+
+            if (complete && (facebookFollowers >= 0 || threadsFollowers >= 0)) {
+                prefs.setLastAnalyticsSyncTime(System.currentTimeMillis());
+            }
+            if (facebookFollowers >= 0) {
+                db.upsertDailyAnalyticsSnapshot("FACEBOOK", data.getFacebookReach(),
+                        data.getFacebookLikes(), data.getFacebookComments(), 0, facebookFollowers);
+            }
+            if (threadsFollowers >= 0) {
+                db.upsertDailyAnalyticsSnapshot("THREADS", data.getThreadsReach(),
+                        data.getThreadsLikes(), data.getThreadsComments(), 0, threadsFollowers);
+            }
+            return true;
+        } finally {
+            isAnalyticsSyncInProgress.set(false);
+        }
+    }
+
     public static PostMetricsResult fetchRealPostMetricsSync(String postId, SocialPlatform platform, String accessToken) {
         if (accessToken == null || accessToken.trim().isEmpty() || postId == null || postId.trim().isEmpty()) {
             return null;
@@ -1406,8 +1471,9 @@ public class RealSocialPublisher {
 
         try {
             if (platform == SocialPlatform.FACEBOOK) {
+                // Chỉ đếm bình luận cấp 1 (filter(toplevel)), tránh cộng dồn reply của Bot/Page bên dưới
                 String url = "https://graph.facebook.com/v19.0/" + Uri.encode(cleanPostId) +
-                        "?fields=shares,likes.summary(true),comments.summary(true)&access_token=" + Uri.encode(cleanToken);
+                        "?fields=shares,likes.summary(true),comments.filter(toplevel).summary(true)&access_token=" + Uri.encode(cleanToken);
                 Request req = new Request.Builder().url(url).get().build();
                 try (Response resp = client.newCall(req).execute()) {
                     if (resp.isSuccessful() && resp.body() != null) {
