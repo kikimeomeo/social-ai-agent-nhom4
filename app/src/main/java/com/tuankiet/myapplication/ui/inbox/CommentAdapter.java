@@ -108,6 +108,46 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
         }
     }
 
+    private static String localizeTimeAgo(android.content.Context ctx, String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return ctx.getString(R.string.message_just_now);
+        }
+        String trimmed = raw.trim();
+        if ("Vừa xong".equalsIgnoreCase(trimmed) || "Vừa đồng bộ".equalsIgnoreCase(trimmed)) {
+            return ctx.getString(R.string.message_just_now);
+        }
+        String lang = ctx.getResources().getConfiguration().getLocales().get(0).getLanguage();
+        if (!"vi".equalsIgnoreCase(lang)) {
+            if (trimmed.endsWith(" phút trước")) {
+                return trimmed.replace(" phút trước", "m ago");
+            }
+            if (trimmed.endsWith(" giờ trước")) {
+                return trimmed.replace(" giờ trước", "h ago");
+            }
+            if (trimmed.endsWith(" ngày trước")) {
+                return trimmed.replace(" ngày trước", "d ago");
+            }
+        }
+        return trimmed;
+    }
+
+    private static String localizeSafetyBanner(android.content.Context ctx, CommentItem item) {
+        if (item == null) return "";
+        if (CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(item.getCategory())) {
+            return ctx.getString(R.string.ui_safety_banner_negative);
+        }
+        if (CommentItem.CATEGORY_SPAM.equalsIgnoreCase(item.getCategory())) {
+            return ctx.getString(R.string.ui_safety_banner_spam);
+        }
+        if (item.hasPersonalInfo() || CommentSafetyPolicy.containsPersonalInfo(item.getContent())) {
+            return ctx.getString(R.string.ui_safety_banner_pii);
+        }
+        if (item.getAiConfidence() < CommentSafetyPolicy.MIN_AUTO_REPLY_CONFIDENCE) {
+            return ctx.getString(R.string.ui_safety_banner_low_conf);
+        }
+        return CommentSafetyPolicy.getSafetyBannerSummary(item);
+    }
+
     @NonNull
     @Override
     public CommentViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -145,7 +185,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             binding.tvPostContextTitle.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_post) + postTitle);
             binding.tvAuthorName.setText(item.getAuthorName());
             binding.tvAuthorAvatar.setText(item.getAuthorInitial());
-            binding.tvCommentTime.setText("• " + (item.getTimeAgo() != null ? item.getTimeAgo() : binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_just_now)));
+            binding.tvCommentTime.setText("• " + localizeTimeAgo(binding.getRoot().getContext(), item.getTimeAgo()));
             binding.tvCommentContent.setText(item.getContent());
 
             // 5-Category AI Badge styling
@@ -176,7 +216,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             // Safety Warning Banner (Negative / Spam / PII / Low AI Confidence)
             if (CommentSafetyPolicy.shouldShowSafetyAlert(item)) {
                 binding.layoutAlertWarning.setVisibility(View.VISIBLE);
-                binding.tvAlertWarningText.setText(CommentSafetyPolicy.getSafetyBannerSummary(item));
+                binding.tvAlertWarningText.setText(localizeSafetyBanner(binding.getRoot().getContext(), item));
             } else {
                 binding.layoutAlertWarning.setVisibility(View.GONE);
             }

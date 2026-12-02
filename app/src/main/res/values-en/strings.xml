@@ -84,7 +84,7 @@
     <string name="ai_weekly_report">AI Weekly Summary Report</string>
     <string name="next_week_advice_header">AI Recommendations for Next Week</string>
 
-    <!-- Settings & Dialogs -->
+    <!-- Settings &amp; Dialogs -->
     <string name="settings_title">Settings &amp; BYOK</string>
     <string name="settings_channels">Social Media Accounts</string>
     <string name="settings_llm">LLM Configuration (BYOK)</string>
@@ -99,9 +99,9 @@
     <string name="connection_info_title">Account Connection Info</string>
     <string name="connection_active_msg">Connected via Official API</string>
     <string name="channel_capabilities_title">Supported channel features:</string>
-    <string name="publish_background_active">Background progress active: Automatic engagement measurement &amp; background comment reply.</string>
+    <string name="publish_background_active">Monitoring engagement and incoming comments.</string>
     <string name="ui_ai_agent_logs">AI Agent Logs</string>
-    <string name="ui_prompts_results_tokens_and_costs">Prompts, results, tokens and costs</string>
+    <string name="ui_prompts_results_tokens_and_costs">Prompt, Token &amp; Cost details</string>
     <string name="ui_clear_logs">Clear logs</string>
     <string name="ui_steps">Steps</string>
     <string name="ui_0_steps">0 steps</string>
@@ -111,10 +111,10 @@
     <string name="ui_create_a_post_to_see_the_details_of_each_ai_step">Create a post to see the details of each AI step.</string>
     <string name="ui_close">Close</string>
     <string name="ui_connected">● Connected</string>
-    <string name="ui_publish_text_and_image_posts">✅ Publish text and image posts</string>
-    <string name="ui_sync_and_read_comments">✅ Sync and read comments</string>
-    <string name="ui_controlled_ai_replies">✅ Controlled AI replies</string>
-    <string name="ui_track_engagement_and_analytics">✅ Track engagement and analytics</string>
+    <string name="ui_publish_text_and_image_posts">Publish text and image posts</string>
+    <string name="ui_sync_and_read_comments">Sync and read comments</string>
+    <string name="ui_controlled_ai_replies">Controlled AI replies</string>
+    <string name="ui_track_engagement_and_analytics">Track engagement and analytics</string>
     <string name="ui_refresh_token">Refresh token</string>
     <string name="ui_connect_account">Connect account</string>
     <string name="ui_disconnect">Disconnect</string>
@@ -123,28 +123,28 @@
     <string name="ui_e_g_104523908123456">E.g. 104523908123456</string>
     <string name="ui_paste_the_page_token_eaag">Paste the Page token (EAAG...)</string>
     <string name="ui_publish_to_page">Publish to Page</string>
-    <string name="ui_preview_and_review_post">👁️ Preview and review post</string>
-    <string name="ui_posts_are_published_only_after_your_approval">🛡️ Posts are published only after your approval.</string>
+    <string name="ui_preview_and_review_post">Preview and review post</string>
+    <string name="ui_posts_are_published_only_after_your_approval">Posts are published only after your approval.</string>
     <string name="ui_platform_icon">Platform icon</string>
-    <string name="ui_just_now_public">Just now • 🌐 Public</string>
+    <string name="ui_just_now_public">Just now • Public</string>
     <string name="ui_undo">↩ Undo</string>
     <string name="ui_post_content">Post content...</string>
     <string name="ui_0_500_characters_threads">0 / 500 characters (Threads)</string>
     <string name="ui_safety_warning">Safety warning</string>
-    <string name="ui_rewrite_the_selected_text_or_entire_post">🤖 Rewrite the selected text or entire post:</string>
-    <string name="ui_select_text_to_rewrite_a_section_or_tap_a_tool_to_rewrite_the_ent">Select text to rewrite a section, or tap a tool to rewrite the entire post.</string>
+    <string name="ui_rewrite_the_selected_text_or_entire_post">AI rewrite tools:</string>
+    <string name="ui_select_text_to_rewrite_a_section_or_tap_a_tool_to_rewrite_the_ent">Highlight text to edit a section, or pick an action below.</string>
     <string name="ui_ai_is_rewriting">AI is rewriting...</string>
-    <string name="ui_shorter">✂️ Shorter</string>
-    <string name="ui_more_formal">👔 More formal</string>
-    <string name="ui_change_opening_hook">🪝 Change opening hook</string>
-    <string name="ui_post_illustration">🎨 Post illustration</string>
-    <string name="ui_no_new_image_yet">No new image yet</string>
-    <string name="ui_generate_image_again">🔄 Generate image again</string>
+    <string name="ui_shorter">Shorter</string>
+    <string name="ui_more_formal">More formal</string>
+    <string name="ui_change_opening_hook">Change hook</string>
+    <string name="ui_post_illustration">Post illustration</string>
+    <string name="ui_no_new_image_yet">No illustration yet</string>
+    <string name="ui_generate_image_again">Generate image again</string>
     <string name="ui_post_illustration_2">Post illustration</string>
     <string name="ui_generating_a_new_image">Generating a new image...</string>
     <string name="ui_image_prompt_minimal_3d_tech_illustration">Image prompt: Minimal 3D tech illustration...</string>
     <string name="ui_close_keep_draft">Close (keep draft)</string>
-    <string name="ui_confirm_approval">✅ Confirm approval</string>
+    <string name="ui_confirm_approval">Confirm approval</string>
     <string name="ui_publish_post">Publish post</string>
     <string name="ui_use_the_appropriate_content_for_each_selected_platform">Use the appropriate content for each selected platform</string>
     <string name="ui_publish_automatically">PUBLISH AUTOMATICALLY</string>
@@ -158,15 +158,15 @@
     <string name="ui_open_facebook">Open Facebook</string>
     <string name="ui_paste_page_post">Paste Page post</string>
     <string name="ui_share_through_another_app">Share through another app...</string>
-    <string name="ui_published_successfully">Published successfully! 🎉</string>
-    <string name="ui_content_published_to_your_channels">Content published to your channels</string>
+    <string name="ui_published_successfully">Published successfully!</string>
+    <string name="ui_content_published_to_your_channels">Your post has been published to the selected channels</string>
     <string name="ui_published">✓ Published</string>
     <string name="ui_view_overview">View overview</string>
     <string name="ui_ai_safety_warning_auto_reply_disabled">AI safety warning • Auto-reply disabled</string>
-    <string name="ui_auto_reply_is_disabled_for_negative_personal_or_uncertain_content">Auto-reply is disabled for negative, personal or uncertain content. Please review manually.</string>
-    <string name="ui_draft_a_conciliatory_reply_review_manually">✨ Draft a conciliatory reply (review manually)</string>
+    <string name="ui_auto_reply_is_disabled_for_negative_personal_or_uncertain_content">Manual review required (auto-reply locked).</string>
+    <string name="ui_draft_a_conciliatory_reply_review_manually">Draft a conciliatory reply (review manually)</string>
     <string name="ui_ai_suggestion_based_on_the_post">AI suggestion based on the post:</string>
-    <string name="ui_generate_again">✨ Generate again</string>
+    <string name="ui_generate_again">Regenerate</string>
     <string name="ui_use_suggestion">Use suggestion</string>
     <string name="ui_edit_or_enter_your_reply_before_sending">Edit or enter your reply before sending...</string>
     <string name="ui_send_reply">Send reply</string>
@@ -182,7 +182,7 @@
     <string name="ui_facebook_page_vs_threads">Facebook Page vs Threads</string>
     <string name="ui_top_posts_and_recommendations">Top posts and recommendations</string>
     <string name="ui_create_post">Create post</string>
-    <string name="ui_logs">📜 Logs</string>
+    <string name="ui_logs">Logs</string>
     <string name="ui_step_1_3">Step 1/3</string>
     <string name="ui_1_brief">1. Brief</string>
     <string name="ui_2_ai_writing">2. AI writing</string>
@@ -194,23 +194,23 @@
     <string name="ui_threads_up_to_500_characters">Threads (up to 500 characters)</string>
     <string name="ui_start_generating_post">Start generating post</string>
     <string name="ui_step_1_6">Step 1/6</string>
-    <string name="ui_ai_writing_progress">⚡ AI writing progress</string>
+    <string name="ui_ai_writing_progress">AI writing progress</string>
     <string name="ui_ai_coordinator">AI coordinator</string>
     <string name="ui_analyzing_your_brief">Analyzing your brief...</string>
     <string name="ui_cancel_generation">Cancel generation</string>
-    <string name="ui_posts_are_published_only_after_you_confirm_approval">🛡️ Posts are published only after you confirm approval.</string>
+    <string name="ui_posts_are_published_only_after_you_confirm_approval">Posts are published only after your approval.</string>
     <string name="ui_just_now_public_2">Just now • Public</string>
     <string name="ui_rewrite_channel">↻ Rewrite channel</string>
     <string name="ui_connecting_to_ai_to_rewrite">Connecting to AI to rewrite...</string>
     <string name="ui_sensitive_content_warning">Sensitive content warning.</string>
     <string name="ui_0_63_206_characters_facebook">0 / 63,206 characters (Facebook)</string>
-    <string name="ui_add_ai_image">🖼️ Add AI image</string>
-    <string name="ui_image_generation_waiting">Image generation • Waiting</string>
+    <string name="ui_add_ai_image">Add AI image</string>
+    <string name="ui_image_generation_waiting">Waiting for image</string>
     <string name="ui_remove_image">✕ Remove image</string>
     <string name="ui_image_prompt_minimal_tech">Image prompt: Minimal tech...</string>
-    <string name="ui_approve_and_publish">✅ Approve and publish</string>
+    <string name="ui_approve_and_publish">Approve and publish</string>
     <string name="ui_save_draft">Save draft</string>
-    <string name="ui_preview">👁️ Preview</string>
+    <string name="ui_preview">Preview</string>
     <string name="ui_share_or_publish">Share or publish</string>
     <string name="ui_hello">Hello,</string>
     <string name="ui_this_week_s_engagement">THIS WEEK\'S ENGAGEMENT</string>
@@ -237,8 +237,8 @@
     <string name="ui_refresh_2">↻ Refresh</string>
     <string name="ui_post">"Post: "</string>
     <string name="ui_controlled_auto_reply">Controlled auto-reply</string>
-    <string name="ui_praise_and_faqs_only_negative_personal_and_uncertain_content_bloc">Praise and FAQs only • Negative, personal and uncertain content blocked</string>
-    <string name="ui_run_controlled_auto_reply">Run controlled auto-reply</string>
+    <string name="ui_praise_and_faqs_only_negative_personal_and_uncertain_content_bloc">Auto-reply Praise &amp; FAQs only</string>
+    <string name="ui_run_controlled_auto_reply">Run Bot</string>
     <string name="ui_reset_filters">Reset filters</string>
     <string name="ui_no_matching_comments">No matching comments</string>
     <string name="ui_change_the_channel_post_or_status_filter_or_pull_down_to_sync">Change the channel, post or status filter, or pull down to sync.</string>
@@ -254,8 +254,8 @@
     <string name="ui_publish_read_and_reply_mentions_post_links">Publish • Read and reply • Mentions • Post links</string>
     <string name="ui_paste_threads_access_token">Paste Threads access token...</string>
     <string name="ui_demo_mode">Demo mode</string>
-    <string name="ui_get_a_free_api_key_from_google_ai_studio">Get a free API key from Google AI Studio ↗</string>
-    <string name="ui_key_status_not_connected">Key status: Not connected</string>
+    <string name="ui_get_a_free_api_key_from_google_ai_studio">Get a free API key ↗</string>
+    <string name="ui_key_status_not_connected">API key not configured</string>
     <string name="ui_check_key">Check key</string>
     <string name="ui_save_api_key">Save API key</string>
     <string name="ui_today">Today:</string>
@@ -263,9 +263,9 @@
     <string name="ui_all_time">All time:</string>
     <string name="ui_reset_statistics">Reset statistics</string>
     <string name="ui_models_for_each_task">Models for each task</string>
-    <string name="ui_post_generation_model">Post generation model:</string>
-    <string name="ui_comment_classification_and_reply_model">Comment classification and reply model:</string>
-    <string name="ui_image_description_model">Image description model:</string>
+    <string name="ui_post_generation_model">Post model:</string>
+    <string name="ui_comment_classification_and_reply_model">Comment reply model:</string>
+    <string name="ui_image_description_model">Image model:</string>
     <string name="ui_success">Success</string>
     <string name="ui_details">Details ▼</string>
     <string name="ui_ai_model_gemini_3_1_flash_lite">AI model: gemini-3.1-flash-lite</string>
@@ -274,13 +274,13 @@
     <string name="ui_ai_output">AI OUTPUT</string>
     <string name="ui_tap_to_review_and_reply">Tap to review and reply</string>
     <string name="ui_published_2">Published</string>
-    <string name="message_offline_showing_saved_data" formatted="false">📴 Offline: Showing saved data</string>
+    <string name="message_offline_showing_saved_data" formatted="false">Offline: Showing saved data</string>
     <string name="message_step" formatted="false">"Step "</string>
     <string name="message_5_ai_trends_shaping_2026" formatted="false">5 AI trends shaping 2026</string>
     <string name="message_why_on_device_ai_is_the_future_for_android_developers" formatted="false">Why on-device AI is the future for Android developers</string>
     <string name="message_using_ai_agents_to_automate_social_media" formatted="false">Using AI agents to automate social media</string>
     <string name="message_please_enter_a_post_topic" formatted="false">Please enter a post topic.</string>
-    <string name="message_select_at_least_one_channel" formatted="false">⚠️ Select at least one channel.</string>
+    <string name="message_select_at_least_one_channel" formatted="false">Select at least one channel.</string>
     <string name="message_generation_cancelled" formatted="false">Generation cancelled</string>
     <string name="message_starting_ai_generation_nlanguage" formatted="false">"Starting AI generation...\nLanguage: "</string>
     <string name="message_previous_version_restored" formatted="false">↩ Previous version restored</string>
@@ -294,9 +294,9 @@
     <string name="message_approve_and_publish" formatted="false">Approve and publish</string>
     <string name="message_back_to_editing" formatted="false">Back to editing</string>
     <string name="message_approve_and_publish_2" formatted="false">Approve and publish</string>
-    <string name="message_please_edit_before_publishing" formatted="false">⛔ Please edit before publishing</string>
+    <string name="message_please_edit_before_publishing" formatted="false">Please edit before publishing</string>
     <string name="message_close_and_edit" formatted="false">Close and edit</string>
-    <string name="message_shorten_with_ai_for_threads" formatted="false">✂️ Shorten with AI for Threads</string>
+    <string name="message_shorten_with_ai_for_threads" formatted="false">Shorten with AI for Threads</string>
     <string name="message_publishing" formatted="false">Publishing</string>
     <string name="message_publishing_to_your_selected_channels_please_wait" formatted="false">Publishing to your selected channels. Please wait...</string>
     <string name="message_post_published" formatted="false">Post published</string>
@@ -309,20 +309,20 @@
     <string name="message_added_to_the_offline_queue" formatted="false">Added to the offline queue</string>
     <string name="message_your_device_is_offline_n_n" formatted="false">Your device is offline.\n\n</string>
     <string name="message_go_to_overview_2" formatted="false">Go to overview</string>
-    <string name="message_just_now_open_conversation" formatted="false">Just now • 🧵 Open conversation</string>
+    <string name="message_just_now_open_conversation" formatted="false">Just now • Open conversation</string>
     <string name="message_please_paste_your_threads_user_access_token" formatted="false">Please paste your Threads user access token.</string>
     <string name="message_publishing_to_threads" formatted="false">Publishing to Threads...</string>
     <string name="message_threads_publishing_result" formatted="false">THREADS PUBLISHING RESULT</string>
-    <string name="message_threads_publishing_error" formatted="false">⚠️ Threads publishing error</string>
+    <string name="message_threads_publishing_error" formatted="false">Threads publishing error</string>
     <string name="message_please_enter_the_page_id_and_page_token" formatted="false">Please enter the Page ID and Page token.</string>
     <string name="message_publishing_to_facebook" formatted="false">Publishing to Facebook...</string>
-    <string name="message_published_to_facebook" formatted="false">🎉 Published to Facebook!</string>
+    <string name="message_published_to_facebook" formatted="false">Published to Facebook!</string>
     <string name="message_your_post_is_available_on_your_page_n_npost_link" formatted="false">"Your post is available on your Page.\n\nPost link: "</string>
     <string name="message_open_post" formatted="false">Open post</string>
-    <string name="message_facebook_publishing_error" formatted="false">⚠️ Facebook publishing error</string>
+    <string name="message_facebook_publishing_error" formatted="false">Facebook publishing error</string>
     <string name="message_latest_data_loaded" formatted="false">Latest data loaded.</string>
-    <string name="message_publishing_post" formatted="false">🚀 Publishing post...</string>
-    <string name="message_publishing_error" formatted="false">⚠️ Publishing error</string>
+    <string name="message_publishing_post" formatted="false">Publishing post...</string>
+    <string name="message_publishing_error" formatted="false">Publishing error</string>
     <string name="message_followers" formatted="false">" followers"</string>
     <string name="message_not_connected" formatted="false">○ Not connected</string>
     <string name="message_published" formatted="false">Published</string>
@@ -349,24 +349,24 @@
     <string name="message_automatic_sync_every_15_minutes" formatted="false">Automatic sync every 15 minutes</string>
     <string name="message_enable_controlled_auto_reply_first" formatted="false">Enable controlled auto-reply first.</string>
     <string name="message_checking_safety_and_preparing_replies" formatted="false">Checking safety and preparing replies...</string>
-    <string name="message_controlled_auto_reply_results" formatted="false">🤖 Controlled auto-reply results</string>
+    <string name="message_controlled_auto_reply_results" formatted="false">Controlled auto-reply results</string>
     <string name="message_confirm" formatted="false">Confirm</string>
     <string name="message_about_post" formatted="false">"About post: "</string>
     <string name="message_post_2" formatted="false">Post</string>
-    <string name="message_reply_will_be_sent_to_threads" formatted="false">🌐 Reply will be sent to Threads (</string>
-    <string name="message_reply_will_be_sent_to_facebook" formatted="false">🌐 Reply will be sent to Facebook (</string>
-    <string name="message_local_demo" formatted="false">💾 Local demo (</string>
-    <string name="message_connect_an_account_and_sync_published_posts_to_send_replies" formatted="false">) — connect an account and sync published posts to send replies</string>
+    <string name="message_reply_will_be_sent_to_threads" formatted="false">Sends directly via Meta Threads API</string>
+    <string name="message_reply_will_be_sent_to_facebook" formatted="false">Sends directly via Facebook Page API</string>
+    <string name="message_local_demo" formatted="false">Local Demo (</string>
+    <string name="message_connect_an_account_and_sync_published_posts_to_send_replies" formatted="false">) — connect account to send live</string>
     <string name="message_ai_is_preparing_a_suggestion" formatted="false">⏳ AI is preparing a suggestion...</string>
-    <string name="message_classification_and_reply_suggestion_updated" formatted="false">✨ Classification and reply suggestion updated.</string>
+    <string name="message_classification_and_reply_suggestion_updated" formatted="false">Classification and reply suggestion updated.</string>
     <string name="message_please_enter_a_reply" formatted="false">Please enter a reply.</string>
     <string name="message_sending_to_threads" formatted="false">Sending to Threads...</string>
-    <string name="message_reply_sent_on_threads_to" formatted="false">"🎉 Reply sent on Threads to "</string>
-    <string name="message_unable_to_reply_on_threads" formatted="false">"⚠️ Unable to reply on Threads: "</string>
+    <string name="message_reply_sent_on_threads_to" formatted="false">" Reply sent on Threads to "</string>
+    <string name="message_unable_to_reply_on_threads" formatted="false">" Unable to reply on Threads: "</string>
     <string name="message_sending_to_facebook" formatted="false">Sending to Facebook...</string>
-    <string name="message_reply_sent_on_facebook_to" formatted="false">"🎉 Reply sent on Facebook to "</string>
-    <string name="message_unable_to_reply_on_facebook" formatted="false">"⚠️ Unable to reply on Facebook: "</string>
-    <string name="message_reply_saved_for" formatted="false">"🎉 Reply saved for "</string>
+    <string name="message_reply_sent_on_facebook_to" formatted="false">" Reply sent on Facebook to "</string>
+    <string name="message_unable_to_reply_on_facebook" formatted="false">" Unable to reply on Facebook: "</string>
+    <string name="message_reply_saved_for" formatted="false">" Reply saved for "</string>
     <string name="message_error" formatted="false">Error</string>
     <string name="message_no_result" formatted="false">(No result)</string>
     <string name="message_ai_model" formatted="false">"AI model: "</string>
@@ -377,34 +377,34 @@
     <string name="message_clear_all" formatted="false">Clear all</string>
     <string name="message_all_ai_logs_cleared" formatted="false">All AI logs cleared</string>
     <string name="message_cancel" formatted="false">Cancel</string>
-    <string name="message_just_now_open_conversation_up_to_500_characters" formatted="false">Just now • 🧵 Open conversation (up to 500 characters)</string>
-    <string name="message_just_now_public_up_to_63_206_characters" formatted="false">Just now • 🌐 Public (up to 63,206 characters)</string>
+    <string name="message_just_now_open_conversation_up_to_500_characters" formatted="false">Just now • Open conversation (up to 500 characters)</string>
+    <string name="message_just_now_public_up_to_63_206_characters" formatted="false">Just now • Public (up to 63,206 characters)</string>
     <string name="message_no_illustration_yet_tap_generate_image_again_to_create_one" formatted="false">No illustration yet • Tap Generate image again to create one</string>
     <string name="message_previous_content_restored" formatted="false">↩ Previous content restored</string>
     <string name="message_image_prompt" formatted="false">"Image prompt: "</string>
-    <string name="message_post_is_not_ready_for_approval" formatted="false">⛔ Post is not ready for approval</string>
-    <string name="message_shorten_with_ai" formatted="false">✂️ Shorten with AI</string>
-    <string name="message_confirm_post_approval" formatted="false">🛡️ Confirm post approval</string>
+    <string name="message_post_is_not_ready_for_approval" formatted="false">Post is not ready for approval</string>
+    <string name="message_shorten_with_ai" formatted="false">Shorten with AI</string>
+    <string name="message_confirm_post_approval" formatted="false">Confirm post approval</string>
     <string name="message_review_again" formatted="false">Review again</string>
-    <string name="message_confirm_approval" formatted="false">✅ Confirm approval</string>
-    <string name="message_post_approved_and_saved" formatted="false">✅ Post approved and saved.</string>
+    <string name="message_confirm_approval" formatted="false">Confirm approval</string>
+    <string name="message_post_approved_and_saved" formatted="false">Post approved and saved.</string>
     <string name="message_no_page_id_connected" formatted="false">No Page ID connected</string>
-    <string name="message_publish_to_facebook_page" formatted="false">✅ Publish to Facebook Page</string>
-    <string name="message_read_page_comments_and_mentions" formatted="false">✅ Read Page comments and mentions</string>
-    <string name="message_controlled_ai_replies" formatted="false">✅ Controlled AI replies</string>
-    <string name="message_track_reach_likes_shares_and_growth" formatted="false">✅ Track reach, likes, shares and growth</string>
+    <string name="message_publish_to_facebook_page" formatted="false">Publish to Facebook Page</string>
+    <string name="message_read_page_comments_and_mentions" formatted="false">Read Page comments and mentions</string>
+    <string name="message_controlled_ai_replies" formatted="false">Controlled AI replies</string>
+    <string name="message_track_reach_likes_shares_and_growth" formatted="false">Track reach, likes, shares and growth</string>
     <string name="message_no_username_connected" formatted="false">No username connected</string>
-    <string name="message_publish_to_threads" formatted="false">✅ Publish to Threads</string>
-    <string name="message_read_replies_and_mentions" formatted="false">✅ Read replies and mentions</string>
-    <string name="message_controlled_ai_replies_with_negative_content_blocked" formatted="false">✅ Controlled AI replies with negative content blocked</string>
-    <string name="message_get_original_post_links_and_engagement_metrics" formatted="false">✅ Get original post links and engagement metrics</string>
+    <string name="message_publish_to_threads" formatted="false">Publish to Threads</string>
+    <string name="message_read_replies_and_mentions" formatted="false">Read replies and mentions</string>
+    <string name="message_controlled_ai_replies_with_negative_content_blocked" formatted="false">Controlled AI replies with negative content blocked</string>
+    <string name="message_get_original_post_links_and_engagement_metrics" formatted="false">Get original post links and engagement metrics</string>
     <string name="message_refreshing_token" formatted="false">Refreshing token...</string>
     <string name="message_disconnected_and_removed_the_token_for" formatted="false">"Disconnected and removed the token for "</string>
-    <string name="message_key_status_encrypted_api_key_saved" formatted="false">Key status: Encrypted API key saved (</string>
-    <string name="message_key_status_api_key_not_configured" formatted="false">Key status: API key not configured</string>
-    <string name="message_get_an_openai_api_key_at_platform_openai_com" formatted="false">🔗 Get an OpenAI API key at platform.openai.com ↗</string>
-    <string name="message_get_an_openrouter_key_at_openrouter_ai" formatted="false">🔗 Get an OpenRouter key at openrouter.ai ↗</string>
-    <string name="message_get_a_free_gemini_key_from_google_ai_studio" formatted="false">🔗 Get a free Gemini key from Google AI Studio ↗</string>
+    <string name="message_key_status_encrypted_api_key_saved" formatted="false">API key saved (</string>
+    <string name="message_key_status_api_key_not_configured" formatted="false">API key not configured</string>
+    <string name="message_get_an_openai_api_key_at_platform_openai_com" formatted="false">Get an OpenAI API key at platform.openai.com ↗</string>
+    <string name="message_get_an_openrouter_key_at_openrouter_ai" formatted="false">Get an OpenRouter key at openrouter.ai ↗</string>
+    <string name="message_get_a_free_gemini_key_from_google_ai_studio" formatted="false">Get a free Gemini key from Google AI Studio ↗</string>
     <string name="message_unable_to_open_the_browser" formatted="false">Unable to open the browser.</string>
     <string name="message_please_enter_a_facebook_page_or_user_token" formatted="false">Please enter a Facebook Page or user token.</string>
     <string name="message_validating_facebook_token" formatted="false">Validating Facebook token...</string>
@@ -415,35 +415,35 @@
     <string name="message_refreshing_threads_token" formatted="false">Refreshing Threads token...</string>
     <string name="message_disconnected_and_removed_the_threads_token" formatted="false">Disconnected and removed the Threads token.</string>
     <string name="message_please_enter_an_api_key_to_check" formatted="false">Please enter an API key to check.</string>
-    <string name="message_checking_the_connection_to" formatted="false">"🔄 Checking the connection to "</string>
-    <string name="message_api_key_is_valid" formatted="false">✅ API key is valid.</string>
-    <string name="message_api_key_connection_error" formatted="false">⚠️ API key connection error.</string>
-    <string name="message_key_status_demo_mode" formatted="false">Key status: Demo mode</string>
-    <string name="message_ai_configuration_saved" formatted="false">💾 AI configuration saved.</string>
+    <string name="message_checking_the_connection_to" formatted="false">" Checking the connection to "</string>
+    <string name="message_api_key_is_valid" formatted="false">API key is valid.</string>
+    <string name="message_api_key_connection_error" formatted="false">API key connection error.</string>
+    <string name="message_key_status_demo_mode" formatted="false">Demo mode active</string>
+    <string name="message_ai_configuration_saved" formatted="false">AI configuration saved.</string>
     <string name="message_token_statistics_reset_to_zero" formatted="false">Token statistics reset to zero</string>
     <string name="message_connected" formatted="false">"● Connected • "</string>
     <string name="message_connected_2" formatted="false">● Connected • @</string>
     <string name="message_not_configured" formatted="false">○ Not configured</string>
     <string name="message_please_enter_a_post_topic_2" formatted="false">Please enter a post topic.</string>
-    <string name="message_facebook_creating_content_n_n" formatted="false">🟢 [Facebook — Creating content]\n\n</string>
-    <string name="message_threads_optimizing_for_500_characters_n_n" formatted="false">🔵 [Threads — Optimizing for 500 characters]\n\n</string>
+    <string name="message_facebook_creating_content_n_n" formatted="false">[Facebook — Creating content]\n\n</string>
+    <string name="message_threads_optimizing_for_500_characters_n_n" formatted="false">[Threads — Optimizing for 500 characters]\n\n</string>
     <string name="message_share_socialai_post_to" formatted="false">Share SocialAI post to:</string>
     <string name="message_selected_text" formatted="false">selected text</string>
     <string name="message_post_3" formatted="false">post (</string>
     <string name="message_ai_is_processing" formatted="false">AI is processing &quot;</string>
     <string name="message_updated" formatted="false">" updated &quot;"</string>
-    <string name="message_updated_2" formatted="false">✨ Updated &quot;</string>
+    <string name="message_updated_2" formatted="false">Updated &quot;</string>
     <string name="message_demo_mode" formatted="false">&quot; (Demo mode)</string>
-    <string name="message_new_ai_illustration_generated" formatted="false">🎨 New AI illustration generated.</string>
-    <string name="message_new_illustration_created" formatted="false">🎨 New illustration created (</string>
+    <string name="message_new_ai_illustration_generated" formatted="false">New AI illustration generated.</string>
+    <string name="message_new_illustration_created" formatted="false">New illustration created (</string>
     <string name="message_image_prompt_2" formatted="false">"Image prompt: "</string>
     <string name="message_image_prompt_minimal_3d_tech_illustration" formatted="false">Image prompt: Minimal 3D tech illustration</string>
     <string name="message_do_you_approve_the_content_and_illustration_for_publishing_n_n" formatted="false">Do you approve the content and illustration for publishing?\n\n</string>
     <string name="message_illustration_concept" formatted="false">• Illustration: Concept #</string>
-    <string name="message_n_content_safety_warning_n" formatted="false">\n⚠️ CONTENT SAFETY WARNING:\n</string>
+    <string name="message_n_content_safety_warning_n" formatted="false">\n CONTENT SAFETY WARNING:\n</string>
     <string name="message_published_to_your_selected_channels_n_n" formatted="false">Published to your selected channels.\n\n</string>
-    <string name="message_facebook_page_published_n_url" formatted="false">"• Facebook Page: Published\n  URL: "</string>
-    <string name="message_threads_published_n_url" formatted="false">"• Threads: Published\n  URL: "</string>
+    <string name="message_facebook_page_published_n_url" formatted="false">"• Facebook Page: Published\n URL: "</string>
+    <string name="message_threads_published_n_url" formatted="false">"• Threads: Published\n URL: "</string>
     <string name="message_the_post_is_saved_and_comment_monitoring_has_started" formatted="false">The post is saved and comment monitoring has started.</string>
     <string name="message_authentication_failed_or_the_server_rejected_the_post" formatted="false">Authentication failed or the server rejected the post.</string>
     <string name="message_your_post_is_queued_and_will_be_published_when_you_reconnect" formatted="false">Your post is queued and will be published when you reconnect.</string>
@@ -456,8 +456,8 @@
     <string name="message_nmeta_has_already_confirmed_publication" formatted="false">\nMeta has already confirmed publication.</string>
     <string name="message_nplease_avoid_publishing_again_immediately_to_prevent_duplicates" formatted="false">\nPlease avoid publishing again immediately to prevent duplicates.</string>
     <string name="message_open_post_2" formatted="false">Open post</string>
-    <string name="message_offline_post_added_to_the_publishing_queue" formatted="false">📴 Offline — Post added to the publishing queue (</string>
-    <string name="message_published_successfully" formatted="false">✅ Published successfully (</string>
+    <string name="message_offline_post_added_to_the_publishing_queue" formatted="false">Offline — Post added to the publishing queue (</string>
+    <string name="message_published_successfully" formatted="false">Published successfully (</string>
     <string name="message_unable_to_publish_please_check_your_channel_settings" formatted="false">Unable to publish. Please check your channel settings.</string>
     <string name="message_published_2" formatted="false">Published</string>
     <string name="message_publishing_3" formatted="false">Publishing</string>
@@ -478,16 +478,16 @@
     <string name="message_on_praise_and_faqs_only_negative_personal_and_uncertain_content_b" formatted="false">ON • Praise and FAQs only • Negative, personal and uncertain content blocked</string>
     <string name="message_off_ai_classification_and_suggestions_only" formatted="false">OFF • AI classification and suggestions only</string>
     <string name="message_controlled_auto_reply_results_n_n" formatted="false">Controlled auto-reply results:\n\n</string>
-    <string name="message_replied_automatically_2" formatted="false">"✅ Replied automatically: "</string>
+    <string name="message_replied_automatically_2" formatted="false">" Replied automatically: "</string>
     <string name="message_safe_comments" formatted="false">" safe comments"</string>
     <string name="message_praise" formatted="false">" praise, "</string>
-    <string name="message_n_sent_to_the_platform" formatted="false">"\n   ↳ Sent to the platform: "</string>
-    <string name="message_n_n_blocked_for_manual_review" formatted="false">\n\n🛡️ BLOCKED for manual review:</string>
+    <string name="message_n_sent_to_the_platform" formatted="false">"\n ↳ Sent to the platform: "</string>
+    <string name="message_n_n_blocked_for_manual_review" formatted="false">\n\n BLOCKED for manual review:</string>
     <string name="message_n_negative" formatted="false">"\n• Negative: "</string>
     <string name="message_n_personal_information" formatted="false">"\n• Personal information: "</string>
     <string name="message_n_low_confidence_below_75" formatted="false">"\n• Low confidence (below 75%): "</string>
     <string name="message_n_feedback_or_detailed_questions" formatted="false">"\n• Feedback or detailed questions: "</string>
-    <string name="message_n_n_sending_failed_kept_unanswered" formatted="false">"\n\n⚠️ Sending failed (kept unanswered): "</string>
+    <string name="message_n_n_sending_failed_kept_unanswered" formatted="false">"\n\n Sending failed (kept unanswered): "</string>
     <string name="message_ai_confidence" formatted="false">"AI confidence: "</string>
     <string name="message_replied_automatically_3" formatted="false">Replied automatically</string>
     <string name="message_replied_manually" formatted="false">Replied manually</string>
@@ -506,8 +506,8 @@
     <string name="message_no_image_prompt_yet_tap_generate_image_again_to_create_one" formatted="false">No image prompt yet — tap Generate image again to create one.</string>
     <string name="message_post_5" formatted="false">post</string>
     <string name="message_applied" formatted="false">" applied &quot;"</string>
-    <string name="message_applied_2" formatted="false">✨ Applied &quot;</string>
-    <string name="message_new_template_illustration_created" formatted="false">🎨 New template illustration created (</string>
+    <string name="message_applied_2" formatted="false">Applied &quot;</string>
+    <string name="message_new_template_illustration_created" formatted="false">New template illustration created (</string>
     <string name="message_have_you_reviewed_and_approved_the_content_and_illustration_for_p" formatted="false">Have you reviewed and approved the content and illustration for publishing?\n\n</string>
     <string name="message_approved_channel" formatted="false">"• Approved channel: "</string>
     <string name="message_length" formatted="false">"• Length: "</string>
@@ -529,4 +529,42 @@
     <string name="brief_audience_students">Students</string>
     <string name="brief_audience_business">Businesses</string>
     <string name="message_brief_stream_summary">Goal: %1$s • Audience: %2$s • Language: %3$s</string>
+    <string name="ui_sent_reply_title">Sent reply</string>
+    <string name="ui_add_extra_reply">Send follow-up reply</string>
+    <string name="ui_ai_suggestion_compact">AI suggestion:</string>
+    <string name="ui_demo_badge">● Demo</string>
+    <string name="ui_api_key_short">API Key</string>
+    <string name="ui_metric_likes">likes</string>
+    <string name="ui_metric_comments">comments</string>
+    <string name="ui_metric_shares">shares</string>
+    <string name="ui_followers_count">%,d followers</string>
+    <string name="ui_single_channel_note">" (1 channel)"</string>
+    <string name="ui_not_enough_follower_data">No follower data yet</string>
+    <string name="message_analytics_updated">Latest analytics synced</string>
+    <string name="message_no_real_data_yet">No history data yet</string>
+
+    <!-- QA Polish &amp; i18n strings -->
+    <string name="ui_post_detail_title">Post details</string>
+    <string name="ui_open_original_post">Open original post</string>
+    <string name="ui_status_published">Published</string>
+    <string name="ui_hook_options_prompt">Tap 1 of the 3 opening hooks to apply:</string>
+    <string name="ui_hide">Hide</string>
+    <string name="ui_hook_option_shock">Option 1 • Bold hook</string>
+    <string name="ui_hook_option_question">Option 2 • Question</string>
+    <string name="ui_hook_option_data">Option 3 • Data-backed</string>
+    <string name="ui_published_demo_no_url">Published successfully (Demo mode)</string>
+    <string name="ui_safety_banner_negative">AI alert: Negative comment • Auto-reply locked</string>
+    <string name="ui_safety_banner_spam">AI alert: Spam detected • Auto-reply locked</string>
+    <string name="ui_safety_banner_pii">AI alert: Personal info detected • Auto-reply locked</string>
+    <string name="ui_safety_banner_low_conf">AI alert: Low confidence • Manual review required</string>
+    <string name="ui_follower_growth_chart">Follower growth over time</string>
+    <string name="ui_chart_empty_engagement">No engagement data yet. Publish a post and refresh to track metrics.</string>
+    <string name="ui_chart_empty_follower">No follower history yet. Connect a live channel to start tracking.</string>
+    <string name="ui_no_top_post_yet">No posts with enough engagement data yet</string>
+    <string name="ui_default_weekly_advice">Suggestion: Keep posting consistently across both channels.</string>
+    <string name="ui_confirm_disconnect_title">Confirm disconnect</string>
+    <string name="ui_confirm_disconnect_fb_message">Are you sure you want to disconnect Facebook Page and remove the saved token from this device?</string>
+    <string name="ui_confirm_disconnect_threads_message">Are you sure you want to disconnect Meta Threads and remove the saved token from this device?</string>
+    <string name="ui_cancel">Cancel</string>
+    <string name="ui_demo_channel_status">• Demo mode (not connected)</string>
 </resources>
