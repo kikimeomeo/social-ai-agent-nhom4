@@ -67,7 +67,7 @@ public class AesEncryptionUtil {
         try {
             SecretKey secretKey = getOrCreateSecretKey();
             if (secretKey == null) {
-                return plainText;
+                throw new IllegalStateException("Secure storage unavailable");
             }
 
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
@@ -85,7 +85,7 @@ public class AesEncryptionUtil {
             return Base64.encodeToString(byteBuffer.array(), Base64.NO_WRAP);
         } catch (Exception e) {
             Log.e(TAG, "Lỗi trong quá trình mã hóa AES-256", e);
-            return plainText;
+            throw new IllegalStateException("Unable to encrypt secret", e);
         }
     }
 

@@ -34,6 +34,11 @@ public class CreatePostFragment extends Fragment {
     private FragmentCreatePostBinding binding;
     private AIAgentOrchestrator orchestrator;
     private Post currentPost;
+    private int currentStep = 1;
+    private int imageRequestVersion;
+    private static final String STATE_POST = "create_review_post";
+    private static final String STATE_STEP = "create_review_step";
+    private static final String STATE_PLATFORM = "create_review_platform";
     private int currentReviewPlatform = 0; // 0: Facebook, 1: Threads
     private boolean isViewingFacebookTab = true;
     private boolean isSyncingReviewEditor = false;
@@ -60,6 +65,12 @@ public class CreatePostFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         orchestrator = new AIAgentOrchestrator(requireContext());
+        isImageRegenBusy = false;
+        isRewriteBusy = false;
+        if (savedInstanceState != null) {
+            currentPost = (Post) savedInstanceState.getSerializable(STATE_POST);
+            currentReviewPlatform = savedInstanceState.getInt(STATE_PLATFORM, 0);
+        }
 
         setupStep1();
         setupStep2();
@@ -79,10 +90,38 @@ public class CreatePostFragment extends Fragment {
         });
 
         goToStep(1);
+        if (savedInstanceState != null) isSyncingReviewEditor = true;
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putSerializable(STATE_POST, currentPost);
+        outState.putInt(STATE_STEP, currentStep);
+        outState.putInt(STATE_PLATFORM, currentReviewPlatform);
+    }
+
+    @Override
+    public void onViewStateRestored(@Nullable Bundle state) {
+        super.onViewStateRestored(state);
+        isSyncingReviewEditor = false;
+        if (state != null && currentPost != null) {
+            int platform = state.getInt(STATE_PLATFORM, 0);
+            bindReviewData(currentPost);
+            currentReviewPlatform = platform;
+            isViewingFacebookTab = platform == 0;
+            if (binding.tabPlatformReview.getTabAt(platform) != null)
+                binding.tabPlatformReview.getTabAt(platform).select();
+            updateReviewTabContent();
+            goToStep(state.getInt(STATE_STEP, 3) == 1 ? 1 : 3);
+            Fragment existing = getParentFragmentManager().findFragmentByTag("PreviewDialogFragment");
+            if (existing instanceof PreviewDialogFragment) attachPreviewActions((PreviewDialogFragment) existing);
+        }
     }
 
     private void goToStep(int step) {
         if (binding == null) return;
+        currentStep = step;
 
         // Container visibility
         binding.containerStep1.setVisibility(step == 1 ? View.VISIBLE : View.GONE);
@@ -356,32 +395,7 @@ public class CreatePostFragment extends Fragment {
         binding.btnOpenPreviewDialog.setOnClickListener(v -> {
             if (currentPost == null) return;
             PreviewDialogFragment dialog = PreviewDialogFragment.newInstance(currentPost, getActiveReviewPlatform());
-            dialog.setOnPreviewActionListener(new PreviewDialogFragment.OnPreviewActionListener() {
-                @Override
-                public void onPostUpdated(Post updatedPost) {
-                    if (!isAdded() || binding == null || updatedPost == null) return;
-                    currentPost.setContentFacebook(updatedPost.getContentFacebook());
-                    currentPost.setContentThreads(updatedPost.getContentThreads());
-                    currentPost.setImageUrl(updatedPost.getImageUrl());
-                    currentPost.setImagePrompt(updatedPost.getImagePrompt());
-                    currentPost.setImageVariantIndex(updatedPost.getImageVariantIndex());
-                    currentPost.setUserApproved(updatedPost.isUserApproved());
-                    updateReviewTabContent();
-                    bindReviewImage(currentPost, null);
-                }
-
-                @Override
-                public void onApprovedForPublish(Post approvedPost, SocialPlatform activePlatform) {
-                    if (!isAdded() || binding == null || approvedPost == null) return;
-                    currentPost.setContentFacebook(approvedPost.getContentFacebook());
-                    currentPost.setContentThreads(approvedPost.getContentThreads());
-                    currentPost.setImageUrl(approvedPost.getImageUrl());
-                    currentPost.setImagePrompt(approvedPost.getImagePrompt());
-                    currentPost.setImageVariantIndex(approvedPost.getImageVariantIndex());
-                    currentPost.setUserApproved(true);
-                    executeApprovedDemoOrOfflinePublish();
-                }
-            });
+            attachPreviewActions(dialog);
             dialog.show(getParentFragmentManager(), "PreviewDialogFragment");
         });
 
@@ -672,6 +686,37 @@ public class CreatePostFragment extends Fragment {
         );
     }
 
+    private void attachPreviewActions(PreviewDialogFragment dialog) {
+        dialog.setOnPreviewActionListener(new PreviewDialogFragment.OnPreviewActionListener() {
+                @Override
+                public void onPostUpdated(Post updatedPost) {
+                    if (!isAdded() || binding == null || updatedPost == null) return;
+                    currentPost.setContentFacebook(updatedPost.getContentFacebook());
+                    currentPost.setContentThreads(updatedPost.getContentThreads());
+                    currentPost.setImageUrl(updatedPost.getImageUrl());
+                    currentPost.setImagePrompt(updatedPost.getImagePrompt());
+                    currentPost.setImageOptions(updatedPost.getImageOptions());
+                    currentPost.setImageVariantIndex(updatedPost.getImageVariantIndex());
+                    currentPost.setUserApproved(updatedPost.isUserApproved());
+                    updateReviewTabContent();
+                    bindReviewImage(currentPost, null);
+                }
+
+                @Override
+                public void onApprovedForPublish(Post approvedPost, SocialPlatform activePlatform) {
+                    if (!isAdded() || binding == null || approvedPost == null) return;
+                    currentPost.setContentFacebook(approvedPost.getContentFacebook());
+                    currentPost.setContentThreads(approvedPost.getContentThreads());
+                    currentPost.setImageUrl(approvedPost.getImageUrl());
+                    currentPost.setImagePrompt(approvedPost.getImagePrompt());
+                    currentPost.setImageOptions(approvedPost.getImageOptions());
+                    currentPost.setImageVariantIndex(approvedPost.getImageVariantIndex());
+                    currentPost.setUserApproved(true);
+                    executeApprovedDemoOrOfflinePublish();
+                }
+            });
+    }
+
     private void setReviewRewriteLoading(boolean loading, String statusMessage) {
         isRewriteBusy = loading;
         if (binding == null) return;
@@ -696,6 +741,8 @@ public class CreatePostFragment extends Fragment {
 
         binding.cardReviewImage.setVisibility(View.VISIBLE);
         binding.btnRestoreImage.setVisibility(View.GONE);
+        final int requestVersion = ++imageRequestVersion;
+        final Post requestedPost = currentPost;
         setReviewImageLoading(true);
         orchestrator.regeneratePostImage(
                 currentPost.getTopic(),
@@ -703,26 +750,29 @@ public class CreatePostFragment extends Fragment {
                 platform,
                 currentPost.getImagePrompt(),
                 nextVariant,
+                new java.util.ArrayList<>(currentPost.getImageOptions()),
                 new AIAgentOrchestrator.ImageGenerationCallback() {
                     @Override
                     public void onSuccess(PostIllustrationGenerator.GeneratedIllustration illustration) {
-                        if (!isAdded() || binding == null) return;
+                        if (!isAdded() || binding == null || requestVersion != imageRequestVersion || currentPost != requestedPost) return;
                         currentPost.setImageUrl(illustration.imageUri);
                         currentPost.setImagePrompt(illustration.imagePrompt);
+                        currentPost.setImageOptions(illustration.imageOptions);
                         currentPost.setImageVariantIndex(illustration.variantIndex);
                         currentPost.setUserApproved(false);
 
+                        setReviewImageLoading(false);
                         bindReviewImage(currentPost, illustration.sourceLabel);
 
-                        String msg = illustration.generatedByRealImageApi
-                                ? getString(com.tuankiet.myapplication.R.string.message_new_ai_illustration_generated)
-                                : getString(com.tuankiet.myapplication.R.string.message_new_illustration_created) + illustration.sourceLabel + ")!";
+                        String msg = getString(illustration.imageOptions.isEmpty()
+                                ? com.tuankiet.myapplication.R.string.web_image_fallback
+                                : com.tuankiet.myapplication.R.string.web_images_ready);
                         Toast.makeText(getContext(), msg, Toast.LENGTH_SHORT).show();
                     }
 
                     @Override
                     public void onError(String error) {
-                        if (!isAdded() || binding == null) return;
+                        if (!isAdded() || binding == null || requestVersion != imageRequestVersion || currentPost != requestedPost) return;
                         setReviewImageLoading(false);
                         Toast.makeText(getContext(), "⚠️ " + error, Toast.LENGTH_LONG).show();
                     }
@@ -737,17 +787,24 @@ public class CreatePostFragment extends Fragment {
         binding.btnRegenerateImage.setEnabled(!loading);
         binding.btnRegenerateImage.setText(loading ? getString(com.tuankiet.myapplication.R.string.message_generating) : getString(com.tuankiet.myapplication.R.string.ui_generate_image_again));
         binding.btnPublishNow.setEnabled(!loading && !isRewriteBusy);
+        binding.btnRemoveImage.setEnabled(!loading);
+        binding.btnRestoreImage.setEnabled(!loading);
+        binding.btnOpenPreviewDialog.setEnabled(!loading);
+        binding.btnStartGenerate.setEnabled(!loading);
+        com.tuankiet.myapplication.ui.preview.WebImageChoices.setEnabled(binding.webImageChoices, !loading);
     }
 
     private void bindReviewImage(Post post, String customSourceLabel) {
         if (binding == null || post == null || !isAdded()) return;
+        com.tuankiet.myapplication.ui.preview.WebImageChoices.bind(binding.webImageChoices, post, false,
+                () -> bindReviewImage(post, null));
+        com.tuankiet.myapplication.ui.preview.WebImageChoices.setEnabled(binding.webImageChoices, !isImageRegenBusy);
         boolean hasImage = post.getImageUrl() != null && !post.getImageUrl().trim().isEmpty();
         if (!hasImage) {
             binding.cardReviewImage.setVisibility(View.GONE);
             binding.btnRestoreImage.setVisibility(View.VISIBLE);
             binding.tvImageSourceBadge.setText(getString(com.tuankiet.myapplication.R.string.message_no_image_attached_text_only));
             binding.tvImagePromptPreview.setText(getString(com.tuankiet.myapplication.R.string.message_image_removed_tap_add_ai_image_to_generate_again));
-            setReviewImageLoading(false);
             return;
         }
 
@@ -760,18 +817,14 @@ public class CreatePostFragment extends Fragment {
         );
         String sourceLabel = (customSourceLabel != null && !customSourceLabel.isEmpty())
                 ? customSourceLabel
-                : "Visual Agent • Concept #" + (post.getImageVariantIndex() + 1);
+                : PostIllustrationGenerator.sourceLabel(requireContext(), post);
         binding.tvImageSourceBadge.setText(sourceLabel);
 
         PostIllustrationGenerator.loadIntoImageView(
                 requireContext(),
                 post.getImageUrl(),
                 binding.ivReviewImagePreview,
-                () -> {
-                    if (isAdded() && binding != null) {
-                        setReviewImageLoading(false);
-                    }
-                }
+                null
         );
     }
 
@@ -1338,6 +1391,8 @@ public class CreatePostFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        imageRequestVersion++;
+        if (orchestrator != null) orchestrator.cancel();
         super.onDestroyView();
         binding = null;
     }

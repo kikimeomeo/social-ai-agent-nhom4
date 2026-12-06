@@ -20,7 +20,7 @@ import java.util.Locale;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "social_ai.db";
-    private static final int DATABASE_VERSION = 8;
+    private static final int DATABASE_VERSION = 9;
 
     private static DatabaseHelper instance;
 
@@ -206,6 +206,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "created_at INTEGER, " +
                 "image_url TEXT, " +
                 "image_prompt TEXT, " +
+                "image_options TEXT, " +
+                "image_search_page INTEGER DEFAULT 0, " +
                 "reach INTEGER, " +
                 "likes INTEGER, " +
                 "comments INTEGER, " +
@@ -282,6 +284,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             int oldVersion,
             int newVersion
     ) {
+        if (oldVersion < 9) addColumnIfMissing(db, "posts", "image_options", "TEXT");
+        if (oldVersion < 9) addColumnIfMissing(db, "posts", "image_search_page", "INTEGER DEFAULT 0");
         if (oldVersion < 2) {
             createThreadsPublicationsTable(db);
         }
@@ -408,6 +412,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         cv.put("created_at", post.getCreatedAt());
         cv.put("image_url", post.getImageUrl());
         cv.put("image_prompt", post.getImagePrompt());
+        cv.put("image_options", post.getImageOptionsJson());
+        cv.put("image_search_page", post.getImageVariantIndex());
         cv.put("reach", post.getReachCount());
         cv.put("likes", post.getLikeCount());
         cv.put("comments", post.getCommentCount());
@@ -445,6 +451,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         post.setCreatedAt(cursor.getLong(cursor.getColumnIndexOrThrow("created_at")));
         post.setImageUrl(cursor.getString(cursor.getColumnIndexOrThrow("image_url")));
         post.setImagePrompt(cursor.getString(cursor.getColumnIndexOrThrow("image_prompt")));
+        post.setImageOptionsJson(cursor.getString(cursor.getColumnIndexOrThrow("image_options")));
+        post.setImageVariantIndex(cursor.getInt(cursor.getColumnIndexOrThrow("image_search_page")));
         post.setReachCount(cursor.getInt(cursor.getColumnIndexOrThrow("reach")));
         post.setLikeCount(cursor.getInt(cursor.getColumnIndexOrThrow("likes")));
         post.setCommentCount(cursor.getInt(cursor.getColumnIndexOrThrow("comments")));
@@ -591,6 +599,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         cv.put("target_li", post.isTargetLinkedIn() ? 1 : 0);
         cv.put("image_url", post.getImageUrl());
         cv.put("image_prompt", post.getImagePrompt());
+        cv.put("image_options", post.getImageOptionsJson());
+        cv.put("image_search_page", post.getImageVariantIndex());
         cv.put("reach", post.getReachCount());
         cv.put("likes", post.getLikeCount());
         cv.put("comments", post.getCommentCount());

@@ -1173,7 +1173,7 @@
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/cardReviewImage"
                                 android:layout_width="match_parent"
-                                android:layout_height="196dp"
+                                android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
                                 app:cardCornerRadius="14dp"
                                 app:cardElevation="0dp"
@@ -1182,14 +1182,16 @@
 
                                 <FrameLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent">
+                                    android:layout_height="wrap_content">
 
                                     <ImageView
                                         android:id="@+id/ivReviewImagePreview"
                                         android:layout_width="match_parent"
-                                        android:layout_height="match_parent"
+                                        android:layout_height="wrap_content"
                                         android:contentDescription="@string/ui_post_illustration_2"
-                                        android:scaleType="centerCrop"
+                                        android:scaleType="fitCenter"
+                                        android:adjustViewBounds="true"
+                                        android:maxHeight="520dp"
                                         android:src="@drawable/bg_image_placeholder" />
 
                                     <LinearLayout
@@ -1254,6 +1256,13 @@
                                         app:strokeWidth="0dp" />
                                 </FrameLayout>
                             </com.google.android.material.card.MaterialCardView>
+
+                            <LinearLayout
+                                android:id="@+id/webImageChoices"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:visibility="gone" />
 
                             <TextView
                                 android:id="@+id/tvImagePromptPreview"

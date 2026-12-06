@@ -16,6 +16,7 @@ import com.tuankiet.myapplication.data.SecurePreferenceManager;
 import com.tuankiet.myapplication.model.AgentLog;
 import com.tuankiet.myapplication.model.CommentItem;
 import com.tuankiet.myapplication.model.LLMConfig;
+import com.tuankiet.myapplication.model.ApiProvider;
 import com.tuankiet.myapplication.model.Post;
 import com.tuankiet.myapplication.model.SocialPlatform;
 import com.tuankiet.myapplication.util.FallbackImageTemplateGenerator;
@@ -362,6 +363,11 @@ public class AIAgentOrchestrator {
         return formatFacebookUserPrompt(topic, tone, language, goal, targetAudience);
     }
 
+    public static String formatOutlineUserPrompt(String brief, String topic) {
+        return "Hãy lập khung dàn ý ngắn gọn (4-5 gạch đầu dòng) cho bài viết:\n" + brief
+                + "\nCuối phản hồi thêm một dòng [IMAGE_SEARCH_EN: bản dịch tiếng Anh của nguyên văn chủ đề người dùng]. Không thay bằng mô tả ảnh, không tóm tắt, không thêm từ khóa hay suy diễn. Chủ đề cần dịch: " + topic;
+    }
+
     public static String formatFacebookUserPrompt(String topic, String tone, String language, String goal, String targetAudience) {
         return formatFacebookUserPrompt(topic, tone, language, goal, targetAudience, "");
     }
@@ -665,16 +671,35 @@ public class AIAgentOrchestrator {
                 notifyStep(callback, 2, 6, "Outline Architect đang xây dựng khung dàn ý đa kênh...", "Outline Architect");
                 if (isRunAborted(runId)) return;
 
+                final java.util.concurrent.atomic.AtomicReference<String> englishImageQuery = new java.util.concurrent.atomic.AtomicReference<>("");
+                final SocialPlatform visualPlatform = targetFb ? SocialPlatform.FACEBOOK
+                        : targetThreads ? SocialPlatform.THREADS : SocialPlatform.LINKEDIN;
+                // A real Future supports interruption when generation is cancelled.
+                Future<PostIllustrationGenerator.GeneratedIllustration> visualFuture = subAgentExecutor.submit(() -> {
+                    if (isRunAborted(runId)) throw new CancellationException();
+                    if (customVisualRunner != null)
+                        return runVisualGeneration(topic, "", visualPlatform, null, 0, configuredModel);
+                    return generateIllustrationSync(topic, "", visualPlatform, "", 0,
+                            java.util.Collections.emptyList(), () -> {
+                                String cached = englishImageQuery.get();
+                                return cached.isEmpty() ? translateImageQuery(topic) : cached;
+                            });
+                });
+                activeFutures.add(visualFuture);
                 String outline = buildStructuredOutline(topic, briefGoal, briefAudience, tone, language, targetFb, targetThreads);
                 int outlineTokens = 0;
                 double outlineCost = 0.0;
                 String outlineModel = configuredModel;
                 if (useRealApi && customChannelRunner == null) {
-                    String outlinePrompt = "Hãy lập khung dàn ý ngắn gọn (4-5 gạch đầu dòng) cho bài viết:\n" + brief;
+                    String outlinePrompt = config.getImagePromptModel().equals(config.getPostGenerationModel())
+                            ? formatOutlineUserPrompt(brief, topic)
+                            : "Hãy lập khung dàn ý ngắn gọn (4-5 gạch đầu dòng) cho bài viết:\n" + brief;
                     try {
                         LlmResponse outlineResp = callLlmApiWithMeta(config, outlinePrompt, SYSTEM_PROMPT_ORCHESTRATOR, config.getPostGenerationModel());
                         if (outlineResp != null && outlineResp.text != null && !outlineResp.text.trim().isEmpty()) {
                             outline = outlineResp.text.trim();
+                            englishImageQuery.set(com.tuankiet.myapplication.util.ImageSearchKeywords.fromOutline(outline, topic));
+                            outline = com.tuankiet.myapplication.util.ImageSearchKeywords.stripMarker(outline);
                             outlineTokens = outlineResp.totalTokens;
                             outlineModel = !outlineResp.modelUsed.isEmpty() ? outlineResp.modelUsed : configuredModel;
                             outlineCost = estimateCostUsd(outlineModel, outlineResp.inputTokens, outlineResp.outputTokens, outlineTokens);
@@ -771,16 +796,15 @@ public class AIAgentOrchestrator {
                 if (isRunAborted(runId)) return;
 
                 // Step 5: Visual Agent (Channel-specific size/style + offline template fallback)
-                notifyStep(callback, 5, 6, "Visual Agent đang tạo prompt & dựng ảnh minh họa...", "Visual Agent");
+                notifyStep(callback, 5, 6, "Đang tìm tối đa 3 ảnh minh họa trên web...", "Visual Agent");
                 if (isRunAborted(runId)) return;
 
-                SocialPlatform primaryVisualPlatform = targetFb
-                        ? SocialPlatform.FACEBOOK
-                        : (targetThreads ? SocialPlatform.THREADS : SocialPlatform.LINKEDIN);
-                String primaryVisualContent = targetFb ? fbFull : (targetThreads ? threadsFull : liFull);
-                PostIllustrationGenerator.GeneratedIllustration illustration = runVisualGeneration(
-                        topic, primaryVisualContent, primaryVisualPlatform, null, 0, configuredModel
-                );
+                PostIllustrationGenerator.GeneratedIllustration illustration;
+                try {
+                    illustration = visualFuture.get();
+                } finally {
+                    activeFutures.remove(visualFuture);
+                }
                 if (isRunAborted(runId)) return;
 
                 // Step 6: Packaging & Self-Review Engine (real channel rules + safety pre-check, zero sleep)
@@ -835,6 +859,7 @@ public class AIAgentOrchestrator {
                 if (illustration != null) {
                     post.setImageUrl(illustration.imageUri);
                     post.setImagePrompt(illustration.imagePrompt);
+                    post.setImageOptions(illustration.imageOptions);
                     post.setImageVariantIndex(illustration.variantIndex);
                 }
                 post.setCreatedAt(System.currentTimeMillis());
@@ -1332,17 +1357,27 @@ public class AIAgentOrchestrator {
                                     String previousPrompt,
                                     int nextVariantIndex,
                                     ImageGenerationCallback callback) {
+        regeneratePostImage(topic, postContent, platform, previousPrompt, nextVariantIndex,
+                java.util.Collections.emptyList(), callback);
+    }
+
+    public void regeneratePostImage(String topic, String postContent, SocialPlatform platform,
+            String previousPrompt, int nextVariantIndex,
+            java.util.List<com.tuankiet.myapplication.model.WebImageOption> previousImages,
+            ImageGenerationCallback callback) {
         if (callback == null) return;
-        executorService.execute(() -> {
+        Future<?> imageFuture = executorService.submit(() -> {
             try {
                 PostIllustrationGenerator.GeneratedIllustration result = generateIllustrationSync(
-                        topic, postContent, platform, previousPrompt, nextVariantIndex
+                        topic, postContent, platform, previousPrompt, nextVariantIndex, previousImages
                 );
                 mainHandler.post(() -> callback.onSuccess(result));
             } catch (Exception e) {
                 mainHandler.post(() -> callback.onError("Không thể sinh lại ảnh minh họa: " + e.getMessage()));
             }
         });
+        activeFutures.removeIf(Future::isDone);
+        activeFutures.add(imageFuture);
     }
 
     private PostIllustrationGenerator.GeneratedIllustration generateIllustrationSync(String topic,
@@ -1350,145 +1385,66 @@ public class AIAgentOrchestrator {
                                                                                      SocialPlatform platform,
                                                                                      String previousPrompt,
                                                                                      int variantIndex) {
-        long startMs = System.currentTimeMillis();
+        return generateIllustrationSync(topic, postContent, platform, previousPrompt, variantIndex,
+                java.util.Collections.emptyList());
+    }
+
+    private PostIllustrationGenerator.GeneratedIllustration generateIllustrationSync(String topic,
+            String postContent, SocialPlatform platform, String previousQuery, int variantIndex,
+            java.util.List<com.tuankiet.myapplication.model.WebImageOption> previousImages) {
+        return generateIllustrationSync(topic, postContent, platform, previousQuery, variantIndex,
+                previousImages, () -> translateImageQuery(topic));
+    }
+
+    private PostIllustrationGenerator.GeneratedIllustration generateIllustrationSync(String topic,
+            String postContent, SocialPlatform platform, String previousQuery, int variantIndex,
+            java.util.List<com.tuankiet.myapplication.model.WebImageOption> previousImages,
+            com.tuankiet.myapplication.util.WebImageService.TranslationOperation translator) {
+        long started = System.currentTimeMillis();
+        String query = previousQuery != null && !previousQuery.trim().isEmpty()
+                ? previousQuery.trim() : "";
         SocialPlatform safePlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
-        SecurePreferenceManager prefManager = SecurePreferenceManager.getInstance(context);
-        LLMConfig config = prefManager.getConfig();
-        boolean useRealApi = !config.isDemoMode()
-                && config.getApiKey() != null
-                && !config.getApiKey().trim().isEmpty();
-
-        // 1. Craft a fresh, distinct visual prompt (real LLM if BYOK configured, fallback otherwise)
-        String fallbackPrompt = PostReviewPolicy.buildFallbackImagePrompt(topic, postContent, safePlatform, variantIndex);
-        String finalImagePrompt = fallbackPrompt;
-        int promptTokens = 0;
-        int promptInTokens = 0;
-        int promptOutTokens = 0;
-        String promptModelUsed = config.getImagePromptModel();
-
-        if (useRealApi) {
-            try {
-                String promptReq = PostReviewPolicy.buildImagePromptUserPrompt(
-                        topic, postContent, safePlatform, previousPrompt, variantIndex
-                );
-                LlmResponse promptResp = callLlmApiWithMeta(config, promptReq, SYSTEM_PROMPT_VISUAL_AGENT, config.getImagePromptModel());
-                finalImagePrompt = PostReviewPolicy.sanitizeImagePromptOutput(promptResp.text, fallbackPrompt);
-                promptTokens = Math.max(0, promptResp.totalTokens);
-                promptInTokens = promptResp.inputTokens;
-                promptOutTokens = promptResp.outputTokens;
-                if (!promptResp.modelUsed.isEmpty()) {
-                    promptModelUsed = promptResp.modelUsed;
-                }
-            } catch (Exception ignored) {
-                finalImagePrompt = fallbackPrompt;
-            }
+        try {
+            PostIllustrationGenerator.GeneratedIllustration result =
+                    com.tuankiet.myapplication.util.WebImageService.find(context, topic, postContent,
+                            safePlatform, query, variantIndex, previousImages, translator);
+            logStepWithDuration("Web Image Search", "Image Search", com.tuankiet.myapplication.util.ImageSearchKeywords.fromTopic(topic),
+                    result.imageOptions.isEmpty() ? "Offline template" : "Images: " + result.imageOptions.size(),
+                    0, 0.0, Math.max(1L, System.currentTimeMillis() - started), "web-search");
+            return result;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new java.util.concurrent.CancellationException("Image search cancelled");
+        } catch (RuntimeException e) {
+            if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+            return PostIllustrationGenerator.renderTemplateIllustration(context, topic, postContent,
+                    query, safePlatform, variantIndex);
         }
+    }
 
-        double promptCost = estimateCostUsd(promptModelUsed, promptInTokens, promptOutTokens, promptTokens);
+    public static String formatImageTranslationPrompt(String topic) {
+        return "Dịch nguyên văn nội dung sau sang tiếng Anh để tìm ảnh. Chỉ trả về một dòng "
+                + "[IMAGE_SEARCH_EN: bản dịch]. Không mô tả cảnh, không thêm từ khóa, không tóm tắt, "
+                + "không tự suy diễn tên phim/tác phẩm. Nội dung: " + topic;
+    }
 
-        // 2. Attempt real BYOK AI Image Generation API (Gemini native image / OpenAI Images API)
-        if (useRealApi) {
-            byte[] generatedBytes = null;
-            String imageModelUsed = null;
-            try {
-                if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
-                    ImageApiResult geminiImg = callGeminiImageApi(config.getApiKey(), finalImagePrompt, safePlatform);
-                    if (geminiImg != null) {
-                        generatedBytes = geminiImg.imageBytes;
-                        imageModelUsed = geminiImg.modelName;
-                    }
-                } else if (LLMConfig.PROVIDER_OPENAI.equalsIgnoreCase(config.getProvider())) {
-                    ImageApiResult openaiImg = callOpenAiImageApi(config.getApiKey(), finalImagePrompt, safePlatform);
-                    if (openaiImg != null) {
-                        generatedBytes = openaiImg.imageBytes;
-                        imageModelUsed = openaiImg.modelName;
-                    }
-                }
-            } catch (Exception ignored) {
-                generatedBytes = null;
-            }
-
-            if (generatedBytes != null && generatedBytes.length > 128) {
-                String prefix = safePlatform == SocialPlatform.THREADS ? "threads_ai_" : "fb_ai_";
-                String savedUri = PostIllustrationGenerator.saveImageBytes(context, generatedBytes, prefix);
-                if (savedUri != null) {
-                    long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
-                    logStepWithDuration(
-                            "Visual Agent (AI Image)",
-                            "Visual Designer (" + imageModelUsed + ")",
-                            finalImagePrompt,
-                            "Generated real AI illustration: " + savedUri,
-                            promptTokens,
-                            promptCost,
-                            durationMs,
-                            imageModelUsed
-                    );
-                    if (promptTokens > 0) {
-                        prefManager.addTokens(promptTokens, promptCost);
-                    }
-                    return new PostIllustrationGenerator.GeneratedIllustration(
-                            savedUri,
-                            finalImagePrompt,
-                            "AI Image • " + imageModelUsed,
-                            true,
-                            variantIndex
-                    );
-                }
-            }
+    private String translateImageQuery(String topic) throws InterruptedException {
+        if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+        LLMConfig config=SecurePreferenceManager.getInstance(context).getConfig();
+        if(config.isDemoMode()||config.getApiKey().trim().isEmpty())return "";
+        long started=System.currentTimeMillis();
+        try {
+            LlmResponse response=callLlmApiWithMeta(config,formatImageTranslationPrompt(topic),
+                    "You translate user-provided text literally. Return only the requested marker.",config.getImagePromptModel());
+            double cost=estimateCostUsd(config.getImagePromptModel(),response.inputTokens,response.outputTokens,response.totalTokens);
+            if(response.totalTokens>0)SecurePreferenceManager.getInstance(context).addTokens(response.totalTokens,cost);
+            logStepWithDuration("Image Query Translation","Image text model",formatImageTranslationPrompt(topic),
+                    response.text,response.totalTokens,cost,Math.max(1,System.currentTimeMillis()-started),config.getImagePromptModel());
+            return com.tuankiet.myapplication.util.ImageSearchKeywords.fromOutline(response.text,topic);
+        } catch(IOException|RuntimeException e) {
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            return "";
         }
-
-        // 2b. Free Online Visual Layer (Pollinations AI / Wikimedia real photo) when paid image API is unavailable
-        String searchKeywords = VisualImageService.buildSearchKeywords(topic);
-        VisualImageService.VisualSpec onlineSpec = new VisualImageService.VisualSpec(finalImagePrompt, searchKeywords);
-        VisualImageService.ImageResult onlineResult = VisualImageService.generateOrFetchImage(
-                context, httpClient, onlineSpec, topic, safePlatform.getShortName(), variantIndex
-        );
-        if (onlineResult != null && !onlineResult.isFallback
-                && onlineResult.localUri != null && !onlineResult.localUri.trim().isEmpty()) {
-            long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
-            if (promptTokens > 0) {
-                prefManager.addTokens(promptTokens, promptCost);
-            }
-            logStepWithDuration(
-                    "Visual Agent (Online Visual)",
-                    "Visual Designer (AI/Stock)",
-                    finalImagePrompt,
-                    onlineResult.promptUsed + " -> " + onlineResult.localUri,
-                    promptTokens,
-                    promptCost,
-                    durationMs,
-                    useRealApi ? promptModelUsed : "online-visual"
-            );
-            return new PostIllustrationGenerator.GeneratedIllustration(
-                    onlineResult.localUri,
-                    finalImagePrompt,
-                    "Visual AI • Online",
-                    true,
-                    variantIndex
-            );
-        }
-
-        // 3. Fallback: Render high-resolution channel-sized illustration template directly on-device
-        PostIllustrationGenerator.GeneratedIllustration templateImg =
-                PostIllustrationGenerator.renderTemplateIllustration(
-                        context, topic, postContent, finalImagePrompt, safePlatform, variantIndex
-                );
-
-        long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
-        if (promptTokens > 0) {
-            prefManager.addTokens(promptTokens, promptCost);
-        }
-        logStepWithDuration(
-                "Visual Agent (Template Illustration)",
-                useRealApi ? "Visual Agent (LLM Prompt + Template)" : "Visual Agent (Demo Template)",
-                finalImagePrompt,
-                templateImg.sourceLabel + " -> " + (templateImg.imageUri != null ? templateImg.imageUri : "placeholder"),
-                promptTokens,
-                promptCost,
-                durationMs,
-                useRealApi ? promptModelUsed : "on-device-canvas"
-        );
-        return templateImg;
     }
 
     private static class ImageApiResult {
@@ -1510,7 +1466,7 @@ public class AIAgentOrchestrator {
 
         for (String model : GEMINI_IMAGE_MODELS) {
             try {
-                String url = GEMINI_BASE_URL + model + ":generateContent?key=" + cleanKey;
+                String url = GEMINI_BASE_URL + model + ":generateContent";
                 JsonObject root = new JsonObject();
                 JsonArray contents = new JsonArray();
                 JsonObject item = new JsonObject();
@@ -1532,6 +1488,7 @@ public class AIAgentOrchestrator {
 
                 Request req = new Request.Builder()
                         .url(url)
+                        .header("x-goog-api-key", cleanKey)
                         .post(RequestBody.create(root.toString(), JSON_MEDIA))
                         .build();
 
@@ -1748,94 +1705,15 @@ public class AIAgentOrchestrator {
 
     // --- VALIDATE API KEY METHOD ---
     public void validateApiKey(String provider, String apiKey, ValidationCallback callback) {
-        if (apiKey == null || apiKey.trim().isEmpty()) {
-            mainHandler.post(() -> callback.onError("Vui lòng nhập API Key trước khi kiểm tra!"));
-            return;
-        }
-
-        final String cleanKey = apiKey.trim().replace("\"", "").replace("'", "").replace("\n", "").replace("\r", "");
-
         executorService.execute(() -> {
             try {
-                if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(provider)) {
-                    String[] modelsToTry = {"gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash"};
-                    boolean validated = false;
-                    String lastError = "Không thể kết nối đến Google Gemini";
-
-                    for (String model : modelsToTry) {
-                        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + cleanKey;
-                        JsonObject root = new JsonObject();
-                        JsonArray contents = new JsonArray();
-                        JsonObject item = new JsonObject();
-                        JsonArray parts = new JsonArray();
-                        JsonObject textObj = new JsonObject();
-                        textObj.addProperty("text", "Hi");
-                        parts.add(textObj);
-                        item.add("parts", parts);
-                        contents.add(item);
-                        root.add("contents", contents);
-
-                        Request req = new Request.Builder()
-                                .url(url)
-                                .post(RequestBody.create(root.toString(), JSON_MEDIA))
-                                .build();
-
-                        try (Response resp = httpClient.newCall(req).execute()) {
-                            if (resp.isSuccessful()) {
-                                validated = true;
-                                String modelDisplayName = "gemini-3.1-flash-lite".equals(model) ? "Gemini 3.1 Flash Lite (500 lượt/ngày)" : model;
-                                mainHandler.post(() -> callback.onSuccess("Google Gemini API Key hoàn toàn hợp lệ!\n(Đã kết nối: " + modelDisplayName + ")"));
-                                break;
-                            } else {
-                                if (resp.body() != null) {
-                                    try {
-                                        String bodyStr = resp.body().string();
-                                        JsonObject errJson = JsonParser.parseString(bodyStr).getAsJsonObject();
-                                        if (errJson.has("error") && errJson.getAsJsonObject("error").has("message")) {
-                                            lastError = errJson.getAsJsonObject("error").get("message").getAsString();
-                                        }
-                                    } catch (Exception ignored) {}
-                                }
-                            }
-                        } catch (Exception ignored) {}
-                    }
-
-                    if (!validated) {
-                        final String finalErr = lastError;
-                        mainHandler.post(() -> callback.onError("Google từ chối key: " + finalErr));
-                    }
-                } else { // OpenAI or OpenRouter
-                    String url = LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(provider) ?
-                            "https://openrouter.ai/api/v1/chat/completions" :
-                            "https://api.openai.com/v1/chat/completions";
-
-                    JsonObject root = new JsonObject();
-                    String validationModel = LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(provider) ?
-                            "openai/gpt-4o-mini" : "gpt-4o-mini";
-                    root.addProperty("model", validationModel);
-                    JsonArray msgs = new JsonArray();
-                    JsonObject m = new JsonObject();
-                    m.addProperty("role", "user");
-                    m.addProperty("content", "ping");
-                    msgs.add(m);
-                    root.add("messages", msgs);
-
-                    Request req = new Request.Builder()
-                            .url(url)
-                            .header("Authorization", "Bearer " + cleanKey)
-                            .post(RequestBody.create(root.toString(), JSON_MEDIA))
-                            .build();
-
-                    try (Response resp = httpClient.newCall(req).execute()) {
-                        if (resp.isSuccessful()) {
-                            mainHandler.post(() -> callback.onSuccess(provider + " API Key hợp lệ!"));
-                        } else {
-                            mainHandler.post(() -> callback.onError("Key không hợp lệ (HTTP " + resp.code() + "). Vui lòng kiểm tra lại!"));
-                        }
-                    }
-                }
+                LLMConfig config = SecurePreferenceManager.getInstance(context).getConfig(provider);
+                config.setApiKey(apiKey.trim());
+                new com.tuankiet.myapplication.util.ApiConnectionService().validate(config);
+                mainHandler.post(() -> callback.onSuccess("Connection verified"));
             } catch (Exception e) {
-                mainHandler.post(() -> callback.onError("Lỗi kết nối kiểm tra: " + e.getMessage()));
+                // Never expose provider response bodies or credentials through error messages.
+                mainHandler.post(() -> callback.onError("Connection failed; check provider, key, model and quota"));
             }
         });
     }
@@ -1918,6 +1796,7 @@ public class AIAgentOrchestrator {
                 root.add("stream_options", streamOpts);
             }
         }
+        com.tuankiet.myapplication.util.ApiConnectionService.applyFreeRouting(root, provider);
         return root;
     }
 
@@ -1936,16 +1815,19 @@ public class AIAgentOrchestrator {
     }
 
     private LlmResponse callLlmApiWithMeta(LLMConfig config, String prompt, String systemPrompt, String preferredModel) throws IOException {
+        if (config.isFreeOnly() && !ApiProvider.allowed(config.getProvider(), preferredModel))
+            throw new IOException("Select a supported free model in Settings");
         String cleanApiKey = config.getApiKey() != null ? config.getApiKey().trim().replace("\"", "").replace("'", "") : "";
         if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
             IOException lastEx = null;
-            String[] modelsToTry = resolveGeminiModelsToTry(preferredModel);
+            String[] modelsToTry = config.isFreeOnly() ? new String[]{preferredModel} : resolveGeminiModelsToTry(preferredModel);
             JsonObject root = buildGeminiRequestBody(prompt, systemPrompt);
 
             for (String model : modelsToTry) {
-                String url = GEMINI_BASE_URL + model + ":generateContent?key=" + cleanApiKey;
+                String url = GEMINI_BASE_URL + model + ":generateContent";
                 Request req = new Request.Builder()
                         .url(url)
+                        .header("x-goog-api-key", cleanApiKey)
                         .post(RequestBody.create(root.toString(), JSON_MEDIA))
                         .build();
 
@@ -1996,13 +1878,9 @@ public class AIAgentOrchestrator {
             if (lastEx != null) throw lastEx;
             throw new IOException("Không thể kết nối đến các model Gemini khả dụng.");
         } else { // OpenAI or OpenRouter
-            String url = LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(config.getProvider())
-                    ? "https://openrouter.ai/api/v1/chat/completions"
-                    : "https://api.openai.com/v1/chat/completions";
+            String url = ApiProvider.chatEndpoint(config.getProvider());
 
-            String defaultModel = LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(config.getProvider())
-                    ? "openrouter/auto"
-                    : "gpt-4o-mini";
+            String defaultModel = ApiProvider.defaults(config.getProvider()).get(0);
             String modelToUse = (preferredModel != null && !preferredModel.trim().isEmpty())
                     ? preferredModel.trim()
                     : defaultModel;
@@ -2052,19 +1930,22 @@ public class AIAgentOrchestrator {
                                             String preferredModel,
                                             StreamSink sink,
                                             long runId) throws IOException {
+        if (config.isFreeOnly() && !ApiProvider.allowed(config.getProvider(), preferredModel))
+            throw new IOException("Select a supported free model in Settings");
         String cleanApiKey = config.getApiKey() != null ? config.getApiKey().trim().replace("\"", "").replace("'", "") : "";
         if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
             IOException lastEx = null;
-            String[] modelsToTry = resolveGeminiModelsToTry(preferredModel);
+            String[] modelsToTry = config.isFreeOnly() ? new String[]{preferredModel} : resolveGeminiModelsToTry(preferredModel);
             JsonObject root = buildGeminiRequestBody(prompt, systemPrompt);
 
             for (String model : modelsToTry) {
                 if (isRunAborted(runId)) {
                     throw new CancellationException("Pipeline cancelled during Gemini SSE stream");
                 }
-                String url = GEMINI_BASE_URL + model + ":streamGenerateContent?alt=sse&key=" + cleanApiKey;
+                String url = GEMINI_BASE_URL + model + ":streamGenerateContent?alt=sse";
                 Request req = new Request.Builder()
                         .url(url)
+                        .header("x-goog-api-key", cleanApiKey)
                         .header("Accept", "text/event-stream")
                         .post(RequestBody.create(root.toString(), JSON_MEDIA))
                         .build();
@@ -2111,13 +1992,9 @@ public class AIAgentOrchestrator {
                 throw fallbackEx;
             }
         } else { // OpenAI or OpenRouter SSE stream
-            String url = LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(config.getProvider())
-                    ? "https://openrouter.ai/api/v1/chat/completions"
-                    : "https://api.openai.com/v1/chat/completions";
+            String url = ApiProvider.chatEndpoint(config.getProvider());
 
-            String defaultModel = LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(config.getProvider())
-                    ? "openrouter/auto"
-                    : "gpt-4o-mini";
+            String defaultModel = ApiProvider.defaults(config.getProvider()).get(0);
             String modelToUse = (preferredModel != null && !preferredModel.trim().isEmpty())
                     ? preferredModel.trim()
                     : defaultModel;

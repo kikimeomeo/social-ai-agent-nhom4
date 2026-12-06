@@ -139,7 +139,7 @@
     <string name="ui_change_opening_hook">Change hook</string>
     <string name="ui_post_illustration">Post illustration</string>
     <string name="ui_no_new_image_yet">No illustration yet</string>
-    <string name="ui_generate_image_again">Generate image again</string>
+    <string name="ui_generate_image_again">Find other images</string>
     <string name="ui_post_illustration_2">Post illustration</string>
     <string name="ui_generating_a_new_image">Generating a new image...</string>
     <string name="ui_image_prompt_minimal_3d_tech_illustration">Image prompt: Minimal 3D tech illustration...</string>
@@ -204,7 +204,7 @@
     <string name="ui_connecting_to_ai_to_rewrite">Connecting to AI to rewrite...</string>
     <string name="ui_sensitive_content_warning">Sensitive content warning.</string>
     <string name="ui_0_63_206_characters_facebook">0 / 63,206 characters (Facebook)</string>
-    <string name="ui_add_ai_image">Add AI image</string>
+    <string name="ui_add_ai_image">Find an image</string>
     <string name="ui_image_generation_waiting">Waiting for image</string>
     <string name="ui_remove_image">✕ Remove image</string>
     <string name="ui_image_prompt_minimal_tech">Image prompt: Minimal tech...</string>
@@ -264,8 +264,8 @@
     <string name="ui_reset_statistics">Reset statistics</string>
     <string name="ui_models_for_each_task">Models for each task</string>
     <string name="ui_post_generation_model">Post model:</string>
-    <string name="ui_comment_classification_and_reply_model">Comment reply model:</string>
-    <string name="ui_image_description_model">Image model:</string>
+    <string name="ui_comment_classification_and_reply_model">Separate comment model (optional):</string>
+    <string name="ui_image_description_model">Image description / search translation model:</string>
     <string name="ui_success">Success</string>
     <string name="ui_details">Details ▼</string>
     <string name="ui_ai_model_gemini_3_1_flash_lite">AI model: gemini-3.1-flash-lite</string>
@@ -290,7 +290,7 @@
     <string name="message_offline_draft_saved" formatted="false">Offline draft saved.</string>
     <string name="message_generating" formatted="false">Generating...</string>
     <string name="message_no_image_attached_text_only" formatted="false">No image attached (text only)</string>
-    <string name="message_image_removed_tap_add_ai_image_to_generate_again" formatted="false">Image removed (tap Add AI image to generate again)</string>
+    <string name="message_image_removed_tap_add_ai_image_to_generate_again" formatted="false">Image removed. Tap Find an image to search again.</string>
     <string name="message_approve_and_publish" formatted="false">Approve and publish</string>
     <string name="message_back_to_editing" formatted="false">Back to editing</string>
     <string name="message_approve_and_publish_2" formatted="false">Approve and publish</string>
@@ -379,7 +379,7 @@
     <string name="message_cancel" formatted="false">Cancel</string>
     <string name="message_just_now_open_conversation_up_to_500_characters" formatted="false">Just now • Open conversation (up to 500 characters)</string>
     <string name="message_just_now_public_up_to_63_206_characters" formatted="false">Just now • Public (up to 63,206 characters)</string>
-    <string name="message_no_illustration_yet_tap_generate_image_again_to_create_one" formatted="false">No illustration yet • Tap Generate image again to create one</string>
+    <string name="message_no_illustration_yet_tap_generate_image_again_to_create_one" formatted="false">No image yet. Tap Find other images.</string>
     <string name="message_previous_content_restored" formatted="false">↩ Previous content restored</string>
     <string name="message_image_prompt" formatted="false">"Image prompt: "</string>
     <string name="message_post_is_not_ready_for_approval" formatted="false">Post is not ready for approval</string>
@@ -567,4 +567,54 @@
     <string name="ui_confirm_disconnect_threads_message">Are you sure you want to disconnect Meta Threads and remove the saved token from this device?</string>
     <string name="ui_cancel">Cancel</string>
     <string name="ui_demo_channel_status">• Demo mode (not connected)</string>
+    <string name="api_legacy_provider">Your old OpenAI configuration is retained. Select Gemini, Groq or OpenRouter and verify it before activation.</string>
+    <string name="api_get_key">Get a %1$s API key ↗</string>
+    <string name="api_not_checked">Not connected.</string>
+    <string name="api_saved_checked">Saved configuration.</string>
+    <string name="api_save_to_activate">Check and save to activate this configuration.</string>
+    <string name="api_enter_key">Enter an API key first.</string>
+    <string name="api_refreshing">Checking key…</string>
+    <string name="api_models_loaded">Models loaded. Select models and check the connection.</string>
+    <string name="api_confirm_free">Confirm your free plan before sending test requests.</string>
+    <string name="api_checking">Testing selected models. Test requests also consume quota.</string>
+    <string name="api_checked">Selected models returned valid JSON. This does not verify billing; the free plan is confirmed by you.</string>
+    <string name="api_usage_missing">API did not report usage; token count is unknown.</string>
+    <string name="api_probe_tokens">%1$d tokens in test request</string>
+    <string name="api_verify_first">Check this key and these models and confirm your free plan before saving an active configuration.</string>
+    <string name="api_saved">Configuration saved separately for this provider.</string>
+    <string name="api_auth_error">Invalid key or access denied. Saved configuration is unchanged.</string>
+    <string name="api_quota_error">Quota or rate limit reached. Wait and try again.</string>
+    <string name="api_model_error">Model unavailable for this account. Refresh the list and select again.</string>
+    <string name="api_response_error">Model did not return valid JSON for comment tasks. Choose another model.</string>
+    <string name="api_storage_error">Secure storage failed. The key was not saved; the previous configuration is preserved.</string>
+    <string name="api_network_error">Unable to connect. Check your network or try later; previous configuration is preserved.</string>
+    <string name="api_free_policy">Only supported free models are allowed. No automatic paid-model fallback. Images use on-device templates. The image-description model generates text only.</string>
+    <string name="api_free_confirmation">I checked that my account uses the Free Tier (Gemini/Groq); for OpenRouter, I use only free models.</string>
+    <string name="api_refresh_models">Refresh models</string>
+    <string name="api_retry_after">Try again in %1$d seconds.</string>
+    <string name="api_legacy_cost_note">Legacy costs below are estimates, not reconciled billing.</string>
+    <string name="api_unexpected_charge">API reported a non-zero cost. This configuration cannot be activated as free.</string>
+    <string name="api_billing_error">Account requires payment or credits. Cannot activate this free configuration.</string>
+    <string name="api_probe_cost_unknown">API did not report a charge; cost is unconfirmed.</string>
+    <string name="api_probe_cost">API-reported cost: %1$s USD</string>
+    <string name="api_model_label">Post &amp; comment reply model</string>
+    <string name="api_model_usage_hint">The primary model is used for posts. Advanced settings let you choose separate comment and image-text models.</string>
+    <string name="api_connect_save">Connect &amp; save</string>
+    <string name="api_advanced_closed">Advanced settings ▾</string>
+    <string name="api_advanced_open">Hide advanced settings ▴</string>
+    <string name="api_connecting">Connecting and testing model…</string>
+    <string name="api_connected">Connected and saved.</string>
+    <string name="api_demo_active">Demo is active. The API is not currently in use.</string>
+    <string name="api_key_checked">Key accepted. Models updated. Select Connect &amp; save to use it.</string>
+    <string name="api_short_note">Models offer a free tier; charges depend on your plan. Connecting sends a short test request.</string>
+    <string name="api_request_error">API rejected the request. Check your key, model or access permissions.</string>
+    <string name="web_image_choose">Choose image %1$d</string>
+    <string name="web_image_source">Source: %1$s · %2$s</string>
+    <string name="web_image_fallback">No usable web image found. Using an image template.</string>
+    <string name="web_image_template">Image template</string>
+    <string name="web_image_attachment">Attached image</string>
+    <string name="web_images_ready">Images found. Tap a thumbnail to choose.</string>
+    <string name="api_image_task_hint">Used to translate your original input into English only when image search needs a fallback. Does not generate image pixels.</string>
+    <string name="web_image_credit">Credit: %1$s · License: %2$s</string>
+    <string name="web_image_unknown_creator">Not provided by source</string>
 </resources>

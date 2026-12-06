@@ -6,7 +6,12 @@ public class LLMConfig implements Serializable {
     public static final String PROVIDER_DEMO = "DEMO";
     public static final String PROVIDER_GEMINI = "Google Gemini";
     public static final String PROVIDER_OPENAI = "OpenAI (GPT-4o)";
+    public static final String PROVIDER_GROQ = "Groq";
     public static final String PROVIDER_OPENROUTER = "OpenRouter";
+
+    private boolean freeOnly = true;
+    public boolean isFreeOnly() { return freeOnly; }
+    public void setFreeOnly(boolean value) { freeOnly = value; }
 
     private String provider;
     private String apiKey;
@@ -21,15 +26,15 @@ public class LLMConfig implements Serializable {
         this.provider = PROVIDER_GEMINI;
         this.apiKey = "";
         this.isDemoMode = true; // Default to demo mode for instantaneous test
-        this.totalTokensUsed = 12450;
-        this.totalCostUsd = 0.048;
-        this.postGenerationModel = "gemini-3.1-flash-lite";
-        this.commentClassificationModel = "gemini-2.5-flash-lite";
-        this.imagePromptModel = "gemini-2.0-flash";
+        this.totalTokensUsed = 0;
+        this.totalCostUsd = 0;
+        this.postGenerationModel = "gemini-3.5-flash-lite";
+        this.commentClassificationModel = "gemini-3.5-flash-lite";
+        this.imagePromptModel = "gemini-3.5-flash-lite";
     }
 
     public LLMConfig(String provider, String apiKey, boolean isDemoMode, int totalTokensUsed, double totalCostUsd) {
-        this(provider, apiKey, isDemoMode, totalTokensUsed, totalCostUsd, "gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash");
+        this(provider, apiKey, isDemoMode, totalTokensUsed, totalCostUsd, defaultFor(provider), defaultFor(provider), defaultFor(provider));
     }
 
     public LLMConfig(String provider, String apiKey, boolean isDemoMode, int totalTokensUsed, double totalCostUsd,
@@ -42,6 +47,10 @@ public class LLMConfig implements Serializable {
         this.postGenerationModel = postGenerationModel;
         this.commentClassificationModel = commentClassificationModel;
         this.imagePromptModel = imagePromptModel;
+    }
+
+    private static String defaultFor(String provider) {
+        return ApiProvider.supported(provider) ? ApiProvider.defaults(provider).get(0) : "gemini-3.1-flash-lite";
     }
 
     public String getProvider() {
@@ -90,7 +99,7 @@ public class LLMConfig implements Serializable {
     }
 
     public String getPostGenerationModel() {
-        return postGenerationModel != null ? postGenerationModel : "gemini-3.1-flash-lite";
+        return postGenerationModel != null ? postGenerationModel : defaultFor(getProvider());
     }
 
     public void setPostGenerationModel(String postGenerationModel) {
@@ -98,7 +107,7 @@ public class LLMConfig implements Serializable {
     }
 
     public String getCommentClassificationModel() {
-        return commentClassificationModel != null ? commentClassificationModel : "gemini-2.5-flash-lite";
+        return commentClassificationModel != null ? commentClassificationModel : defaultFor(getProvider());
     }
 
     public void setCommentClassificationModel(String commentClassificationModel) {
@@ -106,7 +115,7 @@ public class LLMConfig implements Serializable {
     }
 
     public String getImagePromptModel() {
-        return imagePromptModel != null ? imagePromptModel : "gemini-2.0-flash";
+        return imagePromptModel != null ? imagePromptModel : defaultFor(getProvider());
     }
 
     public void setImagePromptModel(String imagePromptModel) {

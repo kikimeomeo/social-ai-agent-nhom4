@@ -26,6 +26,27 @@ public class Post implements Serializable {
     private long createdAt;
     private String imageUrl;
     private String imagePrompt;
+    private java.util.List<WebImageOption> imageOptions = new java.util.ArrayList<>();
+
+    public java.util.List<WebImageOption> getImageOptions() {
+        if (imageOptions == null) imageOptions = new java.util.ArrayList<>();
+        return imageOptions;
+    }
+    public void setImageOptions(java.util.List<? extends WebImageOption> options) {
+        imageOptions = options == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(options);
+    }
+    public WebImageOption getSelectedWebImage() {
+        for (WebImageOption image : getImageOptions())
+            if (image != null && image.localUri != null && image.localUri.equals(imageUrl)) return image;
+        return null;
+    }
+    public String getImageOptionsJson() { return new com.google.gson.Gson().toJson(getImageOptions()); }
+    public void setImageOptionsJson(String json) {
+        try {
+            WebImageOption[] options = new com.google.gson.Gson().fromJson(json, WebImageOption[].class);
+            setImageOptions(options == null ? null : java.util.Arrays.asList(options));
+        } catch (RuntimeException e) { setImageOptions(null); }
+    }
     private int reachCount;
     private int likeCount;
     private int commentCount;

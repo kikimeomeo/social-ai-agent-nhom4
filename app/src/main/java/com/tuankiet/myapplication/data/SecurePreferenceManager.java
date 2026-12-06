@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.util.Base64;
 
 import com.tuankiet.myapplication.model.LLMConfig;
+import com.tuankiet.myapplication.model.ApiProvider;
 import com.tuankiet.myapplication.model.SocialPlatform;
 import com.tuankiet.myapplication.util.AesEncryptionUtil;
 
@@ -62,12 +63,17 @@ public class SecurePreferenceManager {
     // --- HARDWARE-BACKED AES-256-GCM ENCRYPTION HELPERS ---
     private String encryptSecret(String raw) {
         if (raw == null || raw.isEmpty()) return "";
-        return AesEncryptionUtil.encrypt(raw);
+        return "AES2:" + AesEncryptionUtil.encrypt(raw);
     }
 
     private String decryptSecret(String stored) {
         if (stored == null || stored.isEmpty()) return "";
 
+        if (stored.startsWith("AES2:")) {
+            String payload = stored.substring(5);
+            String result = AesEncryptionUtil.decrypt(payload);
+            return payload.equals(result) ? "" : result;
+        }
         // Hỗ trợ tương thích ngược nếu chứa tiền tố XOR cũ
         if (stored.startsWith(LEGACY_ENCRYPTION_PREFIX)) {
             try {
@@ -85,34 +91,112 @@ public class SecurePreferenceManager {
         return AesEncryptionUtil.decrypt(stored);
     }
 
+    private String slot(String provider, String field) { return "api_v2_" + provider + "_" + field; }
+
+    public String getSelectedProvider() { return prefs.getString(KEY_PROVIDER, LLMConfig.PROVIDER_GEMINI); }
+
     public LLMConfig getConfig() {
-        String provider = prefs.getString(KEY_PROVIDER, LLMConfig.PROVIDER_GEMINI);
-        String rawApiKey = prefs.getString(KEY_API_KEY, "");
-        String apiKey = decryptSecret(rawApiKey);
-        boolean isDemo = prefs.getBoolean(KEY_DEMO_MODE, true); // Demo mode by default
-        int tokens = prefs.getInt(KEY_TOKENS, 0);
-        float cost = prefs.getFloat(KEY_COST, 0.0f);
-        String modelPost = prefs.getString(KEY_MODEL_POST, "gemini-3.1-flash-lite");
-        String modelComment = prefs.getString(KEY_MODEL_COMMENT, "gemini-2.5-flash-lite");
-        String modelImage = prefs.getString(KEY_MODEL_IMAGE, "gemini-2.0-flash");
-        return new LLMConfig(provider, apiKey, isDemo, tokens, cost, modelPost, modelComment, modelImage);
+        String selected = getSelectedProvider();
+        if (!ApiProvider.supported(selected)) selected = LLMConfig.PROVIDER_GEMINI;
+        LLMConfig config = getConfig(selected);
+        if (!isConnectionVerified(config) || !isFreeCatalogChecked(selected)) config.setDemoMode(true);
+        return config;
     }
 
-    public void saveConfig(String provider, String apiKey, boolean isDemoMode) {
-        LLMConfig current = getConfig();
-        saveConfig(provider, apiKey, isDemoMode, current.getPostGenerationModel(), current.getCommentClassificationModel(), current.getImagePromptModel());
+    public LLMConfig getConfig(String provider) {
+        if (!ApiProvider.supported(provider)) throw new IllegalArgumentException("Unsupported provider");
+        boolean legacy = provider.equals(getSelectedProvider());
+        String def = ApiProvider.defaults(provider).get(0);
+        String key = prefs.getString(slot(provider, "key"), legacy ? prefs.getString(KEY_API_KEY, "") : "");
+        String post = prefs.getString(slot(provider, "post"), legacy ? prefs.getString(KEY_MODEL_POST, def) : def);
+        String comment = prefs.getString(slot(provider, "comment"), legacy ? prefs.getString(KEY_MODEL_COMMENT, def) : def);
+        String image = prefs.getString(slot(provider, "image"), legacy ? prefs.getString(KEY_MODEL_IMAGE, def) : def);
+        return new LLMConfig(provider, decryptSecret(key), prefs.getBoolean(KEY_DEMO_MODE, true),
+                prefs.getInt(KEY_TOKENS, 0), prefs.getFloat(KEY_COST, 0f),
+                ApiProvider.allowed(provider, post) ? post : def,
+                ApiProvider.allowed(provider, comment) ? comment : def,
+                ApiProvider.allowed(provider, image) ? image : def);
     }
 
-    public void saveConfig(String provider, String apiKey, boolean isDemoMode, String modelPost, String modelComment, String modelImage) {
-        String encryptedKey = encryptSecret(apiKey != null ? apiKey.trim() : "");
-        prefs.edit()
-                .putString(KEY_PROVIDER, provider)
-                .putString(KEY_API_KEY, encryptedKey)
-                .putBoolean(KEY_DEMO_MODE, isDemoMode)
-                .putString(KEY_MODEL_POST, modelPost)
-                .putString(KEY_MODEL_COMMENT, modelComment)
-                .putString(KEY_MODEL_IMAGE, modelImage)
-                .apply();
+    private String fingerprint(LLMConfig c) {
+        try {
+            String text = c.getProvider() + "\n" + c.getApiKey() + "\n" + c.getPostGenerationModel()
+                    + "\n" + c.getCommentClassificationModel() + "\n" + c.getImagePromptModel();
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            return Base64.encodeToString(hash, Base64.NO_WRAP);
+        } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+
+    public void saveVerifiedConfig(LLMConfig c, boolean catalogChecked) {
+        if (!catalogChecked || c.getApiKey().isEmpty() || !ApiProvider.allowed(c.getProvider(), c.getPostGenerationModel())
+                || !ApiProvider.allowed(c.getProvider(), c.getCommentClassificationModel())
+                || !ApiProvider.allowed(c.getProvider(), c.getImagePromptModel())) throw new IllegalArgumentException("Invalid configuration");
+        String encrypted = encryptSecret(c.getApiKey());
+        prefs.edit().putString(slot(c.getProvider(), "key"), encrypted)
+                .putString(slot(c.getProvider(), "post"), c.getPostGenerationModel())
+                .putString(slot(c.getProvider(), "comment"), c.getCommentClassificationModel())
+                .putString(slot(c.getProvider(), "image"), c.getImagePromptModel())
+                .putBoolean(slot(c.getProvider(), "catalog_checked"), true)
+                .putString(slot(c.getProvider(), "verified"), fingerprint(c))
+                .putLong(slot(c.getProvider(), "verified_at"), System.currentTimeMillis())
+                .putString(KEY_PROVIDER, c.getProvider()).putBoolean(KEY_DEMO_MODE, c.isDemoMode()).apply();
+    }
+
+    public boolean isConnectionVerified(LLMConfig c) {
+        return !c.getApiKey().isEmpty() && fingerprint(c).equals(prefs.getString(slot(c.getProvider(), "verified"), ""));
+    }
+
+    public boolean isActiveConfig(LLMConfig c) {
+        return c.getProvider().equals(getSelectedProvider())
+                && !getConfig().isDemoMode() && isConnectionVerified(c)
+                && isFreeCatalogChecked(c.getProvider());
+    }
+
+    public boolean isFreeCatalogChecked(String provider) { return prefs.getBoolean(slot(provider, "catalog_checked"), false); }
+
+    public synchronized void recordValidationUsage(String provider, String model, Integer tokens, String reportedCost) {
+        com.google.gson.JsonArray history;
+        try { history = com.google.gson.JsonParser.parseString(prefs.getString("api_validation_usage", "[]")).getAsJsonArray(); }
+        catch (RuntimeException e) { history = new com.google.gson.JsonArray(); }
+        com.google.gson.JsonObject record = new com.google.gson.JsonObject();
+        record.addProperty("provider", provider); record.addProperty("model", model);
+        record.addProperty("tokens", tokens); record.addProperty("reported_cost", reportedCost);
+        record.addProperty("timestamp", System.currentTimeMillis());
+        history.add(record);
+        while (history.size() > 100) history.remove(0);
+        prefs.edit().putString("api_validation_usage", history.toString()).apply();
+    }
+
+    public void cacheModels(String provider, java.util.List<String> models) {
+        prefs.edit().putString(slot(provider, "models"), android.text.TextUtils.join("\n", models)).apply();
+    }
+
+    public java.util.List<String> getCachedModels(String provider) {
+        String cached = prefs.getString(slot(provider, "models"), "");
+        java.util.List<String> result = new java.util.ArrayList<>();
+        for (String model : cached.split("\n")) if (ApiProvider.allowed(provider, model)) result.add(model);
+        return result.isEmpty() ? ApiProvider.defaults(provider) : result;
+    }
+
+    public void saveConfig(String provider, String apiKey, boolean demo) {
+        LLMConfig c = getConfig(provider);
+        saveConfig(provider, apiKey, demo, c.getPostGenerationModel(), c.getCommentClassificationModel(), c.getImagePromptModel());
+    }
+
+    public void saveConfig(String provider, String apiKey, boolean demo, String post, String comment, String image) {
+        saveConfig(provider, apiKey, demo, post, comment, image, isFreeCatalogChecked(provider));
+    }
+
+    public void saveConfig(String provider, String apiKey, boolean demo, String post, String comment, String image, boolean catalogChecked) {
+        if (!ApiProvider.allowed(provider, post) || !ApiProvider.allowed(provider, comment) || !ApiProvider.allowed(provider, image))
+            throw new IllegalArgumentException("Model is not in the supported free catalog");
+        LLMConfig candidate = new LLMConfig(provider, apiKey.trim(), demo, 0, 0, post, comment, image);
+        if (!demo && (!isConnectionVerified(candidate) || !catalogChecked)) throw new IllegalStateException("Verify connection and model catalog first");
+        String encrypted = encryptSecret(candidate.getApiKey()); // Complete encryption before modifying preferences.
+        prefs.edit().putString(slot(provider, "key"), encrypted)
+                .putString(slot(provider, "post"), post).putString(slot(provider, "comment"), comment)
+                .putString(slot(provider, "image"), image).putBoolean(slot(provider, "catalog_checked"), catalogChecked)
+                .putString(KEY_PROVIDER, provider).putBoolean(KEY_DEMO_MODE, demo).apply();
     }
 
     public void setDemoMode(boolean isDemo) {
