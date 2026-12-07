@@ -824,32 +824,8 @@ public class RealSocialPublisher {
         if (appContext == null || comment == null) {
             return;
         }
-        String shortChannel = comment.getPlatform() != null ? comment.getPlatform().getShortName() : "SocialAI";
-        String author = (comment.getAuthorName() != null && !comment.getAuthorName().trim().isEmpty())
-                ? comment.getAuthorName().trim()
-                : "Người dùng";
-        String categoryLabel = CommentItem.getCategoryDisplayName(comment.getCategory());
-        String excerpt = NotificationHelper.buildExcerpt(comment.getContent(), 120);
-
-        if (repliedLive) {
-            NotificationHelper.showNotification(
-                    appContext,
-                    "🤖 [AI Agent] Tự động trả lời (" + shortChannel + ")",
-                    author + " [" + categoryLabel + "]: \"" + excerpt + "\"\n👉 Bot: \""
-                            + NotificationHelper.buildExcerpt(comment.getReplyText(), 90) + "\"",
-                    comment.getId()
-            );
-        } else if (CommentSafetyPolicy.shouldShowSafetyAlert(comment)) {
-            NotificationHelper.showNotification(
-                    appContext,
-                    "🛡️ [Cảnh báo F6] Khóa tự động trả lời (" + shortChannel + ")",
-                    author + " [" + categoryLabel + "]: \"" + excerpt + "\"\n⚠️ "
-                            + CommentSafetyPolicy.getSafetyBannerSummary(comment),
-                    comment.getId()
-            );
-        } else {
-            NotificationHelper.showCommentNotification(appContext, comment);
-        }
+        if(repliedLive)comment.setAutoReplied(true);
+        NotificationHelper.showCommentNotification(appContext,comment);
     }
 
     /**
@@ -1419,44 +1395,35 @@ public class RealSocialPublisher {
         }
 
         try {
-            boolean complete = true;
             DatabaseHelper db = DatabaseHelper.getInstance(appContext);
             db.recoverPublishedChannelIds();
+            int facebookFollowers=fetchRealFollowerCountSync(SocialPlatform.FACEBOOK,prefs.getFacebookPageToken(),prefs.getFacebookPageId());
+            int threadsFollowers=fetchRealFollowerCountSync(SocialPlatform.THREADS,prefs.getThreadsToken(),prefs.getThreadsUserId());
+            boolean fbMetrics=false,thMetrics=false,fbPosts=false,thPosts=false;
             for (DatabaseHelper.ChannelPost post : db.getPublishedChannels()) {
-                String token = post.platform == SocialPlatform.FACEBOOK
-                        ? prefs.getFacebookPageToken()
-                        : prefs.getThreadsToken();
-                PostMetricsResult metrics = fetchRealPostMetricsSync(post.externalId, post.platform, token);
-                if (metrics != null) {
-                    db.saveChannelMetrics(post, metrics.likes, metrics.comments, metrics.shares);
-                } else {
-                    complete = false;
+                if(post.platform==SocialPlatform.FACEBOOK)fbPosts=true;else thPosts=true;
+                String token=post.platform==SocialPlatform.FACEBOOK?prefs.getFacebookPageToken():prefs.getThreadsToken();
+                PostMetricsResult metrics=fetchRealPostMetricsSync(post.externalId,post.platform,token);
+                if(metrics!=null) {
+                    int followers=post.platform==SocialPlatform.FACEBOOK?facebookFollowers:threadsFollowers;
+                    db.saveChannelMetrics(post,metrics.likes,metrics.comments,metrics.shares,metrics.reach,followers);
+                    if(post.platform==SocialPlatform.FACEBOOK)fbMetrics=true;else thMetrics=true;
                 }
             }
-
-            AnalyticsData data = MockDataRepository.getInstance(appContext).getAnalyticsData();
-            int facebookFollowers = fetchRealFollowerCountSync(
-                    SocialPlatform.FACEBOOK, prefs.getFacebookPageToken(), prefs.getFacebookPageId());
-            int threadsFollowers = fetchRealFollowerCountSync(
-                    SocialPlatform.THREADS, prefs.getThreadsToken(), prefs.getThreadsUserId());
-
-            String fbTok = prefs.getFacebookPageToken();
-            String thTok = prefs.getThreadsToken();
-            if (fbTok != null && !fbTok.trim().isEmpty() && facebookFollowers < 0) complete = false;
-            if (thTok != null && !thTok.trim().isEmpty() && threadsFollowers < 0) complete = false;
-
-            if (complete && (facebookFollowers >= 0 || threadsFollowers >= 0)) {
-                prefs.setLastAnalyticsSyncTime(System.currentTimeMillis());
+            // Post interaction history does not depend on follower permissions.
+            for(SocialPlatform platform:new SocialPlatform[]{SocialPlatform.FACEBOOK,SocialPlatform.THREADS}) {
+                boolean metrics=platform==SocialPlatform.FACEBOOK?fbMetrics:thMetrics;
+                int followers=platform==SocialPlatform.FACEBOOK?facebookFollowers:threadsFollowers;
+                if(metrics||followers>=0) {
+                    int[] totals=db.getChannelTotals(platform);
+                    boolean hasPosts=platform==SocialPlatform.FACEBOOK?fbPosts:thPosts;
+                    db.upsertDailyAnalyticsSnapshot(platform.name(),-1,
+                        metrics||!hasPosts?totals[0]:-1,metrics||!hasPosts?totals[1]:-1,metrics||!hasPosts?totals[2]:-1,followers);
+                }
             }
-            if (facebookFollowers >= 0) {
-                db.upsertDailyAnalyticsSnapshot("FACEBOOK", data.getFacebookReach(),
-                        data.getFacebookLikes(), data.getFacebookComments(), 0, facebookFollowers);
-            }
-            if (threadsFollowers >= 0) {
-                db.upsertDailyAnalyticsSnapshot("THREADS", data.getThreadsReach(),
-                        data.getThreadsLikes(), data.getThreadsComments(), 0, threadsFollowers);
-            }
-            return true;
+            boolean synced=fbMetrics||thMetrics||facebookFollowers>=0||threadsFollowers>=0;
+            if(synced)prefs.setLastAnalyticsSyncTime(System.currentTimeMillis());
+            return synced;
         } finally {
             isAnalyticsSyncInProgress.set(false);
         }
@@ -1497,16 +1464,18 @@ public class RealSocialPublisher {
                     }
                 }
             } else if (platform == SocialPlatform.THREADS) {
-                String url = "https://graph.threads.net/v1.0/" + Uri.encode(cleanPostId)
-                        + "/insights?metric=likes,replies,shares&access_token=" + Uri.encode(cleanToken);
-                Request req = new Request.Builder().url(url).get().build();
-                try (Response resp = client.newCall(req).execute()) {
-                    if (resp.isSuccessful() && resp.body() != null) {
-                        JsonObject obj = JsonParser.parseString(resp.body().string()).getAsJsonObject();
-                        int likes = insightValue(obj, "likes");
-                        int replies = insightValue(obj, "replies");
-                        int shares = insightValue(obj, "shares");
-                        if (likes >= 0 && replies >= 0) return new PostMetricsResult(-1, likes, replies, shares);
+                for(String requestedMetrics:new String[]{"likes,replies,shares,views","likes,replies"}) {
+                    String url="https://graph.threads.net/v1.0/"+Uri.encode(cleanPostId)+"/insights?metric="+requestedMetrics+"&access_token="+Uri.encode(cleanToken);
+                    Request req=new Request.Builder().url(url).get().build();
+                    try(Response resp=client.newCall(req).execute()) {
+                        if(resp.isSuccessful()&&resp.body()!=null) {
+                            JsonObject obj=JsonParser.parseString(resp.body().string()).getAsJsonObject();
+                            int likes=insightValue(obj,"likes"),replies=insightValue(obj,"replies");
+                            if(likes>=0&&replies>=0)return new PostMetricsResult(insightValue(obj,"views"),likes,replies,insightValue(obj,"shares"));
+                        }
+                        // Optional metrics can be unavailable on a specific account/post.
+                        // Do not retry rate limits/authentication failures through another query.
+                        if(resp.code()!=400)break;
                     }
                 }
             }
@@ -1538,15 +1507,14 @@ public class RealSocialPublisher {
         try {
             if (platform == SocialPlatform.FACEBOOK) {
                 String target = (pageOrUserId != null && !pageOrUserId.trim().isEmpty()) ? pageOrUserId.trim() : "me";
-                String url = "https://graph.facebook.com/v19.0/" + target + "?fields=followers_count,fan_count&access_token=" + Uri.encode(cleanToken);
+                String url = "https://graph.facebook.com/v19.0/" + target + "?fields=followers_count&access_token=" + Uri.encode(cleanToken);
                 Request req = new Request.Builder().url(url).get().build();
                 try (Response resp = client.newCall(req).execute()) {
                     if (resp.isSuccessful() && resp.body() != null) {
                         JsonObject obj = JsonParser.parseString(resp.body().string()).getAsJsonObject();
                         if (obj.has("followers_count")) {
                             return obj.get("followers_count").getAsInt();
-                        } else if (obj.has("fan_count")) {
-                            return obj.get("fan_count").getAsInt();
+
                         }
                     }
                 }

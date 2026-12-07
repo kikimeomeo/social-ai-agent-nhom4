@@ -546,18 +546,19 @@ public class AIAgentOrchestratorTest {
         double geminiCost = AIAgentOrchestrator.estimateCostUsd("gemini-3.1-flash-lite", 1000, 500, 1500);
         double claudeCost = AIAgentOrchestrator.estimateCostUsd("anthropic/claude-3.5-sonnet", 1000, 500, 1500);
         assertTrue(geminiCost > 0.0);
-        assertTrue(claudeCost > geminiCost);
+        assertEquals("Unsupported provider/model pricing must remain unknown",-1.0,claudeCost,0.0);
+        assertEquals(0.001,geminiCost,0.000000001);
 
         assertArrayEquals(new int[]{1024, 1024}, VisualImageService.resolveImageDimensions("Threads"));
         assertArrayEquals(new int[]{1200, 675}, VisualImageService.resolveImageDimensions("Facebook"));
 
         String[] defaultChain = AIAgentOrchestrator.resolveGeminiModelsToTry(AIAgentOrchestrator.PRIMARY_GEMINI_MODEL);
-        assertEquals(5, defaultChain.length);
+        assertEquals(4, defaultChain.length);
         assertEquals(AIAgentOrchestrator.PRIMARY_GEMINI_MODEL, defaultChain[0]);
-        assertEquals("gemini-2.5-flash", defaultChain[1]);
+        assertEquals("gemini-3.5-flash-lite", defaultChain[1]);
 
         String[] customChain = AIAgentOrchestrator.resolveGeminiModelsToTry("gemini-2.5-pro");
-        assertEquals(6, customChain.length);
+        assertEquals(5, customChain.length);
         assertEquals("gemini-2.5-pro", customChain[0]);
     }
 }

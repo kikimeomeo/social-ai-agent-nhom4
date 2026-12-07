@@ -467,14 +467,14 @@
                             android:textStyle="bold" />
 
                         <RadioButton
-                            android:id="@+id/rbOpenAI"
+                            android:id="@+id/rbGroq"
                             android:layout_width="0dp"
                             android:layout_height="30dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_provider_tab_selector"
                             android:button="@null"
                             android:gravity="center"
-                            android:text="OpenAI"
+                            android:text="Groq"
                             android:textColor="@color/chip_text_selector"
                             android:textSize="11sp"
                             android:textStyle="bold" />
@@ -535,20 +535,90 @@
                         android:textColor="@color/primary"
                         android:textSize="10sp" />
 
+                    <!-- Post Gen Model -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/api_model_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+                    <Spinner
+                        android:id="@+id/spnModelPost"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginTop="4dp"
+                        android:background="@drawable/bg_soft_input"
+                        android:paddingHorizontal="8dp" />
+
+                    <LinearLayout android:id="@+id/advancedModels" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:orientation="vertical">
+                    <!-- Comment Model -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/ui_comment_classification_and_reply_model"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+                    <Spinner
+                        android:id="@+id/spnModelComment"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginTop="4dp"
+                        android:background="@drawable/bg_soft_input"
+                        android:paddingHorizontal="8dp" />
+
+                    <!-- Image Prompt Model -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/ui_image_description_model"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+                    <Spinner
+                        android:id="@+id/spnModelImage"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginTop="4dp"
+                        android:background="@drawable/bg_soft_input"
+                        android:paddingHorizontal="8dp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/api_image_task_hint"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/api_model_usage_hint"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+
                     <TextView
                         android:id="@+id/tvApiKeyStatus"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:background="@drawable/bg_soft_input"
-                        android:ellipsize="end"
-                        android:maxLines="1"
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="5dp"
                         android:text="@string/ui_key_status_not_connected"
                         android:textColor="@color/text_secondary"
                         android:textSize="10sp"
                         android:visibility="gone" />
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="@string/api_short_note" android:textSize="11sp"
+                        android:textColor="@color/text_secondary" />
 
                     <!-- Action Buttons: Validate & Save -->
                     <LinearLayout
@@ -583,7 +653,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:minHeight="0dp"
-                            android:text="@string/ui_save_api_key"
+                            android:text="@string/api_connect_save"
                             android:textColor="@color/white"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -591,115 +661,32 @@
                             app:cornerRadius="18dp" />
                     </LinearLayout>
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginVertical="10dp"
-                        android:background="@color/divider" />
-
-                    <!-- Token & Cost breakdown -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/ui_today"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                            <TextView
-                                android:id="@+id/tvTodayTokens"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="3,450 tokens ($0.012)"
-                                android:textColor="@color/text_primary"
-                                android:textSize="11sp" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:orientation="horizontal">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/ui_this_month"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                            <TextView
-                                android:id="@+id/tvMonthTokens"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="14,240 tokens ($0.057)"
-                                android:textColor="@color/text_primary"
-                                android:textSize="11sp" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/ui_all_time"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                            <TextView
-                                android:id="@+id/tvTotalTokens"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="14,240 tokens"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text=" • "
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                            <TextView
-                                android:id="@+id/tvTotalCost"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="$0.057"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="end"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnResetTokens"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="30dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minHeight="0dp"
-                            android:paddingHorizontal="8dp"
-                            android:text="@string/ui_reset_statistics"
-                            android:textColor="@color/status_red"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
+                    <LinearLayout android:id="@+id/advancedUsage" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="@string/usage_note" android:textColor="@color/text_secondary" android:textSize="11sp" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:text="@string/ui_today" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvTodayTokens" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:textSize="12sp" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:text="@string/ui_this_month" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvMonthTokens" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:textSize="12sp" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:text="@string/ui_all_time" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvTotalTokens" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:textSize="12sp" />
+                        <TextView android:id="@+id/tvTotalCost" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                            android:textColor="@color/text_muted" android:textSize="11sp" />
+                        <TextView android:id="@+id/btnResetTokens" android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" android:paddingVertical="12dp" android:clickable="true"
+                            android:focusable="true" android:text="@string/usage_reset_legacy" android:textColor="@color/primary" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:text="@string/usage_recent" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvRecentUsage" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -720,58 +707,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/ui_models_for_each_task"
+                        android:id="@+id/btnToggleAdvanced"
+                        android:clickable="true" android:focusable="true" android:paddingVertical="12dp"
+                        android:text="@string/api_advanced_closed"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
-                    <!-- Post Gen Model -->
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/ui_post_generation_model"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp" />
-                    <Spinner
-                        android:id="@+id/spnModelPost"
-                        android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:layout_marginTop="4dp"
-                        android:background="@drawable/bg_soft_input"
-                        android:paddingHorizontal="8dp" />
-
-                    <!-- Comment Model -->
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/ui_comment_classification_and_reply_model"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp" />
-                    <Spinner
-                        android:id="@+id/spnModelComment"
-                        android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:layout_marginTop="4dp"
-                        android:background="@drawable/bg_soft_input"
-                        android:paddingHorizontal="8dp" />
-
-                    <!-- Image Prompt Model -->
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/ui_image_description_model"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp" />
-                    <Spinner
-                        android:id="@+id/spnModelImage"
-                        android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:layout_marginTop="4dp"
-                        android:background="@drawable/bg_soft_input"
-                        android:paddingHorizontal="8dp" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

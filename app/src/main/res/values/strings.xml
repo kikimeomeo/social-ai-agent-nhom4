@@ -66,7 +66,7 @@
 
     <!-- Analytics Screen -->
     <string name="analytics_title">Thống Kê Tăng Trưởng</string>
-    <string name="analytics_subtitle">Hiệu suất và đề xuất tuần từ AI</string>
+    <string name="analytics_subtitle">Hiệu suất từ dữ liệu đã đồng bộ</string>
     <string name="total_reach">Tổng số lượt xem (Reach)</string>
     <string name="total_likes">Tổng lượt thích</string>
     <string name="total_comments">Tổng bình luận</string>
@@ -138,7 +138,7 @@
     <string name="ui_change_opening_hook">Đổi Hook</string>
     <string name="ui_post_illustration">Ảnh minh họa bài viết</string>
     <string name="ui_no_new_image_yet">Chưa có ảnh minh họa</string>
-    <string name="ui_generate_image_again">Sinh lại ảnh</string>
+    <string name="ui_generate_image_again">Tìm ảnh khác</string>
     <string name="ui_post_illustration_2">Ảnh minh họa bài đăng</string>
     <string name="ui_generating_a_new_image">Visual Agent đang sinh ảnh mới...</string>
     <string name="ui_image_prompt_minimal_3d_tech_illustration">Prompt ảnh: Minimal 3D tech illustration...</string>
@@ -203,7 +203,7 @@
     <string name="ui_connecting_to_ai_to_rewrite">AI đang kết nối LLM để viết lại...</string>
     <string name="ui_sensitive_content_warning">Cảnh báo nội dung nhạy cảm.</string>
     <string name="ui_0_63_206_characters_facebook">0 / 63,206 ký tự (Facebook)</string>
-    <string name="ui_add_ai_image">Thêm ảnh AI</string>
+    <string name="ui_add_ai_image">Tìm ảnh minh họa</string>
     <string name="ui_image_generation_waiting">Đang chờ tạo ảnh</string>
     <string name="ui_remove_image">✕ Bỏ ảnh</string>
     <string name="ui_image_prompt_minimal_tech">Prompt ảnh: Minimal tech...</string>
@@ -212,7 +212,7 @@
     <string name="ui_preview">Xem trước</string>
     <string name="ui_share_or_publish">Chia sẻ / API thật</string>
     <string name="ui_hello">Xin chào,</string>
-    <string name="ui_this_week_s_engagement">TƯƠNG TÁC TUẦN NÀY</string>
+    <string name="ui_this_week_s_engagement">TĂNG TƯƠNG TÁC (7 NGÀY)</string>
     <string name="ui_this_week">↑ Tuần này</string>
     <string name="ui_interactions">"lượt tương tác • "</string>
     <string name="ui_posts">bài viết</string>
@@ -263,8 +263,8 @@
     <string name="ui_reset_statistics">Đặt lại thống kê</string>
     <string name="ui_models_for_each_task">Cấu hình Model theo tác vụ</string>
     <string name="ui_post_generation_model">Model viết bài:</string>
-    <string name="ui_comment_classification_and_reply_model">Model trả lời bình luận:</string>
-    <string name="ui_image_description_model">Model tạo ảnh:</string>
+    <string name="ui_comment_classification_and_reply_model">Model phân loại &amp; trả lời bình luận</string>
+    <string name="ui_image_description_model">Model dịch tìm ảnh</string>
     <string name="ui_success">Thành công</string>
     <string name="ui_details">Chi tiết ▼</string>
     <string name="ui_ai_model_gemini_3_1_flash_lite">Mô hình AI: gemini-3.1-flash-lite</string>
@@ -289,7 +289,7 @@
     <string name="message_offline_draft_saved" formatted="false">Đã lưu bản nháp offline thành công!</string>
     <string name="message_generating" formatted="false">Đang sinh...</string>
     <string name="message_no_image_attached_text_only" formatted="false">Không đính kèm ảnh (Thuần chữ)</string>
-    <string name="message_image_removed_tap_add_ai_image_to_generate_again" formatted="false">Đã gỡ ảnh (Bấm \'Thêm ảnh AI\' nếu muốn tạo lại)</string>
+    <string name="message_image_removed_tap_add_ai_image_to_generate_again" formatted="false">Đã bỏ ảnh. Bấm Tìm ảnh minh họa để tìm lại.</string>
     <string name="message_approve_and_publish" formatted="false">Xác nhận duyệt và đăng bài</string>
     <string name="message_back_to_editing" formatted="false">Quay lại chỉnh sửa</string>
     <string name="message_approve_and_publish_2" formatted="false">Xác nhận duyệt &amp; Đăng</string>
@@ -378,7 +378,7 @@
     <string name="message_cancel" formatted="false">Huỷ</string>
     <string name="message_just_now_open_conversation_up_to_500_characters" formatted="false">Vừa xong • Cuộc trò chuyện mở (Tối đa 500 ký tự)</string>
     <string name="message_just_now_public_up_to_63_206_characters" formatted="false">Vừa xong • Công khai (Tối đa 63,206 ký tự)</string>
-    <string name="message_no_illustration_yet_tap_generate_image_again_to_create_one" formatted="false">Chưa có ảnh minh họa • Bấm \'Sinh lại ảnh\' để tạo</string>
+    <string name="message_no_illustration_yet_tap_generate_image_again_to_create_one" formatted="false">Chưa có ảnh. Bấm Tìm ảnh khác.</string>
     <string name="message_previous_content_restored" formatted="false">↩ Đã khôi phục nội dung trước khi AI viết lại</string>
     <string name="message_image_prompt" formatted="false">"Prompt ảnh: "</string>
     <string name="message_post_is_not_ready_for_approval" formatted="false">Chưa đủ điều kiện duyệt đăng</string>
@@ -566,4 +566,91 @@
     <string name="ui_confirm_disconnect_threads_message">Bạn có chắc muốn ngắt kết nối Meta Threads và xóa token đã lưu trên thiết bị này không?</string>
     <string name="ui_cancel">Hủy</string>
     <string name="ui_demo_channel_status">• Chế độ Demo (chưa kết nối thật)</string>
+    <string name="api_legacy_provider">Cấu hình OpenAI cũ được giữ lại. Chọn Gemini, Groq hoặc OpenRouter rồi kiểm tra trước khi kích hoạt.</string>
+    <string name="api_get_key">Lấy API key %1$s ↗</string>
+    <string name="api_not_checked">Chưa kết nối.</string>
+    <string name="api_saved_checked">Cấu hình đã lưu.</string>
+    <string name="api_save_to_activate">Kiểm tra rồi lưu để kích hoạt cấu hình này.</string>
+    <string name="api_enter_key">Nhập API key trước.</string>
+    <string name="api_refreshing">Đang kiểm tra key…</string>
+    <string name="api_models_loaded">Đã tải danh sách model. Chọn model rồi kiểm tra kết nối.</string>
+    <string name="api_confirm_free">Xác nhận gói miễn phí trước khi gửi request kiểm tra.</string>
+    <string name="api_checking">Đang thử các model đã chọn. Request kiểm tra cũng tiêu thụ quota.</string>
+    <string name="api_checked">Các model đã trả JSON hợp lệ. Điều này không xác minh gói thanh toán; gói miễn phí do bạn xác nhận.</string>
+    <string name="api_usage_missing">API không trả usage; chưa xác định số token.</string>
+    <string name="api_probe_tokens">%1$d token trong request kiểm tra</string>
+    <string name="api_verify_first">Cần kiểm tra đúng key, model và xác nhận gói miễn phí trước khi lưu cấu hình hoạt động.</string>
+    <string name="api_saved">Đã lưu cấu hình riêng cho nhà cung cấp này.</string>
+    <string name="api_auth_error">Key không hợp lệ hoặc không có quyền truy cập. Cấu hình đã lưu không bị thay đổi.</string>
+    <string name="api_quota_error">Hết quota hoặc vượt giới hạn tốc độ. Chờ rồi kiểm tra lại.</string>
+    <string name="api_model_error">Model không khả dụng với tài khoản này. Làm mới danh sách và chọn lại.</string>
+    <string name="api_response_error">Model không trả JSON hợp lệ cho tác vụ bình luận. Chọn model khác.</string>
+    <string name="api_storage_error">Không thể lưu an toàn. Key không được lưu; cấu hình cũ được giữ nguyên.</string>
+    <string name="api_network_error">Không thể kết nối. Kiểm tra mạng hoặc thử lại sau; cấu hình cũ được giữ nguyên.</string>
+    <string name="api_free_policy">Chỉ dùng danh sách model miễn phí được hỗ trợ. Không tự đổi sang model trả phí. Sinh ảnh dùng mẫu trên thiết bị. Model mô tả ảnh chỉ tạo văn bản.</string>
+    <string name="api_free_confirmation">Tôi đã kiểm tra tài khoản đang dùng Free Tier (Gemini/Groq); với OpenRouter, tôi chỉ dùng model miễn phí.</string>
+    <string name="api_refresh_models">Làm mới model</string>
+    <string name="api_retry_after">Thử lại sau %1$d giây.</string>
+    <string name="api_legacy_cost_note">Chi phí cũ bên dưới là ước tính, chưa đối soát hóa đơn.</string>
+    <string name="api_unexpected_charge">API báo chi phí khác 0. Không thể kích hoạt cấu hình này là miễn phí.</string>
+    <string name="api_billing_error">Tài khoản yêu cầu thanh toán hoặc không đủ credit. Không thể kích hoạt cấu hình miễn phí.</string>
+    <string name="api_probe_cost_unknown">API không báo số tiền; chưa xác nhận chi phí.</string>
+    <string name="api_probe_cost">Chi phí API báo: %1$s USD</string>
+    <string name="api_model_label">Model tạo bài viết</string>
+    <string name="api_model_usage_hint">Có thể dùng chung một model hoặc chọn riêng cho từng việc.</string>
+    <string name="api_connect_save">Kết nối &amp; lưu</string>
+    <string name="api_advanced_closed">Thống kê sử dụng ▾</string>
+    <string name="api_advanced_open">Thu gọn thống kê ▴</string>
+    <string name="api_connecting">Đang kết nối và thử model…</string>
+    <string name="api_connected">Đã kết nối và lưu.</string>
+    <string name="api_demo_active">Đang dùng Demo. API hiện không được sử dụng.</string>
+    <string name="api_key_checked">Key hợp lệ. Đã cập nhật model. Bấm Kết nối &amp; lưu để sử dụng.</string>
+    <string name="api_short_note">Model có Free Tier; phí tùy gói tài khoản. Kết nối sẽ gửi một yêu cầu thử ngắn.</string>
+    <string name="api_request_error">API từ chối yêu cầu. Kiểm tra key, model hoặc quyền truy cập.</string>
+    <string name="web_image_choose">Chọn ảnh %1$d</string>
+    <string name="web_image_source">Nguồn: %1$s · %2$s</string>
+    <string name="web_image_fallback">Không tìm được ảnh web phù hợp. Đang dùng ảnh mẫu.</string>
+    <string name="web_image_template">Ảnh mẫu</string>
+    <string name="web_image_attachment">Ảnh đính kèm</string>
+    <string name="web_images_ready">Đã tìm được ảnh. Chạm ảnh thu nhỏ để chọn.</string>
+    <string name="api_image_task_hint">Dịch nguyên văn nội dung sang tiếng Anh khi tìm ảnh cần dự phòng. Không tạo ảnh AI.</string>
+    <string name="web_image_credit">Tác giả: %1$s · Giấy phép: %2$s</string>
+    <string name="web_image_unknown_creator">Nguồn chưa cung cấp</string>
+    <string name="usage_summary">API đã ghi nhận: %1$d token / %2$d lượt gọi\nChưa có token: %3$d lượt\nPhí API báo: $%4$s (%5$d lượt)\nƯớc tính nếu tính phí: $%6$s (%7$d lượt)\nChưa có số phí: %8$d lượt</string>
+    <string name="usage_note">Thống kê từ bản cập nhật này, gồm lượt kiểm tra kết nối, thử lại và bị ngắt. Chưa có usage không có nghĩa là 0 token. Ước tính theo giá văn bản công bố ngày 07/12/2026, chưa trừ free tier/cache; không phải hóa đơn.</string>
+    <string name="usage_legacy">Trước cập nhật: %1$d token, $%2$.4f (ước tính cũ; không gộp vào số mới).</string>
+    <string name="usage_request">%1$s · %2$s · %3$s\n%4$s token (vào %5$s / ra %6$s) · phí API %7$s · HTTP %8$s</string>
+    <string name="usage_unknown">chưa có số liệu</string>
+    <string name="usage_empty">Chưa có lượt gọi API được ghi nhận.</string>
+    <string name="usage_recent">Các lượt gọi gần đây</string>
+    <string name="analytics_growth">Tăng tương tác ghi nhận trong 7 ngày: +%1$d</string>
+    <string name="analytics_growth_unknown">Tăng tương tác 7 ngày: cần thêm một lần đo để so sánh</string>
+    <string name="analytics_er_formula">Số liệu từ bài đã đăng trong ứng dụng. ER = (like + bình luận) / follower gần nhất × 100. Tăng trưởng tính từ chênh lệch các lần đồng bộ trong 7 ngày lịch; dữ liệu thiếu không tính là 0.</string>
+    <string name="analytics_er">ER: %1$.2f%% · %2$d follower gần nhất</string>
+    <string name="analytics_er_unknown">ER: chưa có số follower hợp lệ</string>
+    <string name="analytics_post_er"> · ER %1$.2f%%</string>
+    <string name="analytics_post_er_unknown"> · ER —</string>
+    <string name="analytics_views"> · %1$d lượt xem</string>
+    <string name="usage_reset_legacy">Xóa số liệu ước tính cũ</string>
+    <string name="usage_legacy_reset">Đã xóa số liệu cũ. Nhật ký usage mới được giữ nguyên.</string>
+    <string name="ai_empty_content">Nội dung đang trống. Hãy nhập nội dung trước khi dùng AI.</string>
+    <string name="ai_cancelled">Đã hủy yêu cầu AI.</string>
+    <string name="ai_request_error">Yêu cầu AI chưa hoàn tất. Kiểm tra kết nối, model và quota trong Cài đặt; usage đã nhận vẫn được ghi lại.</string>
+    <string name="ai_step_brief">Đang lập brief…</string>
+    <string name="ai_step_outline">Đang xây dựng dàn ý…</string>
+    <string name="ai_step_writing">Đang viết nội dung theo từng kênh…</string>
+    <string name="ai_step_written">Đã hoàn thành bản nháp…</string>
+    <string name="ai_step_images">Đang tìm và tải ảnh minh họa…</string>
+    <string name="ai_step_packaging">Đang kiểm tra nội dung và đóng gói…</string>
+    <string name="comment_offline">Đang ngoại tuyến — hiển thị bình luận đã lưu cục bộ.</string>
+    <string name="comment_sync_summary">Đã đồng bộ %1$d bình luận · tự trả lời %2$d · cần duyệt %3$d</string>
+    <string name="notification_description">Bình luận mới và tiến trình xuất bản SocialAI</string>
+    <string name="notification_user">Người dùng</string>
+    <string name="notification_comment">💬 Bình luận mới từ %1$s (%2$s)</string>
+    <string name="notification_replied">🤖 Đã phản hồi %1$s (%2$s)</string>
+    <string name="notification_safety">🛡️ Cần duyệt bình luận của %1$s (%2$s)</string>
+    <string name="usage_log_metrics">%1$d token · ước tính USD %2$s · %3$d ms</string>
+    <string name="usage_log_note">Ước tính giá công bố: USD %1$s. Xem số API báo theo từng request trong Cài đặt.</string>
+    <string name="social_connection_updated">Đã cập nhật trạng thái kết nối.</string>
+    <string name="social_connection_error">Chưa kết nối được. Kiểm tra token, thời hạn và quyền truy cập của kênh.</string>
 </resources>

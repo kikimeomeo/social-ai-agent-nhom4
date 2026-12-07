@@ -115,4 +115,5 @@ app/src/
 ## 📜 7. QUY CHUẨN LÀM VIỆC & ĐÓNG GÓP
 * Quy chuẩn Git, Commit, PR, Code Review & Báo cáo tuần: [**CONTRIBUTING.md**](./docs/CONTRIBUTING.md)
 * Ma trận phân công chi tiết & vòng xoay Reviewer: [**TEAM_ASSIGNMENT.md**](./docs/TEAM_ASSIGNMENT.md)
+* Các mẫu prompt thực tế gửi lên API, kèm ví dụ “Nhà giam hạnh phúc”: [**API_PROMPTS.md**](./docs/API_PROMPTS.md)
 * Biên bản họp gốc với Giảng viên: [**ProjectRecord.md**](./ProjectRecord.md)

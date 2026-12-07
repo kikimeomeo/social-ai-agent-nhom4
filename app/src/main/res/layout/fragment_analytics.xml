@@ -151,6 +151,13 @@
                 <TextView android:id="@+id/tvAvgRate" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
             </LinearLayout>
 
+            <TextView android:id="@+id/tvWeeklyGrowth" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_margin="8dp" android:textStyle="bold"
+                android:textColor="@color/text_primary" android:textSize="13sp" />
+            <TextView android:id="@+id/tvErFormula" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginHorizontal="8dp" android:layout_marginBottom="8dp"
+                android:textColor="@color/text_secondary" android:textSize="11sp" />
+
             <!-- Engagement Chart Card -->
             <com.google.android.material.card.MaterialCardView
                 style="@style/SocialCard"
@@ -295,12 +302,17 @@
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
 
+
                         <TextView
                             android:id="@+id/tvFbRate"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:visibility="gone" />
                     </LinearLayout>
+
+                    <TextView android:id="@+id/tvFbEr" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                            android:textColor="@color/text_secondary" android:textSize="11sp" />
 
                     <ProgressBar
                         android:id="@+id/pbFacebookCompare"
@@ -339,12 +351,17 @@
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
 
+
                         <TextView
                             android:id="@+id/tvThreadsRate"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:visibility="gone" />
                     </LinearLayout>
+
+                    <TextView android:id="@+id/tvThreadsEr" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                            android:textColor="@color/text_secondary" android:textSize="11sp" />
 
                     <ProgressBar
                         android:id="@+id/pbThreadsCompare"

@@ -1,14 +1,9 @@
 package com.tuankiet.myapplication.ui.settings;
 
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
-import android.widget.Spinner;
-import android.widget.SpinnerAdapter;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -18,7 +13,6 @@ import androidx.core.os.LocaleListCompat;
 import androidx.fragment.app.Fragment;
 
 import com.tuankiet.myapplication.R;
-import com.tuankiet.myapplication.agent.AIAgentOrchestrator;
 import com.tuankiet.myapplication.data.OAuthManager;
 import com.tuankiet.myapplication.data.SecurePreferenceManager;
 import com.tuankiet.myapplication.databinding.FragmentSettingsBinding;
@@ -35,6 +29,7 @@ public class SettingsFragment extends Fragment {
     private FragmentSettingsBinding binding;
     private SecurePreferenceManager prefManager;
     private MockDataRepository repository;
+    private ApiSettingsController apiSettings;
     private boolean updatingAccountUi = false;
 
     @Nullable
@@ -50,57 +45,9 @@ public class SettingsFragment extends Fragment {
         prefManager = SecurePreferenceManager.getInstance(requireContext());
         repository = MockDataRepository.getInstance(requireContext());
 
-        setupSpinners();
+        apiSettings = new ApiSettingsController(this, binding, prefManager);
         loadSettings();
         setupListeners();
-    }
-
-    private void setupSpinners() {
-        updateSpinnersForProvider(LLMConfig.PROVIDER_GEMINI);
-    }
-
-    private void updateSpinnersForProvider(String provider) {
-        String[] models;
-        if (LLMConfig.PROVIDER_OPENAI.equalsIgnoreCase(provider)) {
-            models = new String[] {
-                "gpt-4o-mini",
-                "gpt-4o",
-                "gpt-3.5-turbo"
-            };
-        } else if (LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(provider)) {
-            models = new String[] {
-                "openai/gpt-4o-mini",
-                "anthropic/claude-3.5-sonnet",
-                "deepseek/deepseek-chat",
-                "google/gemini-2.0-flash-lite-001"
-            };
-        } else {
-            models = new String[] {
-                "gemini-3.1-flash-lite",
-                "gemini-2.5-flash-lite",
-                "gemini-2.0-flash",
-                "gemini-1.5-flash"
-            };
-        }
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-            requireContext(), android.R.layout.simple_spinner_item, models
-        );
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        binding.spnModelPost.setAdapter(adapter);
-        binding.spnModelComment.setAdapter(adapter);
-        binding.spnModelImage.setAdapter(adapter);
-    }
-
-    private void setSpinnerSelection(Spinner spinner, String value) {
-        if (value == null) return;
-        SpinnerAdapter adapter = spinner.getAdapter();
-        for (int i = 0; i < adapter.getCount(); i++) {
-            if (value.equals(adapter.getItem(i))) {
-                spinner.setSelection(i);
-                break;
-            }
-        }
     }
 
     public void loadSettings() {
@@ -122,81 +69,46 @@ public class SettingsFragment extends Fragment {
             binding.etSettingsThreadsToken.setText("");
         }
 
-        // 2. LLM Config
+        apiSettings.load();
         LLMConfig config = prefManager.getConfig();
-        binding.switchDemoMode.setChecked(config.isDemoMode());
-        updateApiKeyInputState(config.isDemoMode());
-
-        setSpinnerSelection(binding.spnModelPost, config.getPostGenerationModel());
-        setSpinnerSelection(binding.spnModelComment, config.getCommentClassificationModel());
-        setSpinnerSelection(binding.spnModelImage, config.getImagePromptModel());
-        LocaleListCompat appLocales = AppCompatDelegate.getApplicationLocales();
-        String primaryLocale = !appLocales.isEmpty() && appLocales.get(0) != null
-                ? appLocales.get(0).toLanguageTag()
-                : getResources().getConfiguration().getLocales().get(0).toLanguageTag();
-        if (primaryLocale != null && primaryLocale.toLowerCase(Locale.ROOT).startsWith("en")) {
-            binding.rbEn.setChecked(true);
-        } else {
-            binding.rbVi.setChecked(true);
-        }
-
-        if (LLMConfig.PROVIDER_OPENAI.equalsIgnoreCase(config.getProvider())) {
-            binding.rbOpenAI.setChecked(true);
-        } else if (LLMConfig.PROVIDER_OPENROUTER.equalsIgnoreCase(config.getProvider())) {
-            binding.rbOpenRouter.setChecked(true);
-        } else {
-            binding.rbGemini.setChecked(true);
-        }
-        updateSpinnersForProvider(config.getProvider());
-        setSpinnerSelection(binding.spnModelPost, config.getPostGenerationModel());
-        setSpinnerSelection(binding.spnModelComment, config.getCommentClassificationModel());
-        setSpinnerSelection(binding.spnModelImage, config.getImagePromptModel());
-
-        if (config.getApiKey() != null && !config.getApiKey().isEmpty()) {
-            binding.etApiKey.setText(config.getApiKey());
-            binding.tvApiKeyStatus.setVisibility(View.VISIBLE);
-            binding.tvApiKeyStatus.setText(getString(com.tuankiet.myapplication.R.string.message_key_status_encrypted_api_key_saved) + config.getProvider() + ")");
-            binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.status_green));
-        } else {
-            binding.tvApiKeyStatus.setVisibility(View.VISIBLE);
-            binding.tvApiKeyStatus.setText(getString(com.tuankiet.myapplication.R.string.message_key_status_api_key_not_configured));
-            binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.text_secondary));
-        }
-
-        updateHelperLinkText();
+        String primaryLocale = getResources().getConfiguration().getLocales().get(0).getLanguage();
+        if ("en".equals(primaryLocale)) binding.rbEn.setChecked(true); else binding.rbVi.setChecked(true);
 
         // 3. Token metrics
         updateTokenMetrics(config);
     }
 
-    private void updateApiKeyInputState(boolean isDemo) {
-        binding.etApiKey.setEnabled(!isDemo);
-        binding.btnValidateApiKey.setEnabled(!isDemo);
-        binding.tilApiKey.setAlpha(isDemo ? 0.5f : 1.0f);
-        binding.btnValidateApiKey.setAlpha(isDemo ? 0.5f : 1.0f);
+    void refreshUsage() {
+        if(binding!=null&&prefManager!=null)updateTokenMetrics(prefManager.getConfig());
     }
 
-    private void updateHelperLinkText() {
-        if (binding.rbOpenAI.isChecked()) {
-            binding.tvGetApiKeyLink.setText(getString(com.tuankiet.myapplication.R.string.message_get_an_openai_api_key_at_platform_openai_com));
-        } else if (binding.rbOpenRouter.isChecked()) {
-            binding.tvGetApiKeyLink.setText(getString(com.tuankiet.myapplication.R.string.message_get_an_openrouter_key_at_openrouter_ai));
-        } else {
-            binding.tvGetApiKeyLink.setText(getString(com.tuankiet.myapplication.R.string.message_get_a_free_gemini_key_from_google_ai_studio));
-        }
-    }
-
-    private String getSelectedProvider() {
-        if (binding.rbOpenAI.isChecked()) return LLMConfig.PROVIDER_OPENAI;
-        if (binding.rbOpenRouter.isChecked()) return LLMConfig.PROVIDER_OPENROUTER;
-        return LLMConfig.PROVIDER_GEMINI;
+    private String usageText(com.tuankiet.myapplication.data.DatabaseHelper.UsageSummary usage) {
+        return getString(R.string.usage_summary,usage.tokens,usage.requests,usage.unknownTokens,
+                usage.reportedCost.toPlainString(),usage.reportedRequests,
+                usage.estimatedCost.toPlainString(),usage.estimatedRequests,usage.unknownCosts);
     }
 
     private void updateTokenMetrics(LLMConfig config) {
-        binding.tvTotalTokens.setText(String.format(Locale.US, "%,d tokens", config.getTotalTokensUsed()));
-        binding.tvTotalCost.setText(String.format(Locale.US, "$%.4f USD", config.getTotalCostUsd()));
-        binding.tvTodayTokens.setText(String.format(Locale.US, "%,d tokens ($%.4f)", prefManager.getTodayTokens(), prefManager.getTodayCost()));
-        binding.tvMonthTokens.setText(String.format(Locale.US, "%,d tokens ($%.4f)", prefManager.getThisMonthTokens(), prefManager.getThisMonthCost()));
+        com.tuankiet.myapplication.data.DatabaseHelper db=com.tuankiet.myapplication.data.DatabaseHelper.getInstance(requireContext());
+        java.util.Calendar day=java.util.Calendar.getInstance();
+        day.set(java.util.Calendar.HOUR_OF_DAY,0);day.set(java.util.Calendar.MINUTE,0);
+        day.set(java.util.Calendar.SECOND,0);day.set(java.util.Calendar.MILLISECOND,0);
+        java.util.Calendar month=(java.util.Calendar)day.clone();month.set(java.util.Calendar.DAY_OF_MONTH,1);
+        long until=System.currentTimeMillis()+1;
+        binding.tvTodayTokens.setText(usageText(db.getUsageSummary(day.getTimeInMillis(),until)));
+        binding.tvMonthTokens.setText(usageText(db.getUsageSummary(month.getTimeInMillis(),until)));
+        binding.tvTotalTokens.setText(usageText(db.getUsageSummary(0,until)));
+        binding.tvTotalCost.setText(getString(R.string.usage_legacy,config.getTotalTokensUsed(),config.getTotalCostUsd()));
+        StringBuilder recent=new StringBuilder();
+        for(com.tuankiet.myapplication.model.LlmUsageEvent event:db.getRecentUsage(8)) {
+            if(recent.length()>0)recent.append("\n\n");
+            String time=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new java.util.Date(event.timestamp));
+            recent.append(getString(R.string.usage_request,time,event.provider,event.actualModel,
+                event.totalTokens==null?getString(R.string.usage_unknown):event.totalTokens.toString(),
+                event.inputTokens==null?"—":event.inputTokens.toString(),event.outputTokens==null?"—":event.outputTokens.toString(),
+                event.reportedCost==null?getString(R.string.usage_unknown):"$"+event.reportedCost.toPlainString(),event.httpStatus==0?"—":String.valueOf(event.httpStatus)));
+        }
+        binding.tvRecentUsage.setText(recent.length()==0?getString(R.string.usage_empty):recent.toString());
     }
 
     private void setupListeners() {
@@ -206,28 +118,6 @@ public class SettingsFragment extends Fragment {
             AppCompatDelegate.setApplicationLocales(
                 LocaleListCompat.forLanguageTags(langTag)
             );
-        });
-
-        // Provider Selection Listener
-        binding.rgProvider.setOnCheckedChangeListener((group, checkedId) -> {
-            updateHelperLinkText();
-            updateSpinnersForProvider(getSelectedProvider());
-        });
-
-        // Helper Link Click Listener (Open Browser to Get Key)
-        binding.tvGetApiKeyLink.setOnClickListener(v -> {
-            String url = "https://aistudio.google.com/app/apikey";
-            if (binding.rbOpenAI.isChecked()) {
-                url = "https://platform.openai.com/api-keys";
-            } else if (binding.rbOpenRouter.isChecked()) {
-                url = "https://openrouter.ai/keys";
-            }
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                startActivity(intent);
-            } catch (Exception e) {
-                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_unable_to_open_the_browser), Toast.LENGTH_SHORT).show();
-            }
         });
 
         // Facebook Channel Actions
@@ -247,7 +137,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -255,7 +145,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), errorMessage, Toast.LENGTH_LONG).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_LONG).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -268,7 +158,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -276,7 +166,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), errorMessage, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -317,7 +207,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -325,7 +215,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), errorMessage, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -338,7 +228,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), message, Toast.LENGTH_LONG).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_LONG).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -346,7 +236,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), errorMessage, Toast.LENGTH_LONG).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_LONG).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -370,80 +260,12 @@ public class SettingsFragment extends Fragment {
             );
         });
 
-        // Toggle Demo Mode
-        binding.switchDemoMode.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            prefManager.setDemoMode(isChecked);
-            updateApiKeyInputState(isChecked);
-            refreshAccountDisplay();
-            String status = isChecked ? getString(com.tuankiet.myapplication.R.string.message_demo_mode_enabled_no_api_token_usage) : getString(com.tuankiet.myapplication.R.string.message_demo_mode_disabled_uses_your_api_key);
-            Toast.makeText(getContext(), status, Toast.LENGTH_SHORT).show();
-        });
-
-        // Independent "Kiểm Tra Key" Button
-        binding.btnValidateApiKey.setOnClickListener(v -> {
-            String provider = getSelectedProvider();
-            String apiKey = binding.etApiKey.getText() != null ?
-                    binding.etApiKey.getText().toString().trim() : "";
-
-            if (apiKey.isEmpty()) {
-                Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_please_enter_an_api_key_to_check), Toast.LENGTH_SHORT).show();
-                return;
-            }
-
-            binding.tvApiKeyStatus.setVisibility(View.VISIBLE);
-            binding.tvApiKeyStatus.setText(getString(com.tuankiet.myapplication.R.string.message_checking_the_connection_to) + provider + "...");
-            binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.primary));
-
-            new AIAgentOrchestrator(requireContext()).validateApiKey(provider, apiKey, new AIAgentOrchestrator.ValidationCallback() {
-                @Override
-                public void onSuccess(String message) {
-                    if (isAdded()) {
-                        binding.tvApiKeyStatus.setText(message);
-                        binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.status_green));
-                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_api_key_is_valid), Toast.LENGTH_SHORT).show();
-                    }
-                }
-
-                @Override
-                public void onError(String error) {
-                    if (isAdded()) {
-                        binding.tvApiKeyStatus.setText(error);
-                        binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.status_red));
-                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_api_key_connection_error), Toast.LENGTH_SHORT).show();
-                    }
-                }
-            });
-        });
-
-        // Save LLM Config Button
-        binding.btnSaveApiKey.setOnClickListener(v -> {
-            String provider = getSelectedProvider();
-            String apiKey = binding.etApiKey.getText() != null ?
-                    binding.etApiKey.getText().toString().trim() : "";
-            boolean isDemo = binding.switchDemoMode.isChecked();
-
-            String modelPost = binding.spnModelPost.getSelectedItem() != null ? binding.spnModelPost.getSelectedItem().toString() : "gemini-3.1-flash-lite";
-            String modelComment = binding.spnModelComment.getSelectedItem() != null ? binding.spnModelComment.getSelectedItem().toString() : "gemini-2.5-flash-lite";
-            String modelImage = binding.spnModelImage.getSelectedItem() != null ? binding.spnModelImage.getSelectedItem().toString() : "gemini-2.0-flash";
-
-            prefManager.saveConfig(provider, apiKey, isDemo, modelPost, modelComment, modelImage);
-            binding.tvApiKeyStatus.setVisibility(View.VISIBLE);
-            if (isDemo) {
-                binding.tvApiKeyStatus.setText(getString(com.tuankiet.myapplication.R.string.message_key_status_demo_mode));
-                binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.primary));
-            } else {
-                binding.tvApiKeyStatus.setText(getString(com.tuankiet.myapplication.R.string.message_key_status_encrypted_api_key_saved) + provider + ")");
-                binding.tvApiKeyStatus.setTextColor(getResources().getColor(R.color.status_green));
-            }
-            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_ai_configuration_saved), Toast.LENGTH_SHORT).show();
-        });
-
         // Reset Tokens
         binding.btnResetTokens.setOnClickListener(v -> {
             prefManager.resetTokenStats();
             LLMConfig updated = prefManager.getConfig();
             updateTokenMetrics(updated);
-            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_token_statistics_reset_to_zero), Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.usage_legacy_reset), Toast.LENGTH_SHORT).show();
         });
     }
 
@@ -520,6 +342,7 @@ public class SettingsFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        if (apiSettings != null) apiSettings.close();
         super.onDestroyView();
         binding = null;
     }

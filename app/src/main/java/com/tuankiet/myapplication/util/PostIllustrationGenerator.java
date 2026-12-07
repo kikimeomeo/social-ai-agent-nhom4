@@ -38,8 +38,23 @@ import okhttp3.Response;
  * local or remote post images into ImageViews.
  */
 public final class PostIllustrationGenerator {
+    public static String sourceLabel(Context context, com.tuankiet.myapplication.model.Post post) {
+        com.tuankiet.myapplication.model.WebImageOption option=post.getSelectedWebImage();
+        if(option!=null && option.provider!=null && !option.provider.isEmpty()) return option.provider;
+        String value=post.getImageUrl();
+        if(value!=null && value.startsWith("file://")) {
+            String path=android.net.Uri.parse(value).getPath();
+            if(path==null) return context.getString(R.string.web_image_attachment);
+            File file=new File(path);
+            File directory=new File(context.getFilesDir(),"generated_images");
+            if(directory.equals(file.getParentFile()) && file.getName().matches("(?:fb|threads)_tpl_[0-9]+\\.png"))
+                return context.getString(R.string.web_image_template);
+        }
+        return context.getString(R.string.web_image_attachment);
+    }
 
     public static class GeneratedIllustration {
+        public java.util.List<com.tuankiet.myapplication.model.WebImageOption> imageOptions = new java.util.ArrayList<>();
         public final String imageUri;
         public final String imagePrompt;
         public final String sourceLabel;

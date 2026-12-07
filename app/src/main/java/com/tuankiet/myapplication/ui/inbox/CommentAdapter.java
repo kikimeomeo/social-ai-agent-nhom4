@@ -145,7 +145,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
         if (item.getAiConfidence() < CommentSafetyPolicy.MIN_AUTO_REPLY_CONFIDENCE) {
             return ctx.getString(R.string.ui_safety_banner_low_conf);
         }
-        return CommentSafetyPolicy.getSafetyBannerSummary(item);
+        return CommentSafetyPolicy.getSafetyBannerSummary(ctx,item);
     }
 
     @NonNull

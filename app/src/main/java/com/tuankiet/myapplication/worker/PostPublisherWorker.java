@@ -69,7 +69,7 @@ public class PostPublisherWorker extends Worker {
                         .putString(OUTPUT_ERROR_MESSAGE, "Không tìm thấy bài viết ID: " + targetPostId)
                         .build());
             }
-            return processPostPublishing(context, dbHelper, post);
+            return processPostPublishing(context, dbHelper, post).result;
         } else {
             // Process all pending posts in the queue
             List<Post> pendingPosts = dbHelper.getPendingPosts();
@@ -77,8 +77,8 @@ public class PostPublisherWorker extends Worker {
 
             boolean hasRetryable = false;
             for (Post p : pendingPosts) {
-                Result r = processPostPublishing(context, dbHelper, p);
-                if (r instanceof Result.Retry) {
+                PublishAttempt attempt = processPostPublishing(context, dbHelper, p);
+                if (attempt.retryable) {
                     hasRetryable = true;
                 }
             }
@@ -90,11 +90,22 @@ public class PostPublisherWorker extends Worker {
         }
     }
 
-    private Result processPostPublishing(Context context, DatabaseHelper dbHelper, Post post) {
+    /** Keep retry intent in app code instead of inspecting WorkManager's internal result classes. */
+    private static final class PublishAttempt {
+        final Result result;
+        final boolean retryable;
+
+        PublishAttempt(Result result, boolean retryable) {
+            this.result = result;
+            this.retryable = retryable;
+        }
+    }
+
+    private PublishAttempt processPostPublishing(Context context, DatabaseHelper dbHelper, Post post) {
         // --- 1. CHỐNG TRÙNG LẶP (IDEMPOTENCY CHECK) ---
         if (Post.STATUS_PUBLISHED.equals(post.getStatus()) || Post.STATUS_HANDED_OFF.equals(post.getStatus())) {
             Log.i(TAG, "Idempotency check: Post " + post.getId() + " is already finalized (" + post.getStatus() + "). Skipping.");
-            return Result.success(buildOutputData(post));
+            return new PublishAttempt(Result.success(buildOutputData(post)), false);
         }
 
         boolean allTargetsPublished = true;
@@ -105,7 +116,7 @@ public class PostPublisherWorker extends Worker {
             Log.i(TAG, "Idempotency check: All target channels already published for post " + post.getId());
             post.setStatus(Post.STATUS_PUBLISHED);
             dbHelper.updatePost(post);
-            return Result.success(buildOutputData(post));
+            return new PublishAttempt(Result.success(buildOutputData(post)), false);
         }
 
         // Increase retry attempt count & mark PUBLISHING
@@ -227,7 +238,7 @@ public class PostPublisherWorker extends Worker {
             post.setStatus(Post.STATUS_PENDING);
             post.setPublishError(combinedErr);
             dbHelper.updatePost(post);
-            return Result.retry();
+            return new PublishAttempt(Result.retry(), true);
         }
 
         if (anyPermanentFailure) {
@@ -240,12 +251,12 @@ public class PostPublisherWorker extends Worker {
                     "⚠️ Lỗi Xuất Bản Đa Kênh",
                     "Bài viết '" + post.getTopic() + "': " + combinedErr
             );
-            return Result.failure(new Data.Builder()
+            return new PublishAttempt(Result.failure(new Data.Builder()
                     .putLong(OUTPUT_POST_ID, post.getId())
                     .putString(OUTPUT_FB_URL, post.getFbPostUrl() != null ? post.getFbPostUrl() : "")
                     .putString(OUTPUT_THREADS_URL, post.getThreadsPostUrl() != null ? post.getThreadsPostUrl() : "")
                     .putString(OUTPUT_ERROR_MESSAGE, combinedErr)
-                    .build());
+                    .build()), false);
         }
 
         // --- 5. HOÀN THÀNH XUẤT BẢN & LƯU VẾT ---
@@ -265,7 +276,7 @@ public class PostPublisherWorker extends Worker {
                 mainUrl
         );
 
-        return Result.success(buildOutputData(post));
+        return new PublishAttempt(Result.success(buildOutputData(post)), false);
     }
 
     private Data buildOutputData(Post post) {

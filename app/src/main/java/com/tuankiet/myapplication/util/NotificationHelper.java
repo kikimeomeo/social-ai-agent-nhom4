@@ -75,7 +75,7 @@ public class NotificationHelper {
                     CHANNEL_ID,
                     CHANNEL_NAME,
                     NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Thông báo bình luận mới và tiến trình xuất bản SocialAI");
+            channel.setDescription(context.getString(R.string.notification_description));
             channel.enableVibration(true);
 
             NotificationManager manager = context.getSystemService(NotificationManager.class);
@@ -138,15 +138,15 @@ public class NotificationHelper {
         if (context == null || item == null) {
             return;
         }
-        String channelName = item.getPlatform() != null ? item.getPlatform().getDisplayName() : "SocialAI";
-        String author = (item.getAuthorName() != null && !item.getAuthorName().trim().isEmpty())
-                ? item.getAuthorName().trim()
-                : "Người dùng";
-        String categoryLabel = CommentItem.getCategoryDisplayName(item.getCategory());
-        String excerpt = buildExcerpt(item.getContent(), 120);
-        String title = "💬 Bình luận mới từ " + author + " (" + channelName + ")";
-        String msg = "[" + categoryLabel + "] \"" + excerpt + "\"";
-        showNotification(context, title, msg, item.getId());
+        String channelName=item.getPlatform()!=null?item.getPlatform().getDisplayName():"SocialAI";
+        String author=item.getAuthorName()!=null&&!item.getAuthorName().trim().isEmpty()?item.getAuthorName():context.getString(R.string.notification_user);
+        boolean alert=com.tuankiet.myapplication.agent.CommentSafetyPolicy.shouldShowSafetyAlert(item);
+        String title=context.getString(alert?R.string.notification_safety:item.isAutoReplied()?R.string.notification_replied:R.string.notification_comment,
+            author,channelName);
+        String message=buildExcerpt(item.getContent(),120);
+        if(alert)message+="\n"+com.tuankiet.myapplication.agent.CommentSafetyPolicy.getSafetyBannerSummary(context,item);
+        else if(item.isAutoReplied())message+="\n"+buildExcerpt(item.getReplyText(),90);
+        showNotification(context,title,message,item.getId());
     }
 
     public static void showPostPublishedNotification(Context context, String title, String message, String postUrl) {

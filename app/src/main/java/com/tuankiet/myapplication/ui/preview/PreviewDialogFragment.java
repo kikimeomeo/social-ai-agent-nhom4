@@ -105,6 +105,11 @@ public class PreviewDialogFragment extends DialogFragment {
         orchestrator = new AIAgentOrchestrator(requireContext());
 
         initWorkingState();
+        if (savedInstanceState != null && savedInstanceState.getSerializable("preview_working_post") instanceof Post) {
+            workingPost = (Post) savedInstanceState.getSerializable("preview_working_post");
+            activePlatform = SocialPlatform.valueOf(savedInstanceState.getString("preview_platform", SocialPlatform.FACEBOOK.name()));
+            isReadOnlyMode = isPostReadOnly(workingPost);
+        }
         setupPlatformTabs();
         if (isReadOnlyMode) {
             applyReadOnlyUi();
@@ -117,6 +122,16 @@ public class PreviewDialogFragment extends DialogFragment {
 
         bindActivePlatformUi();
         bindImagePreview();
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        if (workingPost != null) {
+            if (binding != null && !isReadOnlyMode) saveActiveEditorTextToPost();
+            outState.putSerializable("preview_working_post", workingPost);
+            outState.putString("preview_platform", activePlatform.name());
+        }
+        super.onSaveInstanceState(outState);
     }
 
     private boolean isPostReadOnly(@Nullable Post post) {
@@ -231,6 +246,7 @@ public class PreviewDialogFragment extends DialogFragment {
         copy.setCreatedAt(src.getCreatedAt());
         copy.setImageUrl(src.getImageUrl());
         copy.setImagePrompt(src.getImagePrompt());
+        copy.setImageOptions(src.getImageOptions());
         copy.setImageVariantIndex(src.getImageVariantIndex());
         copy.setReachCount(src.getReachCount());
         copy.setLikeCount(src.getLikeCount());
@@ -414,7 +430,8 @@ public class PreviewDialogFragment extends DialogFragment {
         if (imageUrl != null && !imageUrl.trim().isEmpty()) {
             binding.layoutImageHeader.setVisibility(View.VISIBLE);
             binding.cardPreviewImage.setVisibility(View.VISIBLE);
-            binding.tvPreviewImageSource.setText("Visual Agent • Concept #" + (workingPost.getImageVariantIndex() + 1));
+            binding.tvPreviewImageSource.setText(PostIllustrationGenerator.sourceLabel(requireContext(), workingPost));
+            bindWebImageChoices();
             PostIllustrationGenerator.loadIntoImageView(requireContext(), imageUrl, binding.ivPreviewImage, null);
         } else if (isReadOnlyMode) {
             binding.layoutImageHeader.setVisibility(View.GONE);
@@ -425,6 +442,15 @@ public class PreviewDialogFragment extends DialogFragment {
             binding.tvPreviewImageSource.setText(getString(com.tuankiet.myapplication.R.string.message_no_illustration_yet_tap_generate_image_again_to_create_one));
             binding.ivPreviewImage.setImageResource(R.drawable.bg_image_placeholder);
         }
+    }
+
+    private void bindWebImageChoices() {
+        WebImageChoices.bind(binding.webImageChoices, workingPost, isReadOnlyMode, () -> {
+            binding.tvPreviewImageSource.setText(workingPost.getSelectedWebImage().provider);
+            PostIllustrationGenerator.loadIntoImageView(requireContext(), workingPost.getImageUrl(), binding.ivPreviewImage, null);
+            bindWebImageChoices();
+        });
+        WebImageChoices.setEnabled(binding.webImageChoices, !isImageBusy);
     }
 
     // Bộ đếm ký tự chuẩn xác theo giới hạn Threads (500) & Facebook (63,206) + Cảnh báo an toàn
@@ -724,31 +750,26 @@ public class PreviewDialogFragment extends DialogFragment {
                     activePlatform,
                     workingPost.getImagePrompt(),
                     nextVariant,
+                    new java.util.ArrayList<>(workingPost.getImageOptions()),
                     new AIAgentOrchestrator.ImageGenerationCallback() {
                         @Override
                         public void onSuccess(PostIllustrationGenerator.GeneratedIllustration illustration) {
                             if (!isAdded() || binding == null) return;
                             workingPost.setImageUrl(illustration.imageUri);
                             workingPost.setImagePrompt(illustration.imagePrompt);
+                            workingPost.setImageOptions(illustration.imageOptions);
+                            setImageLoadingState(false);
+                            bindWebImageChoices();
                             workingPost.setImageVariantIndex(illustration.variantIndex);
 
                             binding.tvPreviewImagePrompt.setText(getString(com.tuankiet.myapplication.R.string.message_image_prompt) + illustration.imagePrompt);
                             binding.tvPreviewImageSource.setText(illustration.sourceLabel);
 
                             PostIllustrationGenerator.loadIntoImageView(
-                                    requireContext(),
-                                    illustration.imageUri,
-                                    binding.ivPreviewImage,
-                                    () -> {
-                                        if (isAdded() && binding != null) {
-                                            setImageLoadingState(false);
-                                        }
-                                    }
-                            );
+                                    requireContext(), illustration.imageUri, binding.ivPreviewImage, null);
 
-                            String msg = illustration.generatedByRealImageApi
-                                    ? getString(com.tuankiet.myapplication.R.string.message_new_ai_illustration_generated)
-                                    : getString(com.tuankiet.myapplication.R.string.message_new_template_illustration_created) + illustration.sourceLabel + ")!";
+                            String msg = getString(illustration.imageOptions.isEmpty()
+                                    ? R.string.web_image_fallback : R.string.web_images_ready);
                             Toast.makeText(getContext(), msg, Toast.LENGTH_SHORT).show();
                         }
 
@@ -770,6 +791,7 @@ public class PreviewDialogFragment extends DialogFragment {
         binding.btnRegenerateImage.setEnabled(!loading);
         binding.btnRegenerateImage.setText(loading ? getString(com.tuankiet.myapplication.R.string.message_generating) : getString(com.tuankiet.myapplication.R.string.ui_generate_image_again));
         binding.btnSave.setEnabled(!loading && !isAiRewriteBusy);
+        WebImageChoices.setEnabled(binding.webImageChoices, !loading);
     }
 
     // Chốt chặn an toàn Human-in-the-loop: chỉ duyệt & bàn giao đăng khi người dùng bấm xác nhận
@@ -905,6 +927,7 @@ public class PreviewDialogFragment extends DialogFragment {
 
     @Override
     public void onDestroyView() {
+        if (orchestrator != null) orchestrator.cancel();
         super.onDestroyView();
         binding = null;
     }

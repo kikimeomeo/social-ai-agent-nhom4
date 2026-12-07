@@ -77,18 +77,19 @@ public class CommentSyncWorker extends Worker {
         boolean hasFacebook = fbPageId != null && !fbPageId.trim().isEmpty()
                 && fbPageToken != null && !fbPageToken.trim().isEmpty();
 
-        // 1. Có cấu hình Token thật (Threads / Facebook Page) -> Đồng bộ API thật đồng bộ trong Worker
-        if (hasThreads || hasFacebook) {
             if (!NetworkUtils.isNetworkAvailable(context)) {
                 if (isManual) {
                     return Result.success(buildOutputData(
                             0, 0, 0,
-                            "Đang ngoại tuyến — hiển thị bình luận đã lưu cục bộ."
+                            context.getString(com.tuankiet.myapplication.R.string.comment_offline)
                     ));
                 }
                 return Result.retry();
             }
 
+
+        // 1. Có cấu hình Token thật (Threads / Facebook Page) -> Đồng bộ API thật đồng bộ trong Worker
+        if (hasThreads || hasFacebook) {
             RealSocialPublisher.SyncResult syncResult =
                     RealSocialPublisher.syncAllRealCommentsSync(context, autoReplyEnabled);
 
@@ -96,7 +97,10 @@ public class CommentSyncWorker extends Worker {
                     syncResult.newCommentsCount,
                     syncResult.autoRepliedCount,
                     syncResult.blockedCount,
-                    syncResult.statusMessage
+                    context.getString(com.tuankiet.myapplication.R.string.comment_sync_summary,
+                        syncResult.newCommentsCount,syncResult.autoRepliedCount,syncResult.blockedCount)
+                        +(syncResult.statusMessage!=null&&syncResult.statusMessage.contains("⚠")?
+                            "\n"+context.getString(com.tuankiet.myapplication.R.string.social_connection_error):"")
             ));
         }
 
@@ -224,33 +228,9 @@ public class CommentSyncWorker extends Worker {
         prefs.setLastCommentSyncTime(System.currentTimeMillis());
         RealSocialPublisher.notifyCommentsUpdated();
 
-        String categoryLabel = CommentItem.getCategoryDisplayName(incoming.getCategory());
-        String excerpt = NotificationHelper.buildExcerpt(content, 120);
-        String statusMessage;
-        if (autoRepliedCount > 0) {
-            NotificationHelper.showNotification(
-                    context,
-                    "🤖 [SocialAI Bot] Tự động phản hồi (" + platform.getShortName() + ")",
-                    author + " [" + categoryLabel + "]: \"" + excerpt + "\"\n👉 Bot đã tự động phản hồi an toàn!",
-                    incoming.getId()
-            );
-            statusMessage = "Đã đồng bộ 1 bình luận " + platform.getShortName()
-                    + " (" + categoryLabel + ") • Bot đã tự động trả lời an toàn.";
-        } else if (CommentSafetyPolicy.shouldShowSafetyAlert(incoming)) {
-            NotificationHelper.showNotification(
-                    context,
-                    "🛡️ [SocialAI Cảnh báo F6] Khóa tự động trả lời (" + platform.getShortName() + ")",
-                    author + " [" + categoryLabel + "]: \"" + excerpt + "\"\n⚠️ "
-                            + CommentSafetyPolicy.getSafetyBannerSummary(incoming),
-                    incoming.getId()
-            );
-            statusMessage = "Đã đồng bộ 1 bình luận " + platform.getShortName()
-                    + " (" + categoryLabel + ") • Đã khóa tự động trả lời (cần duyệt tay).";
-        } else {
-            NotificationHelper.showCommentNotification(context, incoming);
-            statusMessage = "Đã đồng bộ 1 bình luận mới trên " + platform.getShortName()
-                    + " (" + categoryLabel + ") • AI đã soạn gợi ý trả lời.";
-        }
+        NotificationHelper.showCommentNotification(context,incoming);
+        String statusMessage=context.getString(com.tuankiet.myapplication.R.string.comment_sync_summary,
+                1,autoRepliedCount,blockedCount);
 
         return Result.success(buildOutputData(1, autoRepliedCount, blockedCount, statusMessage));
     }

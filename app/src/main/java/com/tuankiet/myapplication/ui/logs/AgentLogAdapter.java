@@ -77,8 +77,10 @@ public class AgentLogAdapter extends RecyclerView.Adapter<AgentLogAdapter.LogVie
         }
 
         holder.tvLogTime.setText(timeFormat.format(new Date(log.getTimestamp())));
-        holder.tvLogMetrics.setText(String.format(Locale.US, "%,d tok • $%.4f • %dms",
-                log.getTokensUsed(), log.getCostEstimate(), log.getDurationMs()));
+        String displayedCost=log.getCostEstimate()<0?holder.itemView.getContext().getString(R.string.usage_unknown):
+            java.math.BigDecimal.valueOf(log.getCostEstimate()).stripTrailingZeros().toPlainString();
+        holder.tvLogMetrics.setText(holder.itemView.getContext().getString(R.string.usage_log_metrics,
+            log.getTokensUsed(),displayedCost,log.getDurationMs()));
 
         String prompt = (log.getPromptUsed() != null && !log.getPromptUsed().trim().isEmpty())
                 ? log.getPromptUsed() : holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.message_no_prompt);
@@ -89,9 +91,7 @@ public class AgentLogAdapter extends RecyclerView.Adapter<AgentLogAdapter.LogVie
                 ? log.getModelName() : "gemini-3.1-flash-lite";
         holder.tvLogModel.setText(model);
         holder.tvLogModelDetail.setText(holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.message_ai_model) + model);
-        holder.tvLogCostRateDetail.setText(String.format(Locale.US,
-                holder.itemView.getContext().getString(com.tuankiet.myapplication.R.string.message_usage_d_tokens_estimated_cost_4f_usd),
-                log.getTokensUsed(), log.getCostEstimate()));
+        holder.tvLogCostRateDetail.setText(holder.itemView.getContext().getString(R.string.usage_log_note,displayedCost));
 
         boolean isExpanded = expandedIds.contains(itemKey);
         holder.layoutLogDetail.setVisibility(isExpanded ? View.VISIBLE : View.GONE);

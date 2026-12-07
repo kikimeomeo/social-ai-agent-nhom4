@@ -562,7 +562,7 @@
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardPreviewImage"
             android:layout_width="match_parent"
-            android:layout_height="176dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             app:cardCornerRadius="14dp"
             app:cardElevation="1dp"
@@ -571,14 +571,16 @@
 
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
+                android:layout_height="wrap_content">
 
                 <ImageView
                     android:id="@+id/ivPreviewImage"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:contentDescription="@string/ui_post_illustration_2"
-                    android:scaleType="centerCrop"
+                    android:scaleType="fitCenter"
+                    android:adjustViewBounds="true"
+                    android:maxHeight="520dp"
                     android:src="@drawable/bg_image_placeholder" />
 
                 <LinearLayout
@@ -607,6 +609,13 @@
                 </LinearLayout>
             </FrameLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <LinearLayout
+            android:id="@+id/webImageChoices"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/tvPreviewImagePrompt"

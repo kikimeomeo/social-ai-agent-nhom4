@@ -27,11 +27,17 @@ public class AnalyticsData implements Serializable {
             return threadsEngagement;
         }
 
+        public boolean isKnown(){return facebookEngagement>=0||threadsEngagement>=0;}
         public int getTotal() {
             return Math.max(0, facebookEngagement) + Math.max(0, threadsEngagement);
         }
     }
 
+    private int facebookFollowers=-1,threadsFollowers=-1;
+    public int getFacebookFollowers(){return facebookFollowers;}
+    public void setFacebookFollowers(int value){facebookFollowers=value;}
+    public int getThreadsFollowers(){return threadsFollowers;}
+    public void setThreadsFollowers(int value){threadsFollowers=value;}
     private int totalPostsCreated;
     private int weeklyEngagement;
     private int pendingComments;

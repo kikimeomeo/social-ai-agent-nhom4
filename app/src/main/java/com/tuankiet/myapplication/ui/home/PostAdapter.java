@@ -161,6 +161,10 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     if (snap.hasShares && snap.shares > 0) {
                         metricText.append(String.format(Locale.US, " · %,d %s", snap.shares, sharesLabel));
                     }
+                    if(snap.reach>=0)metricText.append(ctx.getString(com.tuankiet.myapplication.R.string.analytics_views,snap.reach));
+                    metricText.append(snap.engagementRate()>=0?
+                        ctx.getString(com.tuankiet.myapplication.R.string.analytics_post_er,snap.engagementRate()):
+                        ctx.getString(com.tuankiet.myapplication.R.string.analytics_post_er_unknown));
                 }
                 binding.tvMetrics.setText(metricText.toString());
             } else {
