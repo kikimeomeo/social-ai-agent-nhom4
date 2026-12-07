@@ -13,6 +13,38 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class ApiSettingsUiTest {
+    @Test public void fetchedCatalogIsNotExpandedWithUnavailableDefaultModels() {
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity->{
+                activity.navigateToTab(R.id.nav_settings);activity.getSupportFragmentManager().executePendingTransactions();
+                android.content.SharedPreferences stored=activity.getSharedPreferences("catalog-ui-"+java.util.UUID.randomUUID(),0);
+                ApiSettingsController controller=null;
+                try {
+                    android.content.Context isolated=new android.content.ContextWrapper(activity) {
+                        @Override public android.content.Context getApplicationContext(){return this;}
+                        @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode){return stored;}
+                    };
+                    java.lang.reflect.Constructor<com.tuankiet.myapplication.data.SecurePreferenceManager> constructor=
+                        com.tuankiet.myapplication.data.SecurePreferenceManager.class.getDeclaredConstructor(android.content.Context.class);
+                    constructor.setAccessible(true);
+                    com.tuankiet.myapplication.data.SecurePreferenceManager prefs=constructor.newInstance(isolated);
+                    prefs.cacheModels(com.tuankiet.myapplication.model.LLMConfig.PROVIDER_GEMINI,
+                        java.util.Arrays.asList("gemini-2.5-flash","gemini-3.1-flash-lite"));
+                    androidx.fragment.app.Fragment fragment=null;
+                    for(androidx.fragment.app.Fragment f:activity.getSupportFragmentManager().getFragments())
+                        if(f instanceof SettingsFragment)fragment=f;
+                    com.tuankiet.myapplication.databinding.FragmentSettingsBinding binding=
+                        com.tuankiet.myapplication.databinding.FragmentSettingsBinding.inflate(activity.getLayoutInflater());
+                    controller=new ApiSettingsController(fragment,binding,prefs);controller.load();
+                    for(Spinner spinner:java.util.Arrays.asList(binding.spnModelPost,binding.spnModelComment,binding.spnModelImage)) {
+                        assertEquals(1,spinner.getCount());
+                        assertEquals("gemini-3.1-flash-lite",String.valueOf(spinner.getSelectedItem()));
+                    }
+                } catch(Exception e){throw new AssertionError(e);}
+                finally {if(controller!=null)controller.close();stored.edit().clear().commit();}
+            });
+        }
+    }
     @Test public void threeTaskModelsVisibleTogetherAndDraftKeepsImageSelection() {
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity->{

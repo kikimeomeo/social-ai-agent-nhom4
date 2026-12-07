@@ -12,6 +12,8 @@ Both normal and SSE requests try the selected model first, followed by eligible 
 
 ## 3. Text model catalog
 
+**Subsequent audit:** the catalog below describes the initial review fix. The [model audit](MODEL_CATALOG.md) supersedes it: 2.5 Flash is removed, 2.5 Flash-Lite is account-only, and Settings retains only the fetched account catalog.
+
 Gemini additionally allows 2.5 Flash/Flash-Lite and Gemma 4 31B/26B A4B. Groq adds Qwen 3.8 27B alongside GPT-OSS 20B/120B. Every selection still requires API catalog availability and a successful probe before activation.
 
 The Llama 3.1/3.3 IDs suggested in review were retired for free/developer accounts on 2026-08-16. Qwen 3.8 replaces Qwen 3.6, retired on 2026-09-14. They are therefore not advertised as current free options. A model having a free tier does not verify the account billing plan.

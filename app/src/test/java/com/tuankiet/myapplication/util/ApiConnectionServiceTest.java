@@ -78,7 +78,7 @@ public class ApiConnectionServiceTest {
     @Test public void expandedGeminiCatalogKeepsSupportedTextModels() throws Exception {
         OkHttpClient client=new OkHttpClient.Builder().addInterceptor(chain->new Response.Builder()
             .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
-            .body(ResponseBody.create("{\"models\":[{\"name\":\"models/gemini-2.5-flash\",\"supportedGenerationMethods\":[\"generateContent\"]},{\"name\":\"models/gemma-4-31b-it\",\"supportedGenerationMethods\":[\"generateContent\"]},{\"name\":\"models/paid-model\",\"supportedGenerationMethods\":[\"generateContent\"]}]}",MediaType.get("application/json"))).build()).build();
-        assertEquals(Arrays.asList("gemini-2.5-flash","gemma-4-31b-it"),new ApiConnectionService(client).fetchModels(LLMConfig.PROVIDER_GEMINI,"fixture"));
+            .body(ResponseBody.create("{\"models\":[{\"name\":\"models/gemini-3.5-flash-lite\",\"supportedGenerationMethods\":[\"generateContent\"]},{\"name\":\"models/gemma-4-31b-it\",\"supportedGenerationMethods\":[\"generateContent\"]},{\"name\":\"models/paid-model\",\"supportedGenerationMethods\":[\"generateContent\"]}]}",MediaType.get("application/json"))).build()).build();
+        assertEquals(Arrays.asList("gemini-3.5-flash-lite","gemma-4-31b-it"),new ApiConnectionService(client).fetchModels(LLMConfig.PROVIDER_GEMINI,"fixture"));
     }
 }

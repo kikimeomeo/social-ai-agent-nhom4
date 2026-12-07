@@ -104,9 +104,8 @@ final class ApiSettingsController {
         ui.etApiKey.setText(config.getApiKey());
         ui.etApiKey.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
         List<String> models = new ArrayList<>(prefs.getCachedModels(provider()));
-        for (String model : Arrays.asList(config.getPostGenerationModel(), config.getCommentClassificationModel(), config.getImagePromptModel()))
-            if (!models.contains(model)) models.add(model);
-        for (String model : ApiProvider.defaults(provider())) if (!models.contains(model)) models.add(model);
+        // The cache is already filtered against the supported catalog. Do not append
+        // unavailable defaults or saved models after the account catalog has been fetched.
         setModels(models, config);
         ui.tvGetApiKeyLink.setText(fragment.getString(R.string.api_get_key, provider()));
         verified = prefs.isConnectionVerified(config) ? config : null;

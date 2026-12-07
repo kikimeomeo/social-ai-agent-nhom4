@@ -14,7 +14,7 @@ public final class ApiProvider {
 
     public static List<String> defaults(String provider) {
         if (LLMConfig.PROVIDER_GEMINI.equals(provider)) return Arrays.asList("gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
-                "gemini-2.5-flash-lite", "gemini-2.5-flash", "gemma-4-31b-it", "gemma-4-26b-a4b-it");
+                "gemma-4-26b-a4b-it", "gemma-4-31b-it");
         if (LLMConfig.PROVIDER_GROQ.equals(provider)) return Arrays.asList("openai/gpt-oss-20b", "openai/gpt-oss-120b",
                 "qwen/qwen3.8-27b");
         if (LLMConfig.PROVIDER_OPENROUTER.equals(provider)) return Arrays.asList("openrouter/free");
@@ -25,7 +25,9 @@ public final class ApiProvider {
         if (!supported(provider) || model == null) return false;
         if (LLMConfig.PROVIDER_OPENROUTER.equals(provider))
             return model.equals("openrouter/free") || model.matches("[a-zA-Z0-9._-]+/[a-zA-Z0-9._:-]+:free");
-        return defaults(provider).contains(model);
+        // Legacy-only access: never advertise to new accounts, but accept if their API still lists it.
+        return defaults(provider).contains(model)
+                || (LLMConfig.PROVIDER_GEMINI.equals(provider) && "gemini-2.5-flash-lite".equals(model));
     }
 
     public static String chatEndpoint(String provider) {

@@ -9,9 +9,9 @@ import static org.junit.Assert.*;
 
 public class GeminiFreeFallbackTest {
     @Test public void fallbackUsesOnlyAvailableFreeModelsInOrder() {
-        assertArrayEquals(new String[]{"gemini-2.5-flash","gemma-4-31b-it","gemini-2.5-flash-lite"},
-            AIAgentOrchestrator.resolveFreeGeminiModels("gemini-2.5-flash",Arrays.asList(
-                "paid-model","gemma-4-31b-it","gemini-2.5-flash","gemini-2.5-flash-lite","openrouter/free")));
+        assertArrayEquals(new String[]{"gemini-3.5-flash-lite","gemma-4-31b-it","gemini-2.5-flash-lite"},
+            AIAgentOrchestrator.resolveFreeGeminiModels("gemini-3.5-flash-lite",Arrays.asList(
+                "paid-model","gemma-4-31b-it","gemini-2.5-flash","gemini-3.5-flash-lite","gemini-2.5-flash-lite","openrouter/free")));
     }
 
     private List<String> invoke(boolean stream,int... codes) throws Exception {
@@ -20,8 +20,8 @@ public class GeminiFreeFallbackTest {
             requests.add(chain.request().url().encodedPath());
             int index=requests.size()-1;
             int status=index<codes.length?codes[index]:200;
-            String json=stream?"data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"hello\"}]}}]}\n\n":
-                "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"hello\"}]}}]}";
+            String json=stream?"data: {\"candidates\":[{\"content\":{\"parts\":[{\"thought\":true,\"text\":\"internal reasoning\"},{\"text\":\"hello\"}]}}]}\n\n":
+                "{\"candidates\":[{\"content\":{\"parts\":[{\"thought\":true,\"text\":\"internal reasoning\"},{\"text\":\"hello\"}]}}]}";
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(status).message("Fixture")
                 .body(ResponseBody.create(status==200?json:"{}",MediaType.get(stream?"text/event-stream":"application/json"))).build();
         }).build();
@@ -37,7 +37,9 @@ public class GeminiFreeFallbackTest {
                 method.invoke(agent,config,"prompt","system","gemini-3.5-flash-lite");
             if(codes.length>0&&(codes[0]==401||codes[0]==400))fail("Authentication/invalid request accepted");
             Field model=result.getClass().getDeclaredField("modelUsed");model.setAccessible(true);
-            assertEquals("gemini-2.5-flash-lite",model.get(result));
+            assertEquals("gemma-4-26b-a4b-it",model.get(result));
+            Field text=result.getClass().getDeclaredField("text");text.setAccessible(true);
+            assertEquals("hello",text.get(result));
         } catch(InvocationTargetException e) {
             if(codes.length==0||(codes[0]!=401&&codes[0]!=400))throw e;
             assertTrue(e.getCause() instanceof java.io.IOException);

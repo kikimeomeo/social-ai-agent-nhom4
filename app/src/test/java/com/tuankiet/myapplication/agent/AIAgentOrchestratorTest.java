@@ -552,12 +552,12 @@ public class AIAgentOrchestratorTest {
         assertArrayEquals(new int[]{1200, 675}, VisualImageService.resolveImageDimensions("Facebook"));
 
         String[] defaultChain = AIAgentOrchestrator.resolveGeminiModelsToTry(AIAgentOrchestrator.PRIMARY_GEMINI_MODEL);
-        assertEquals(5, defaultChain.length);
+        assertEquals(4, defaultChain.length);
         assertEquals(AIAgentOrchestrator.PRIMARY_GEMINI_MODEL, defaultChain[0]);
-        assertEquals("gemini-2.5-flash", defaultChain[1]);
+        assertEquals("gemini-3.5-flash-lite", defaultChain[1]);
 
         String[] customChain = AIAgentOrchestrator.resolveGeminiModelsToTry("gemini-2.5-pro");
-        assertEquals(6, customChain.length);
+        assertEquals(5, customChain.length);
         assertEquals("gemini-2.5-pro", customChain[0]);
     }
 }

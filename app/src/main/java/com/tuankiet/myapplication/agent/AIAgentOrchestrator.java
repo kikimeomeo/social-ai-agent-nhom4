@@ -247,13 +247,6 @@ public class AIAgentOrchestrator {
     // Google Gemini API Endpoint & Model Constants (Issue #5)
     public static final String PRIMARY_GEMINI_MODEL = "gemini-3.1-flash-lite";
     private static final String GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
-    private static final String[] GEMINI_FALLBACK_MODELS = {
-            PRIMARY_GEMINI_MODEL,
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-2.0-flash",
-            "gemini-1.5-flash"
-    };
     private static final String[] GEMINI_IMAGE_MODELS = {
             "gemini-2.5-flash-image",
             "gemini-2.0-flash-exp-image-generation"
@@ -1737,7 +1730,7 @@ public class AIAgentOrchestrator {
         if (preferredModel != null && !preferredModel.trim().isEmpty()) {
             ordered.add(preferredModel.trim());
         }
-        Collections.addAll(ordered, GEMINI_FALLBACK_MODELS);
+        ordered.addAll(ApiProvider.defaults(LLMConfig.PROVIDER_GEMINI));
         return ordered.toArray(new String[0]);
     }
 
@@ -1882,6 +1875,7 @@ public class AIAgentOrchestrator {
                                 StringBuilder textBuilder = new StringBuilder();
                                 for (JsonElement partEl : respParts) {
                                     JsonObject pObj = partEl.getAsJsonObject();
+                                    if (pObj.has("thought") && pObj.get("thought").getAsBoolean()) continue;
                                     if (pObj.has("text") && !pObj.get("text").isJsonNull()) {
                                         textBuilder.append(pObj.get("text").getAsString());
                                     }
@@ -2114,6 +2108,7 @@ public class AIAgentOrchestrator {
                             for (JsonElement partEl : content.getAsJsonArray("parts")) {
                                 if (!partEl.isJsonObject()) continue;
                                 JsonObject pObj = partEl.getAsJsonObject();
+                                if (pObj.has("thought") && pObj.get("thought").getAsBoolean()) continue;
                                 if (pObj.has("text") && !pObj.get("text").isJsonNull()) {
                                     String chunk = pObj.get("text").getAsString();
                                     if (!chunk.isEmpty()) {
