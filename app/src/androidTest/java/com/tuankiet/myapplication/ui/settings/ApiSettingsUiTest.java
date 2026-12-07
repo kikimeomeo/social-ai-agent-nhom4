@@ -13,7 +13,7 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class ApiSettingsUiTest {
-    @Test public void imageTextModelIsVisibleInAdvancedAndDraftKeepsItsSelection() {
+    @Test public void threeTaskModelsVisibleTogetherAndDraftKeepsImageSelection() {
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity->{
                 activity.navigateToTab(R.id.nav_settings);activity.getSupportFragmentManager().executePendingTransactions();
@@ -21,6 +21,9 @@ public class ApiSettingsUiTest {
                 activity.findViewById(R.id.btnToggleAdvanced).performClick();
                 Spinner image=activity.findViewById(R.id.spnModelImage);
                 assertTrue(image.isShown());
+                assertTrue(activity.findViewById(R.id.spnModelComment).isShown());
+                assertEquals(image.getParent(),activity.findViewById(R.id.spnModelComment).getParent());
+                assertEquals(image.getParent().getParent(),activity.findViewById(R.id.spnModelPost).getParent());
                 Spinner post=activity.findViewById(R.id.spnModelPost);
                 int different=(post.getSelectedItemPosition()+1)%post.getCount();
                 image.setSelection(different);
@@ -65,13 +68,14 @@ public class ApiSettingsUiTest {
             scenario.onActivity(activity -> {
                 activity.navigateToTab(R.id.nav_settings);
                 activity.getSupportFragmentManager().executePendingTransactions();
-                assertEquals(android.view.View.GONE, activity.findViewById(R.id.advancedModels).getVisibility());
+                assertEquals(android.view.View.VISIBLE, activity.findViewById(R.id.advancedModels).getVisibility());
+                assertEquals(android.view.View.GONE, activity.findViewById(R.id.advancedUsage).getVisibility());
                 activity.findViewById(R.id.btnToggleAdvanced).performClick();
                 assertEquals(android.view.View.VISIBLE, activity.findViewById(R.id.advancedModels).getVisibility());
                 activity.findViewById(R.id.btnToggleAdvanced).performClick();
                 ((RadioButton)activity.findViewById(R.id.rbGroq)).performClick();
                 Spinner model = activity.findViewById(R.id.spnModelPost);
-                assertEquals(2, model.getCount());
+                assertTrue(model.getCount() >= 3);
                 java.util.Set<String> groqModels = new java.util.HashSet<>();
                 for (int i = 0; i < model.getCount(); i++) groqModels.add(String.valueOf(model.getItemAtPosition(i)));
                 assertTrue(groqModels.contains("openai/gpt-oss-20b"));

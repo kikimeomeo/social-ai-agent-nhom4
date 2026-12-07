@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
@@ -1740,6 +1741,29 @@ public class AIAgentOrchestrator {
         return ordered.toArray(new String[0]);
     }
 
+    static String[] resolveFreeGeminiModels(String preferredModel, List<String> available) {
+        Set<String> ordered = new LinkedHashSet<>();
+        if (ApiProvider.allowed(LLMConfig.PROVIDER_GEMINI, preferredModel)) ordered.add(preferredModel);
+        for (String model : available)
+            if (ApiProvider.allowed(LLMConfig.PROVIDER_GEMINI, model)) ordered.add(model);
+        return ordered.toArray(new String[0]);
+    }
+
+    private String[] geminiModelsToTry(LLMConfig config, String preferredModel) {
+        if (!config.isFreeOnly()) return resolveGeminiModelsToTry(preferredModel);
+        List<String> available = context == null ? ApiProvider.defaults(LLMConfig.PROVIDER_GEMINI)
+                : SecurePreferenceManager.getInstance(context).getCachedModels(LLMConfig.PROVIDER_GEMINI);
+        return resolveFreeGeminiModels(preferredModel, available);
+    }
+
+    private static final class NonRetryableModelException extends IOException {
+        NonRetryableModelException(IOException cause) { super(cause.getMessage(), cause); }
+    }
+
+    private static boolean modelFallbackAllowed(int status) {
+        return status == 404 || status == 429 || status == 500 || status == 502 || status == 503 || status == 504;
+    }
+
     private JsonObject buildGeminiRequestBody(String prompt, String systemPrompt) {
         JsonObject root = new JsonObject();
         if (systemPrompt != null && !systemPrompt.trim().isEmpty()) {
@@ -1820,10 +1844,11 @@ public class AIAgentOrchestrator {
         String cleanApiKey = config.getApiKey() != null ? config.getApiKey().trim().replace("\"", "").replace("'", "") : "";
         if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
             IOException lastEx = null;
-            String[] modelsToTry = config.isFreeOnly() ? new String[]{preferredModel} : resolveGeminiModelsToTry(preferredModel);
+            String[] modelsToTry = geminiModelsToTry(config, preferredModel);
             JsonObject root = buildGeminiRequestBody(prompt, systemPrompt);
 
             for (String model : modelsToTry) {
+                if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("Request cancelled");
                 String url = GEMINI_BASE_URL + model + ":generateContent";
                 Request req = new Request.Builder()
                         .url(url)
@@ -1869,7 +1894,10 @@ public class AIAgentOrchestrator {
                         lastEx = new IOException("Model " + model + " trả về kết quả trống.");
                     } else {
                         lastEx = new IOException("Gemini (" + model + "): " + extractApiErrorDetail(resp));
+                        if (!modelFallbackAllowed(resp.code())) throw new NonRetryableModelException(lastEx);
                     }
+                } catch (NonRetryableModelException e) {
+                    throw e;
                 } catch (IOException e) {
                     lastEx = e;
                 }
@@ -1935,10 +1963,11 @@ public class AIAgentOrchestrator {
         String cleanApiKey = config.getApiKey() != null ? config.getApiKey().trim().replace("\"", "").replace("'", "") : "";
         if (LLMConfig.PROVIDER_GEMINI.equalsIgnoreCase(config.getProvider())) {
             IOException lastEx = null;
-            String[] modelsToTry = config.isFreeOnly() ? new String[]{preferredModel} : resolveGeminiModelsToTry(preferredModel);
+            String[] modelsToTry = geminiModelsToTry(config, preferredModel);
             JsonObject root = buildGeminiRequestBody(prompt, systemPrompt);
 
             for (String model : modelsToTry) {
+                if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("Request cancelled");
                 if (isRunAborted(runId)) {
                     throw new CancellationException("Pipeline cancelled during Gemini SSE stream");
                 }
@@ -1971,7 +2000,10 @@ public class AIAgentOrchestrator {
                         lastEx = new IOException("Gemini SSE (" + model + ") không trả về dữ liệu.");
                     } else {
                         lastEx = new IOException("Gemini SSE (" + model + "): " + extractApiErrorDetail(resp));
+                        if (!modelFallbackAllowed(resp.code())) throw new NonRetryableModelException(lastEx);
                     }
+                } catch (NonRetryableModelException e) {
+                    throw e;
                 } catch (IOException e) {
                     lastEx = e;
                 }

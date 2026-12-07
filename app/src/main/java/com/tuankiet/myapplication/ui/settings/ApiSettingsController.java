@@ -83,8 +83,7 @@ final class ApiSettingsController {
         ui.btnValidateApiKey.setOnClickListener(v -> refresh());
         ui.btnSaveApiKey.setOnClickListener(v -> connectAndSave());
         ui.btnToggleAdvanced.setOnClickListener(v -> {
-            boolean show = ui.advancedModels.getVisibility() != View.VISIBLE;
-            ui.advancedModels.setVisibility(show ? View.VISIBLE : View.GONE);
+            boolean show = ui.advancedUsage.getVisibility() != View.VISIBLE;
             ui.advancedUsage.setVisibility(show ? View.VISIBLE : View.GONE);
             ui.btnToggleAdvanced.setText(show ? R.string.api_advanced_open : R.string.api_advanced_closed);
         });

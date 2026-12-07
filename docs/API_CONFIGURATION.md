@@ -7,7 +7,7 @@ Supported providers: Google Gemini, Groq, and OpenRouter Free.
 1. Open Settings, choose a provider, enter the key and select the main model. Each provider keeps its own key and models.
 2. **Check key** authenticates the key and refreshes the supported model list without generating content. OpenRouter uses its authenticated `/key` endpoint because `/models` is public. This check does not attest the billing plan.
 3. **Connect & save** sends a small JSON probe to each distinct selected post, comment, and image-text model. Shared model IDs are probed once. All three visible selections must be available before activation. Available usage is recorded; saving only occurs on success and switches off Demo. A successful key check reports an active connection only for the exact selected configuration outside Demo.
-4. The primary model handles posts. **Advanced settings** exposes separate comment and image-description/search-translation models plus legacy usage totals. Changing the primary model updates tasks still sharing it, while explicit task overrides are preserved. The image-text model translates the user's exact input into English when image search needs a fallback; it does not generate image pixels. If it shares the post model, the translation can be reused from the outline response. Otherwise, it is called lazily after the primary-language search is insufficient. Translation token usage is recorded. Demo does not call the LLM.
+4. The primary model handles posts. The three task selectors are grouped together in the API card; **Usage statistics** expands only the legacy usage totals. Changing the primary model updates tasks still sharing it, while explicit task overrides are preserved. The image-text model translates the user's exact input into English when image search needs a fallback; it does not generate image pixels. If it shares the post model, the translation can be reused from the outline response. Otherwise, it is called lazily after the primary-language search is insufficient. Translation token usage is recorded. Demo does not call the LLM.
 5. Illustrations use Google Images, Bing Images and then the anonymous Openverse API, followed by local templates. See WEB_IMAGE_SEARCH.md.
 
 
@@ -15,11 +15,13 @@ Unsaved key drafts are discarded when switching providers. The old OpenAI config
 
 ## Free-only policy
 
-- Gemini's supported text catalog includes `gemini-3.5-flash-lite` (initial default) and `gemini-3.1-flash-lite`. Saved 3.1 selections are retained.
-- Groq's initial supported text catalog is `openai/gpt-oss-20b` and `openai/gpt-oss-120b`.
+- Gemini's supported text catalog includes `gemini-3.5-flash-lite` (initial default), `gemini-3.1-flash-lite`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemma-4-31b-it` and `gemma-4-26b-a4b-it`. Saved 3.1 selections are retained.
+- Groq's supported text catalog is `openai/gpt-oss-20b`, `openai/gpt-oss-120b` and `qwen/qwen3.8-27b`. The older Llama 3.1/3.3 IDs suggested in review were retired for free/developer usage on 2026-08-16; Qwen 3.8 replaces Qwen 3.6, retired on 2026-09-14. Catalog availability is still checked against the account API.
 - OpenRouter allows `openrouter/free` and `:free` text models with zero reported catalog fees. Refresh checks catalog pricing; requests also include zero prompt/completion/request price ceilings. The free router can choose different actual models across requests.
 - Account-specific access is tested before activation. Quota and billing plans can change after a check. A checked free-model catalog is not a statement about account billing; the app does not claim to verify Gemini/Groq account plans.
-- No automatic switch to a paid model or different provider is configured. Text generation's streaming fallback uses the same selected model. Paid image APIs are disabled. Web image search is independent of the text API configuration and falls back to local templates.
+- No automatic switch to a paid model or different provider is configured. Gemini tries the preferred model first, then other eligible free models in the cached account catalog (initial defaults if no cache exists). HTTP 404, 429 and transient 5xx errors permit model fallback in both standard and streaming calls; authentication/invalid requests stop immediately. Paid image APIs are disabled. Web image search is independent of the text API configuration and falls back to local templates.
+
+Probes request JSON in the prompt without requiring optional structured-output parameters. Plain JSON and fenced JSON are accepted, with a strict boolean `ok: true`. Groq `reasoning_effort: low` is sent only to GPT-OSS models. OpenRouter zero-price routing remains enforced.
 
 ## Storage and compatibility
 
@@ -39,5 +41,7 @@ References:
 
 - [Gemini models](https://ai.google.dev/api/models)
 - [Groq models](https://console.groq.com/docs/models)
+- [Groq model retirement dates](https://console.groq.com/docs/deprecations)
+- [Gemini/Gemma pricing](https://aistudio.google.com/docs/pricing)
 - [OpenRouter models](https://openrouter.ai/docs/api/api-reference/models/get-models)
 - [OpenRouter price ceilings](https://openrouter.ai/blog/tutorials/how-to-get-the-lowest-cost-llm-inference-on-openrouter/)

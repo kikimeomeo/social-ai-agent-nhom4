@@ -596,11 +596,11 @@
     <string name="api_billing_error">Tài khoản yêu cầu thanh toán hoặc không đủ credit. Không thể kích hoạt cấu hình miễn phí.</string>
     <string name="api_probe_cost_unknown">API không báo số tiền; chưa xác nhận chi phí.</string>
     <string name="api_probe_cost">Chi phí API báo: %1$s USD</string>
-    <string name="api_model_label">Model tạo bài &amp; trả lời bình luận</string>
-    <string name="api_model_usage_hint">Model chính dùng tạo bài. Trong Nâng cao có thể chọn riêng model bình luận và model văn bản ảnh.</string>
+    <string name="api_model_label">Model tạo bài viết</string>
+    <string name="api_model_usage_hint">Chọn model riêng cho tạo bài, trả lời bình luận và dịch nội dung tìm ảnh.</string>
     <string name="api_connect_save">Kết nối &amp; lưu</string>
-    <string name="api_advanced_closed">Cài đặt nâng cao ▾</string>
-    <string name="api_advanced_open">Thu gọn nâng cao ▴</string>
+    <string name="api_advanced_closed">Thống kê sử dụng ▾</string>
+    <string name="api_advanced_open">Thu gọn thống kê ▴</string>
     <string name="api_connecting">Đang kết nối và thử model…</string>
     <string name="api_connected">Đã kết nối và lưu.</string>
     <string name="api_demo_active">Đang dùng Demo. API hiện không được sử dụng.</string>

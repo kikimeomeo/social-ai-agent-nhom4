@@ -352,6 +352,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
+    @Override
+    public void onOpen(SQLiteDatabase db) {
+        super.onOpen(db);
+        if (!db.isReadOnly()) {
+            addColumnIfMissing(db, "posts", "image_options", "TEXT");
+            addColumnIfMissing(db, "posts", "image_search_page", "INTEGER DEFAULT 0");
+        }
+    }
+
     private static void addColumnIfMissing(SQLiteDatabase db, String table, String columnName, String columnType) {
         boolean exists = false;
         try (Cursor cursor = db.rawQuery("PRAGMA table_info(" + table + ")", null)) {
@@ -451,8 +460,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         post.setCreatedAt(cursor.getLong(cursor.getColumnIndexOrThrow("created_at")));
         post.setImageUrl(cursor.getString(cursor.getColumnIndexOrThrow("image_url")));
         post.setImagePrompt(cursor.getString(cursor.getColumnIndexOrThrow("image_prompt")));
-        post.setImageOptionsJson(cursor.getString(cursor.getColumnIndexOrThrow("image_options")));
-        post.setImageVariantIndex(cursor.getInt(cursor.getColumnIndexOrThrow("image_search_page")));
+        int imageOptionsColumn = cursor.getColumnIndex("image_options");
+        if (imageOptionsColumn >= 0) post.setImageOptionsJson(cursor.getString(imageOptionsColumn));
+        int imagePageColumn = cursor.getColumnIndex("image_search_page");
+        if (imagePageColumn >= 0 && !cursor.isNull(imagePageColumn))
+            post.setImageVariantIndex(cursor.getInt(imagePageColumn));
         post.setReachCount(cursor.getInt(cursor.getColumnIndexOrThrow("reach")));
         post.setLikeCount(cursor.getInt(cursor.getColumnIndexOrThrow("likes")));
         post.setCommentCount(cursor.getInt(cursor.getColumnIndexOrThrow("comments")));

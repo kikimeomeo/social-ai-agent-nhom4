@@ -62,4 +62,40 @@ public class WebImageDraftTest {
             }
         } finally {helper.close();}
     }
+
+    @Test public void openingExistingV9RepairsMissingColumnsWithoutLosingDraft() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        String unique="v9-repair-"+UUID.randomUUID()+".db";
+        Context isolated=new ContextWrapper(app) {
+            @Override public SQLiteDatabase openOrCreateDatabase(String name,int mode,SQLiteDatabase.CursorFactory factory) {
+                return app.openOrCreateDatabase(unique,mode,factory);
+            }
+            @Override public SQLiteDatabase openOrCreateDatabase(String name,int mode,SQLiteDatabase.CursorFactory factory,android.database.DatabaseErrorHandler error) {
+                return app.openOrCreateDatabase(unique,mode,factory,error);
+            }
+        };
+        DatabaseHelper helper=new DatabaseHelper(isolated);
+        try {
+            SQLiteDatabase db=helper.getWritableDatabase();
+            db.execSQL("INSERT INTO posts (topic,image_url,status) VALUES ('legacy v9','file:///legacy.jpg','DRAFT')");
+            long legacyId=android.database.DatabaseUtils.longForQuery(db,"SELECT id FROM posts WHERE topic = ?",new String[]{"legacy v9"});
+            db.execSQL("ALTER TABLE posts DROP COLUMN image_options");
+            db.execSQL("ALTER TABLE posts DROP COLUMN image_search_page");
+            assertEquals(9,db.getVersion());
+            // A legacy projection is also safe before onOpen has repaired the schema.
+            try(android.database.Cursor cursor=db.rawQuery("SELECT * FROM posts WHERE id = ?",new String[]{String.valueOf(legacyId)})) {
+                assertTrue(cursor.moveToFirst());
+                java.lang.reflect.Method read=DatabaseHelper.class.getDeclaredMethod("cursorToPost",android.database.Cursor.class);
+                read.setAccessible(true);Post legacy=(Post)read.invoke(helper,cursor);
+                assertTrue(legacy.getImageOptions().isEmpty());assertEquals(0,legacy.getImageVariantIndex());
+            }
+            helper.close();helper=new DatabaseHelper(isolated);
+            Post restored=helper.getPostById(legacyId);
+            assertEquals("legacy v9",restored.getTopic());assertEquals("file:///legacy.jpg",restored.getImageUrl());
+            assertTrue(restored.getImageOptions().isEmpty());assertEquals(0,restored.getImageVariantIndex());
+            restored.setImageVariantIndex(2);helper.updatePost(restored);
+            helper.close();helper=new DatabaseHelper(isolated);
+            assertEquals(2,helper.getPostById(restored.getId()).getImageVariantIndex());
+        } finally {helper.close();app.deleteDatabase(unique);}
+    }
 }

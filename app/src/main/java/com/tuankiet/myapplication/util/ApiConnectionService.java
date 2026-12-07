@@ -130,15 +130,14 @@ public final class ApiConnectionService {
             JsonArray parts = new JsonArray(); parts.add(part);
             JsonObject content = new JsonObject(); content.add("parts", parts);
             JsonArray contents = new JsonArray(); contents.add(content); body.add("contents", contents);
-            JsonObject generation = new JsonObject(); generation.addProperty("responseMimeType", "application/json");
+            JsonObject generation = new JsonObject();
             generation.addProperty("maxOutputTokens", 1024); body.add("generationConfig", generation);
         } else {
             url = ApiProvider.chatEndpoint(provider); body.addProperty("model", model);
             JsonObject message = new JsonObject(); message.addProperty("role", "user"); message.addProperty("content", prompt);
             JsonArray messages = new JsonArray(); messages.add(message); body.add("messages", messages);
             body.addProperty(LLMConfig.PROVIDER_GROQ.equals(provider) ? "max_completion_tokens" : "max_tokens", 1024);
-            if (LLMConfig.PROVIDER_GROQ.equals(provider)) body.addProperty("reasoning_effort", "low");
-            JsonObject format = new JsonObject(); format.addProperty("type", "json_object"); body.add("response_format", format);
+            if (ApiProvider.supportsLowReasoning(provider, model)) body.addProperty("reasoning_effort", "low");
         }
         applyFreeRouting(body, provider);
         Request.Builder request = new Request.Builder().url(url).post(RequestBody.create(body.toString(), JSON));
@@ -155,11 +154,37 @@ public final class ApiConnectionService {
             onUsage.accept(record); // Preserve reported usage even if the JSON probe is not usable.
             if (LLMConfig.PROVIDER_OPENROUTER.equals(provider) && cost != null
                     && new BigDecimal(cost).compareTo(BigDecimal.ZERO) > 0) throw new Failure(-4);
-            String text = gemini ? response.getAsJsonArray("candidates").get(0).getAsJsonObject()
-                    .getAsJsonObject("content").getAsJsonArray("parts").get(0).getAsJsonObject().get("text").getAsString()
-                    : response.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message").get("content").getAsString();
-            if (!JsonParser.parseString(text).getAsJsonObject().get("ok").getAsBoolean()) throw new Failure(-2);
+            String text;
+            if (gemini) {
+                StringBuilder output = new StringBuilder();
+                for (JsonElement part : response.getAsJsonArray("candidates").get(0).getAsJsonObject()
+                        .getAsJsonObject("content").getAsJsonArray("parts")) {
+                    JsonObject item = part.getAsJsonObject();
+                    if (item.has("thought") && item.get("thought").getAsBoolean()) continue;
+                    if (item.has("text")) output.append(item.get("text").getAsString());
+                }
+                text = output.toString();
+            } else text = response.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message").get("content").getAsString();
+            if (!validProbeResponse(text)) throw new Failure(-2);
             return record;
         } catch (RuntimeException e) { throw new Failure(-2); }
+    }
+
+    static boolean validProbeResponse(String text) {
+        if (text == null) return false;
+        String clean = text.trim();
+        if (clean.startsWith("```")) {
+            int line = clean.indexOf('\n');
+            if (line < 0 || !clean.endsWith("```")) return false;
+            String tag = clean.substring(3, line).trim();
+            if (!tag.isEmpty() && !tag.equalsIgnoreCase("json")) return false;
+            clean = clean.substring(line + 1, clean.length() - 3).trim();
+        }
+        try {
+            JsonElement result = JsonParser.parseString(clean);
+            if (!result.isJsonObject()) return false;
+            JsonElement ok = result.getAsJsonObject().get("ok");
+            return ok != null && ok.isJsonPrimitive() && ok.getAsJsonPrimitive().isBoolean() && ok.getAsBoolean();
+        } catch (RuntimeException e) { return false; }
     }
 }
