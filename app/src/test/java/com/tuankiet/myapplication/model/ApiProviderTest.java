@@ -11,12 +11,12 @@ public class ApiProviderTest {
         assertTrue(ApiProvider.allowed(LLMConfig.PROVIDER_GEMINI, "gemini-3.5-flash-lite"));
         assertTrue(ApiProvider.allowed(LLMConfig.PROVIDER_GEMINI, "gemini-3.1-flash-lite"));
     }
-    @Test public void retiredModelsAreExcludedAndLegacyLiteIsNotAdvertised() {
+    @Test public void retiredAndRestrictedLegacyModelsAreExcluded() {
         assertFalse(ApiProvider.allowed(LLMConfig.PROVIDER_GEMINI, "gemini-2.5-flash"));
         assertFalse(ApiProvider.allowed(LLMConfig.PROVIDER_GEMINI, "gemini-2.0-flash"));
         assertFalse(ApiProvider.allowed(LLMConfig.PROVIDER_GEMINI, "gemini-3.1-flash-lite-preview"));
         assertFalse(ApiProvider.defaults(LLMConfig.PROVIDER_GEMINI).contains("gemini-2.5-flash-lite"));
-        assertTrue(ApiProvider.allowed(LLMConfig.PROVIDER_GEMINI, "gemini-2.5-flash-lite"));
+        assertFalse(ApiProvider.allowed(LLMConfig.PROVIDER_GEMINI, "gemini-2.5-flash-lite"));
         assertFalse(ApiProvider.allowed(LLMConfig.PROVIDER_GROQ, "llama-3.1-8b-instant"));
         assertFalse(ApiProvider.allowed(LLMConfig.PROVIDER_GROQ, "llama-3.3-70b-versatile"));
         assertFalse(ApiProvider.allowed(LLMConfig.PROVIDER_GROQ, "qwen/qwen3.6-27b"));

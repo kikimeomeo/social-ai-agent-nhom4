@@ -263,8 +263,8 @@
     <string name="ui_reset_statistics">Đặt lại thống kê</string>
     <string name="ui_models_for_each_task">Cấu hình Model theo tác vụ</string>
     <string name="ui_post_generation_model">Model viết bài:</string>
-    <string name="ui_comment_classification_and_reply_model">Model riêng cho bình luận (tùy chọn):</string>
-    <string name="ui_image_description_model">Model mô tả ảnh / dịch tìm ảnh:</string>
+    <string name="ui_comment_classification_and_reply_model">Model phân loại &amp; trả lời bình luận</string>
+    <string name="ui_image_description_model">Model dịch tìm ảnh</string>
     <string name="ui_success">Thành công</string>
     <string name="ui_details">Chi tiết ▼</string>
     <string name="ui_ai_model_gemini_3_1_flash_lite">Mô hình AI: gemini-3.1-flash-lite</string>
@@ -597,7 +597,7 @@
     <string name="api_probe_cost_unknown">API không báo số tiền; chưa xác nhận chi phí.</string>
     <string name="api_probe_cost">Chi phí API báo: %1$s USD</string>
     <string name="api_model_label">Model tạo bài viết</string>
-    <string name="api_model_usage_hint">Chọn model riêng cho tạo bài, trả lời bình luận và dịch nội dung tìm ảnh.</string>
+    <string name="api_model_usage_hint">Có thể dùng chung một model hoặc chọn riêng cho từng việc.</string>
     <string name="api_connect_save">Kết nối &amp; lưu</string>
     <string name="api_advanced_closed">Thống kê sử dụng ▾</string>
     <string name="api_advanced_open">Thu gọn thống kê ▴</string>

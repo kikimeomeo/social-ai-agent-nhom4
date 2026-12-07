@@ -28,8 +28,12 @@ public class ApiSettingsUiTest {
                         com.tuankiet.myapplication.data.SecurePreferenceManager.class.getDeclaredConstructor(android.content.Context.class);
                     constructor.setAccessible(true);
                     com.tuankiet.myapplication.data.SecurePreferenceManager prefs=constructor.newInstance(isolated);
-                    prefs.cacheModels(com.tuankiet.myapplication.model.LLMConfig.PROVIDER_GEMINI,
-                        java.util.Arrays.asList("gemini-2.5-flash","gemini-3.1-flash-lite"));
+                    // Simulate preferences written by an older APK, bypassing the new cache writer.
+                    String prefix="api_v2_"+com.tuankiet.myapplication.model.LLMConfig.PROVIDER_GEMINI+"_";
+                    stored.edit().putString(prefix+"models","gemini-2.5-flash\ngemini-2.5-flash-lite\ngemini-3.1-flash-lite")
+                        .putString(prefix+"post","gemini-2.5-flash-lite")
+                        .putString(prefix+"comment","gemini-2.5-flash")
+                        .putString(prefix+"image","gemini-2.5-flash-lite").commit();
                     androidx.fragment.app.Fragment fragment=null;
                     for(androidx.fragment.app.Fragment f:activity.getSupportFragmentManager().getFragments())
                         if(f instanceof SettingsFragment)fragment=f;

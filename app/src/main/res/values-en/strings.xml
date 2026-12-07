@@ -264,8 +264,8 @@
     <string name="ui_reset_statistics">Reset statistics</string>
     <string name="ui_models_for_each_task">Models for each task</string>
     <string name="ui_post_generation_model">Post model:</string>
-    <string name="ui_comment_classification_and_reply_model">Separate comment model (optional):</string>
-    <string name="ui_image_description_model">Image description / search translation model:</string>
+    <string name="ui_comment_classification_and_reply_model">Comment classification &amp; reply model</string>
+    <string name="ui_image_description_model">Image search translation model</string>
     <string name="ui_success">Success</string>
     <string name="ui_details">Details ▼</string>
     <string name="ui_ai_model_gemini_3_1_flash_lite">AI model: gemini-3.1-flash-lite</string>
@@ -597,11 +597,11 @@
     <string name="api_billing_error">Account requires payment or credits. Cannot activate this free configuration.</string>
     <string name="api_probe_cost_unknown">API did not report a charge; cost is unconfirmed.</string>
     <string name="api_probe_cost">API-reported cost: %1$s USD</string>
-    <string name="api_model_label">Post &amp; comment reply model</string>
-    <string name="api_model_usage_hint">The primary model is used for posts. Advanced settings let you choose separate comment and image-text models.</string>
+    <string name="api_model_label">Post writing model</string>
+    <string name="api_model_usage_hint">Use one model for all tasks or choose a different model for each task.</string>
     <string name="api_connect_save">Connect &amp; save</string>
-    <string name="api_advanced_closed">Advanced settings ▾</string>
-    <string name="api_advanced_open">Hide advanced settings ▴</string>
+    <string name="api_advanced_closed">Usage statistics ▾</string>
+    <string name="api_advanced_open">Hide usage statistics ▴</string>
     <string name="api_connecting">Connecting and testing model…</string>
     <string name="api_connected">Connected and saved.</string>
     <string name="api_demo_active">Demo is active. The API is not currently in use.</string>

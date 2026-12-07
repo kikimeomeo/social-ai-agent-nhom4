@@ -9,7 +9,7 @@ import static org.junit.Assert.*;
 
 public class GeminiFreeFallbackTest {
     @Test public void fallbackUsesOnlyAvailableFreeModelsInOrder() {
-        assertArrayEquals(new String[]{"gemini-3.5-flash-lite","gemma-4-31b-it","gemini-2.5-flash-lite"},
+        assertArrayEquals(new String[]{"gemini-3.5-flash-lite","gemma-4-31b-it"},
             AIAgentOrchestrator.resolveFreeGeminiModels("gemini-3.5-flash-lite",Arrays.asList(
                 "paid-model","gemma-4-31b-it","gemini-2.5-flash","gemini-3.5-flash-lite","gemini-2.5-flash-lite","openrouter/free")));
     }

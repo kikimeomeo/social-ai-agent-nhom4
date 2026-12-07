@@ -104,11 +104,30 @@ public class ApiConfigurationStorageTest {
         groq.setApiKey("unsaved-key");
         assertFalse(manager.isActiveConfig(groq));
     }
-    @Test public void cachedModelsDropRetiredIdsButPreserveAvailableLegacyLite() {
+    @Test public void cachedModelsDropRetiredAndRestrictedLegacyIds() {
         manager.cacheModels(LLMConfig.PROVIDER_GEMINI, java.util.Arrays.asList(
                 "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite-preview"));
-        assertEquals(java.util.Arrays.asList("gemini-2.5-flash-lite", "gemini-3.5-flash-lite"),
+        assertEquals(java.util.Arrays.asList("gemini-3.5-flash-lite"),
                 manager.getCachedModels(LLMConfig.PROVIDER_GEMINI));
         assertFalse(manager.getCachedModels(LLMConfig.PROVIDER_GROQ).contains("llama-3.3-70b-versatile"));
+    }
+    @Test public void oldUnfilteredCacheIsCleanedWithoutChangingSavedCredentials() {
+        String provider=LLMConfig.PROVIDER_GEMINI;
+        manager.saveVerifiedConfig(config(provider,"preserved-test-secret"),true);
+        stored.edit().putString("api_v2_"+provider+"_models",
+            "gemini-2.5-flash-lite\ngemini-2.5-flash\ngemini-3.5-flash-lite\ngemini-3.5-flash-lite").commit();
+        assertEquals(java.util.Arrays.asList("gemini-3.5-flash-lite"),manager.getCachedModels(provider));
+        assertEquals("gemini-3.5-flash-lite",stored.getString("api_v2_"+provider+"_models",""));
+        assertEquals("preserved-test-secret",manager.getConfig(provider).getApiKey());
+    }
+    @Test public void expiredOrUnversionedRouterCatalogCannotShowRetiredFreeIds() {
+        String provider=LLMConfig.PROVIDER_OPENROUTER;
+        String slot="api_v2_"+provider+"_";
+        stored.edit().putString(slot+"models","old/retired:free").commit();
+        assertEquals(java.util.Arrays.asList("openrouter/free"),manager.getCachedModels(provider));
+        manager.cacheModels(provider,java.util.Arrays.asList("current/text:free"));
+        assertEquals(java.util.Arrays.asList("current/text:free"),manager.getCachedModels(provider));
+        stored.edit().putLong(slot+"models_checked_at",System.currentTimeMillis()-25*60*60*1000L).commit();
+        assertEquals(java.util.Arrays.asList("openrouter/free"),manager.getCachedModels(provider));
     }
 }

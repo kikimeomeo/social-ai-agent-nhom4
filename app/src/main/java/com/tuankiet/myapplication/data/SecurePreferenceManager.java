@@ -167,14 +167,38 @@ public class SecurePreferenceManager {
         prefs.edit().putString("api_validation_usage", history.toString()).apply();
     }
 
+    private static final int MODEL_CACHE_VERSION = 2;
+    private static final long MODEL_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000L;
+
+    private java.util.List<String> supportedModels(String provider, java.util.List<String> models) {
+        java.util.Set<String> result = new java.util.LinkedHashSet<>();
+        for (String model : models)
+            if (model != null && ApiProvider.allowed(provider, model.trim())) result.add(model.trim());
+        return new java.util.ArrayList<>(result);
+    }
+
     public void cacheModels(String provider, java.util.List<String> models) {
-        prefs.edit().putString(slot(provider, "models"), android.text.TextUtils.join("\n", models)).apply();
+        java.util.List<String> filtered = supportedModels(provider, models);
+        prefs.edit().putString(slot(provider, "models"), android.text.TextUtils.join("\n", filtered))
+                .putInt(slot(provider, "models_version"), MODEL_CACHE_VERSION)
+                .putLong(slot(provider, "models_checked_at"), System.currentTimeMillis()).apply();
     }
 
     public java.util.List<String> getCachedModels(String provider) {
-        String cached = prefs.getString(slot(provider, "models"), "");
-        java.util.List<String> result = new java.util.ArrayList<>();
-        for (String model : cached.split("\n")) if (ApiProvider.allowed(provider, model)) result.add(model);
+        String cacheKey = slot(provider, "models");
+        String cached = prefs.getString(cacheKey, "");
+        // OpenRouter's free IDs are dynamic: old/unversioned catalogs must not
+        // keep retired :free routes in the dropdown indefinitely.
+        long age = System.currentTimeMillis() - prefs.getLong(slot(provider, "models_checked_at"), 0);
+        if (LLMConfig.PROVIDER_OPENROUTER.equals(provider)
+                && (prefs.getInt(slot(provider, "models_version"), 0) != MODEL_CACHE_VERSION
+                || age < 0 || age >= MODEL_CACHE_MAX_AGE_MS)) {
+            if (!cached.isEmpty()) prefs.edit().remove(cacheKey).apply();
+            return ApiProvider.defaults(provider);
+        }
+        java.util.List<String> result = supportedModels(provider, java.util.Arrays.asList(cached.split("\n")));
+        String cleaned = android.text.TextUtils.join("\n", result);
+        if (!cached.equals(cleaned)) prefs.edit().putString(cacheKey, cleaned).apply();
         return result.isEmpty() ? ApiProvider.defaults(provider) : result;
     }
 

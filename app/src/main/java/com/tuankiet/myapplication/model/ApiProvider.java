@@ -25,9 +25,7 @@ public final class ApiProvider {
         if (!supported(provider) || model == null) return false;
         if (LLMConfig.PROVIDER_OPENROUTER.equals(provider))
             return model.equals("openrouter/free") || model.matches("[a-zA-Z0-9._-]+/[a-zA-Z0-9._:-]+:free");
-        // Legacy-only access: never advertise to new accounts, but accept if their API still lists it.
-        return defaults(provider).contains(model)
-                || (LLMConfig.PROVIDER_GEMINI.equals(provider) && "gemini-2.5-flash-lite".equals(model));
+        return defaults(provider).contains(model);
     }
 
     public static String chatEndpoint(String provider) {
