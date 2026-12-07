@@ -13,6 +13,7 @@ public class WebImageDraftTest {
         Context app=ApplicationProvider.getApplicationContext();
         String unique="web-images-"+UUID.randomUUID()+".db";
         Context isolated=new ContextWrapper(app) {
+            @Override public java.io.File getDatabasePath(String ignored){return app.getDatabasePath(unique);}
             @Override public SQLiteDatabase openOrCreateDatabase(String name,int mode,SQLiteDatabase.CursorFactory factory) {
                 return app.openOrCreateDatabase(unique,mode,factory);
             }
@@ -67,6 +68,7 @@ public class WebImageDraftTest {
         Context app=ApplicationProvider.getApplicationContext();
         String unique="v9-repair-"+UUID.randomUUID()+".db";
         Context isolated=new ContextWrapper(app) {
+            @Override public java.io.File getDatabasePath(String ignored){return app.getDatabasePath(unique);}
             @Override public SQLiteDatabase openOrCreateDatabase(String name,int mode,SQLiteDatabase.CursorFactory factory) {
                 return app.openOrCreateDatabase(unique,mode,factory);
             }
@@ -81,7 +83,7 @@ public class WebImageDraftTest {
             long legacyId=android.database.DatabaseUtils.longForQuery(db,"SELECT id FROM posts WHERE topic = ?",new String[]{"legacy v9"});
             db.execSQL("ALTER TABLE posts DROP COLUMN image_options");
             db.execSQL("ALTER TABLE posts DROP COLUMN image_search_page");
-            assertEquals(9,db.getVersion());
+            assertEquals(10,db.getVersion());
             // A legacy projection is also safe before onOpen has repaired the schema.
             try(android.database.Cursor cursor=db.rawQuery("SELECT * FROM posts WHERE id = ?",new String[]{String.valueOf(legacyId)})) {
                 assertTrue(cursor.moveToFirst());

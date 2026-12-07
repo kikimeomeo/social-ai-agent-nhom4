@@ -664,117 +664,29 @@
                     <LinearLayout android:id="@+id/advancedUsage" android:layout_width="match_parent"
                         android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
                         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                            android:text="@string/api_legacy_cost_note" android:textSize="11sp" />
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginVertical="10dp"
-                        android:background="@color/divider" />
-
-                    <!-- Token & Cost breakdown -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/ui_today"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                            <TextView
-                                android:id="@+id/tvTodayTokens"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="3,450 tokens ($0.012)"
-                                android:textColor="@color/text_primary"
-                                android:textSize="11sp" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:orientation="horizontal">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/ui_this_month"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                            <TextView
-                                android:id="@+id/tvMonthTokens"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="14,240 tokens ($0.057)"
-                                android:textColor="@color/text_primary"
-                                android:textSize="11sp" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/ui_all_time"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                            <TextView
-                                android:id="@+id/tvTotalTokens"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="14,240 tokens"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text=" • "
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                            <TextView
-                                android:id="@+id/tvTotalCost"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="$0.057"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="end"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnResetTokens"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="30dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minHeight="0dp"
-                            android:paddingHorizontal="8dp"
-                            android:text="@string/ui_reset_statistics"
-                            android:textColor="@color/status_red"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
+                            android:text="@string/usage_note" android:textColor="@color/text_secondary" android:textSize="11sp" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:text="@string/ui_today" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvTodayTokens" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:textSize="12sp" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:text="@string/ui_this_month" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvMonthTokens" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:textSize="12sp" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:text="@string/ui_all_time" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvTotalTokens" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:textSize="12sp" />
+                        <TextView android:id="@+id/tvTotalCost" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                            android:textColor="@color/text_muted" android:textSize="11sp" />
+                        <TextView android:id="@+id/btnResetTokens" android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" android:paddingVertical="12dp" android:clickable="true"
+                            android:focusable="true" android:text="@string/usage_reset_legacy" android:textColor="@color/primary" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:text="@string/usage_recent" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvRecentUsage" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

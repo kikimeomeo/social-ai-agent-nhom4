@@ -67,7 +67,7 @@
 
     <!-- Analytics Screen -->
     <string name="analytics_title">Growth Analytics</string>
-    <string name="analytics_subtitle">Performance and AI weekly recommendations</string>
+    <string name="analytics_subtitle">Performance from synced data</string>
     <string name="total_reach">Total Reach</string>
     <string name="total_likes">Total Likes</string>
     <string name="total_comments">Total Comments</string>
@@ -213,7 +213,7 @@
     <string name="ui_preview">Preview</string>
     <string name="ui_share_or_publish">Share or publish</string>
     <string name="ui_hello">Hello,</string>
-    <string name="ui_this_week_s_engagement">THIS WEEK\'S ENGAGEMENT</string>
+    <string name="ui_this_week_s_engagement">ENGAGEMENT GROWTH (7 DAYS)</string>
     <string name="ui_this_week">↑ This week</string>
     <string name="ui_interactions">"interactions • "</string>
     <string name="ui_posts">posts</string>
@@ -617,4 +617,41 @@
     <string name="api_image_task_hint">Used to translate your original input into English only when image search needs a fallback. Does not generate image pixels.</string>
     <string name="web_image_credit">Credit: %1$s · License: %2$s</string>
     <string name="web_image_unknown_creator">Not provided by source</string>
+    <string name="usage_summary">API recorded: %1$d tokens / %2$d requests\nToken usage unavailable: %3$d requests\nAPI-reported cost: $%4$s (%5$d requests)\nEstimated if billed: $%6$s (%7$d requests)\nCost unavailable: %8$d requests</string>
+    <string name="usage_note">Tracked since this update, including connection probes, retries and interrupted requests. Missing usage does not mean zero tokens. Estimates use published text prices checked on Dec 7, 2026, before free-tier/cache adjustments; they are not invoices.</string>
+    <string name="usage_legacy">Before update: %1$d tokens, $%2$.4f (legacy estimate; excluded from new totals).</string>
+    <string name="usage_request">%1$s · %2$s · %3$s\n%4$s tokens (in %5$s / out %6$s) · API cost %7$s · HTTP %8$s</string>
+    <string name="usage_unknown">not reported</string>
+    <string name="usage_empty">No API requests recorded yet.</string>
+    <string name="usage_recent">Recent requests</string>
+    <string name="analytics_growth">Observed engagement growth in 7 days: +%1$d</string>
+    <string name="analytics_growth_unknown">7-day engagement growth: another measurement is needed</string>
+    <string name="analytics_er_formula">Metrics cover posts published through this app. ER = (likes + comments) / latest followers × 100. Growth uses observed changes over 7 calendar days; missing measurements are not zeros.</string>
+    <string name="analytics_er">ER: %1$.2f%% · %2$d latest followers</string>
+    <string name="analytics_er_unknown">ER: valid follower count unavailable</string>
+    <string name="analytics_post_er"> · ER %1$.2f%%</string>
+    <string name="analytics_post_er_unknown"> · ER —</string>
+    <string name="analytics_views"> · %1$d views</string>
+    <string name="usage_reset_legacy">Clear legacy estimates</string>
+    <string name="usage_legacy_reset">Legacy estimates cleared. New usage records are unchanged.</string>
+    <string name="ai_empty_content">Content is empty. Enter some text before using AI.</string>
+    <string name="ai_cancelled">AI request cancelled.</string>
+    <string name="ai_request_error">The AI request could not finish. Check your connection, model and quota in Settings; any received usage is still recorded.</string>
+    <string name="ai_step_brief">Preparing the brief…</string>
+    <string name="ai_step_outline">Building the outline…</string>
+    <string name="ai_step_writing">Writing content for each channel…</string>
+    <string name="ai_step_written">Drafts are ready…</string>
+    <string name="ai_step_images">Finding and downloading illustrations…</string>
+    <string name="ai_step_packaging">Checking and packaging content…</string>
+    <string name="comment_offline">Offline — showing locally saved comments.</string>
+    <string name="comment_sync_summary">Synced %1$d comments · auto-replied %2$d · need review %3$d</string>
+    <string name="notification_description">New comments and SocialAI publishing updates</string>
+    <string name="notification_user">User</string>
+    <string name="notification_comment">💬 New comment from %1$s (%2$s)</string>
+    <string name="notification_replied">🤖 Replied to %1$s (%2$s)</string>
+    <string name="notification_safety">🛡️ Review required for %1$s (%2$s)</string>
+    <string name="usage_log_metrics">%1$d tokens · estimated USD %2$s · %3$d ms</string>
+    <string name="usage_log_note">Published-price estimate: USD %1$s. See per-request API-reported usage in Settings.</string>
+    <string name="social_connection_updated">Connection status updated.</string>
+    <string name="social_connection_error">Unable to connect. Check the channel token, expiry and access permissions.</string>
 </resources>

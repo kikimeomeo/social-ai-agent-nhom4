@@ -382,8 +382,11 @@ public class MockDataRepository {
         int fbReach = 0, fbLikes = facebook[0], fbComments = facebook[1];
         int thReach = 0, thLikes = threads[0], thComments = threads[1];
 
-        double fbRate = fbReach > 0 ? ((fbLikes + fbComments) * 100.0 / fbReach) : 0.0;
-        double thRate = thReach > 0 ? ((thLikes + thComments) * 100.0 / thReach) : 0.0;
+        int fbFollowers=dbHelper.getLatestFollowerCount(SocialPlatform.FACEBOOK);
+        int thFollowers=dbHelper.getLatestFollowerCount(SocialPlatform.THREADS);
+        double fbRate=fbFollowers>0&&facebook[3]>0?(fbLikes+fbComments)*100.0/fbFollowers:-1;
+        double thRate=thFollowers>0&&threads[3]>0?(thLikes+thComments)*100.0/thFollowers:-1;
+        data.setFacebookFollowers(fbFollowers);data.setThreadsFollowers(thFollowers);
 
         data.setFacebookReach(fbReach);
         data.setFacebookLikes(fbLikes);
@@ -395,7 +398,7 @@ public class MockDataRepository {
         data.setThreadsComments(thComments);
         data.setThreadsEngagementRate(thRate);
 
-        data.setWeeklyEngagement(fbLikes + fbComments + thLikes + thComments);
+        data.setWeeklyEngagement(dbHelper.getObservedWeeklyEngagement());
         data.setTopPerformingPost(dbHelper.getRealTopPerformingPost());
         data.setWeeklyAiSummary("Chưa có dữ liệu reach từ nền tảng.");
         data.setNextWeekAdvice("Đề xuất: Duy trì đăng bài đều đặn trên cả hai kênh.");

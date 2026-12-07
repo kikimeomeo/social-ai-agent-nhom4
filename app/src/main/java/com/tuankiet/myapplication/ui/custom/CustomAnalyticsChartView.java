@@ -78,9 +78,9 @@ public class CustomAnalyticsChartView extends View {
             return;
         }
         this.data = metrics;
-        maxVal = 100;
+        maxVal = 1;
         for (AnalyticsData.DayMetric m : metrics) {
-            int top = Math.max(m.getFacebookEngagement(), m.getThreadsEngagement());
+            int top = m.getTotal();
             if (top > maxVal) {
                 maxVal = top;
             }
@@ -97,8 +97,8 @@ public class CustomAnalyticsChartView extends View {
         int height = getHeight();
         if (width <= 0 || height <= 0 || data.isEmpty()) return;
 
-        float paddingLeft = dpToPx(14);
-        float paddingRight = dpToPx(14);
+        float paddingLeft = dpToPx(28);
+        float paddingRight = dpToPx(28);
         float paddingTop = dpToPx(12);
         float paddingBottom = dpToPx(28);
 
@@ -115,28 +115,25 @@ public class CustomAnalyticsChartView extends View {
         float lastX = paddingLeft;
         float lastY = paddingTop + chartHeight;
 
+        boolean segment=false,hasPoint=false;
         for (int i = 0; i < n; i++) {
             AnalyticsData.DayMetric m = data.get(i);
             float centerX = paddingLeft + i * stepX;
 
-            float totalRatio = (float) m.getTotal() / (maxVal * 1.8f);
+            float totalRatio = (float) m.getTotal() / Math.max(1,maxVal);
             float totalY = paddingTop + chartHeight - (chartHeight * Math.min(1.0f, totalRatio));
 
-            if (i == 0) {
-                linePath.moveTo(centerX, totalY);
-                fillPath.moveTo(centerX, paddingTop + chartHeight);
-                fillPath.lineTo(centerX, totalY);
-            } else {
-                linePath.lineTo(centerX, totalY);
-                fillPath.lineTo(centerX, totalY);
-            }
-            lastX = centerX;
-            lastY = totalY;
+            if(m.isKnown()) {
+                if(!segment) {linePath.moveTo(centerX,totalY);segment=true;}
+                else linePath.lineTo(centerX,totalY);
+                lastX=centerX;lastY=totalY;hasPoint=true;
+                canvas.drawCircle(centerX,totalY,dpToPx(3),pointPaint);
+            } else segment=false; // A missing measurement is a gap, not a zero reading.
 
             // Day label (highlight last day CN with primary pill)
             labelPaint.setTextAlign(Paint.Align.CENTER);
             if (i == n - 1) {
-                RectF pillRect = new RectF(centerX - dpToPx(14), height - dpToPx(22), centerX + dpToPx(14), height - dpToPx(6));
+                RectF pillRect = new RectF(centerX - dpToPx(22), height - dpToPx(22), centerX + dpToPx(22), height - dpToPx(6));
                 canvas.drawRoundRect(pillRect, dpToPx(8), dpToPx(8), pointPaint);
                 Paint pillTextPaint = new Paint(labelPaint);
                 pillTextPaint.setColor(Color.WHITE);
@@ -147,14 +144,8 @@ public class CustomAnalyticsChartView extends View {
             }
         }
 
-        fillPath.lineTo(lastX, paddingTop + chartHeight);
-        fillPath.close();
-
-        Shader gradient = new LinearGradient(0, paddingTop, 0, paddingTop + chartHeight,
-                Color.parseColor("#260284C7"), Color.parseColor("#000284C7"), Shader.TileMode.CLAMP);
-        lineFillPaint.setShader(gradient);
-        canvas.drawPath(fillPath, lineFillPaint);
         canvas.drawPath(linePath, linePaint);
+        if(!hasPoint)return;
 
         // White-bordered end dot
         Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

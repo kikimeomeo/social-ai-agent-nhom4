@@ -546,7 +546,8 @@ public class AIAgentOrchestratorTest {
         double geminiCost = AIAgentOrchestrator.estimateCostUsd("gemini-3.1-flash-lite", 1000, 500, 1500);
         double claudeCost = AIAgentOrchestrator.estimateCostUsd("anthropic/claude-3.5-sonnet", 1000, 500, 1500);
         assertTrue(geminiCost > 0.0);
-        assertTrue(claudeCost > geminiCost);
+        assertEquals("Unsupported provider/model pricing must remain unknown",-1.0,claudeCost,0.0);
+        assertEquals(0.001,geminiCost,0.000000001);
 
         assertArrayEquals(new int[]{1024, 1024}, VisualImageService.resolveImageDimensions("Threads"));
         assertArrayEquals(new int[]{1200, 675}, VisualImageService.resolveImageDimensions("Facebook"));

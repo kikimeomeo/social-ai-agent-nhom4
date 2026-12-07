@@ -231,7 +231,7 @@ public class SecurePreferenceManager {
         return prefs.getBoolean(KEY_DEMO_MODE, true);
     }
 
-    public void addTokens(int tokens, double cost) {
+    public synchronized void addTokens(int tokens, double cost) {
         int currentTokens = prefs.getInt(KEY_TOKENS, 0);
         float currentCost = prefs.getFloat(KEY_COST, 0.0f);
 

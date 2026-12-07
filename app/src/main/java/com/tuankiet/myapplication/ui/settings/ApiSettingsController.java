@@ -24,7 +24,7 @@ final class ApiSettingsController {
     private final Fragment fragment;
     private final FragmentSettingsBinding ui;
     private final SecurePreferenceManager prefs;
-    private final ApiConnectionService service = new ApiConnectionService();
+    private final ApiConnectionService service;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private LLMConfig verified;
@@ -34,6 +34,7 @@ final class ApiSettingsController {
 
     ApiSettingsController(Fragment fragment, FragmentSettingsBinding ui, SecurePreferenceManager prefs) {
         this.fragment = fragment; this.ui = ui; this.prefs = prefs;
+        service=new ApiConnectionService(fragment.requireContext());
     }
 
     void load() {
@@ -85,6 +86,7 @@ final class ApiSettingsController {
         ui.btnToggleAdvanced.setOnClickListener(v -> {
             boolean show = ui.advancedUsage.getVisibility() != View.VISIBLE;
             ui.advancedUsage.setVisibility(show ? View.VISIBLE : View.GONE);
+            if(show)refreshUsage();
             ui.btnToggleAdvanced.setText(show ? R.string.api_advanced_open : R.string.api_advanced_closed);
         });
         ui.tvGetApiKeyLink.setOnClickListener(v -> {
@@ -185,13 +187,13 @@ final class ApiSettingsController {
         verified = null; busy(true); status(R.string.api_connecting);
         executor.execute(() -> {
             try {
-                service.validate(config, usage -> prefs.recordValidationUsage(config.getProvider(), usage.model, usage.tokens, usage.reportedCost));
+                service.validate(config);
                 // This flag describes the checked model catalog, not the account's billing plan.
                 prefs.saveVerifiedConfig(config, true);
                 main.post(() -> { if (alive()) {
                     busy(false); verified = config; loading = true;
                     ui.switchDemoMode.setChecked(false); loading = false;
-                    status(R.string.api_connected);
+                    status(R.string.api_connected);refreshUsage();
                 } });
             } catch (IOException | RuntimeException e) { error(e); }
         });
@@ -203,11 +205,12 @@ final class ApiSettingsController {
                 : code == 404 || code == -3 ? R.string.api_model_error : code == -2 ? R.string.api_response_error
                 : e instanceof IllegalStateException ? R.string.api_storage_error : R.string.api_network_error;
         long retry = e instanceof ApiConnectionService.Failure ? ((ApiConnectionService.Failure)e).retryAfterSeconds : -1;
-        main.post(() -> { if (alive()) { busy(false); status(message);
+        main.post(() -> { if (alive()) { busy(false); status(message);refreshUsage();
             if (code == 429 && retry >= 0) ui.tvApiKeyStatus.append("\n" + fragment.getString(R.string.api_retry_after, retry));
         } });
     }
 
+    private void refreshUsage(){if(fragment instanceof SettingsFragment)((SettingsFragment)fragment).refreshUsage();}
     private boolean alive() { return !closed && fragment.isAdded(); }
     void close() { closed = true; executor.shutdownNow(); service.cancel(); main.removeCallbacksAndMessages(null); }
 }

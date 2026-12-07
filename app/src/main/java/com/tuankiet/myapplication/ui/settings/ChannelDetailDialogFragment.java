@@ -117,7 +117,7 @@ public class ChannelDetailDialogFragment extends DialogFragment {
                 @Override
                 public void onSuccess(SocialPlatform p, String message) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), message, Toast.LENGTH_LONG).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_LONG).show();
                         loadAccountData();
                     }
                 }
@@ -125,7 +125,7 @@ public class ChannelDetailDialogFragment extends DialogFragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), errorMessage, Toast.LENGTH_LONG).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_LONG).show();
                         loadAccountData();
                     }
                 }

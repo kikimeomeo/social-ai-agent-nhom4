@@ -69,6 +69,13 @@ public class AnalyticsFragment extends Fragment {
         // 0. Overview KPI Cards
         binding.tvTotalLikes.setText(String.format(Locale.US, "%,d", data.getTotalLikes()));
         binding.tvTotalComments.setText(String.format(Locale.US, "%,d", data.getTotalComments()));
+        binding.tvWeeklyGrowth.setText(data.getWeeklyEngagement()<0?getString(R.string.analytics_growth_unknown):
+            getString(R.string.analytics_growth,data.getWeeklyEngagement()));
+        binding.tvErFormula.setText(R.string.analytics_er_formula);
+        binding.tvFbEr.setText(data.getFacebookEngagementRate()<0?getString(R.string.analytics_er_unknown):
+            getString(R.string.analytics_er,data.getFacebookEngagementRate(),data.getFacebookFollowers()));
+        binding.tvThreadsEr.setText(data.getThreadsEngagementRate()<0?getString(R.string.analytics_er_unknown):
+            getString(R.string.analytics_er,data.getThreadsEngagementRate(),data.getThreadsFollowers()));
 
         // 1. Chart Data from SQLite / repository
         List<AnalyticsData.DayMetric> history = DatabaseHelper.getInstance(requireContext()).getAnalyticsHistory();
@@ -87,7 +94,8 @@ public class AnalyticsFragment extends Fragment {
         binding.tvFollowerCountHeader.setText(getString(R.string.ui_not_enough_follower_data));
         if (hasFollowerHistory) {
             binding.followerChartView.setData(followerHistory);
-            AnalyticsData.DayMetric latest = followerHistory.get(followerHistory.size() - 1);
+            AnalyticsData.DayMetric latest=followerHistory.get(0);
+            for(AnalyticsData.DayMetric sample:followerHistory)if(sample.isKnown())latest=sample;
             String note = (latest.getFacebookEngagement() < 0 || latest.getThreadsEngagement() < 0)
                     ? getString(R.string.ui_single_channel_note)
                     : "";

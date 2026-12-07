@@ -15,6 +15,11 @@ public final class ApiConnectionService {
     public ApiConnectionService() {
         this(new OkHttpClient.Builder().callTimeout(40, TimeUnit.SECONDS).build());
     }
+    public ApiConnectionService(android.content.Context context) {
+        this(new OkHttpClient.Builder().callTimeout(40,TimeUnit.SECONDS).retryOnConnectionFailure(false)
+            .addInterceptor(new LlmUsageInterceptor(event ->
+                com.tuankiet.myapplication.data.DatabaseHelper.getInstance(context.getApplicationContext()).insertUsage(event))).build());
+    }
     ApiConnectionService(OkHttpClient client) { this.client = client; }
     public void cancel() { client.dispatcher().cancelAll(); }
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
@@ -38,6 +43,7 @@ public final class ApiConnectionService {
         maximum.addProperty("prompt", 0); maximum.addProperty("completion", 0); maximum.addProperty("request", 0);
         JsonObject routing = new JsonObject(); routing.add("max_price", maximum);
         body.add("provider", routing);
+        JsonObject accounting=new JsonObject();accounting.addProperty("include",true);body.add("usage",accounting);
     }
 
     private JsonObject execute(Request request) throws IOException {
@@ -146,9 +152,9 @@ public final class ApiConnectionService {
         try {
             JsonObject usage = response.getAsJsonObject(gemini ? "usageMetadata" : "usage");
             String countKey = gemini ? "totalTokenCount" : "total_tokens";
-            Integer count = usage != null && usage.has(countKey) ? usage.get(countKey).getAsInt() : null;
-            String cost = usage != null && usage.has("cost") ? usage.get("cost").getAsString() : null;
-            String used = response.has(gemini ? "modelVersion" : "model")
+            Integer count = usage != null && usage.has(countKey) && !usage.get(countKey).isJsonNull() ? usage.get(countKey).getAsInt() : null;
+            String cost = usage != null && usage.has("cost") && !usage.get("cost").isJsonNull() ? usage.get("cost").getAsString() : null;
+            String used = response.has(gemini ? "modelVersion" : "model") && !response.get(gemini ? "modelVersion" : "model").isJsonNull()
                     ? response.get(gemini ? "modelVersion" : "model").getAsString() : model;
             Usage record = new Usage(used, count, cost);
             onUsage.accept(record); // Preserve reported usage even if the JSON probe is not usable.

@@ -20,9 +20,24 @@ import java.util.Locale;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "social_ai.db";
-    private static final int DATABASE_VERSION = 9;
+    private static final int DATABASE_VERSION = 10;
 
     private static DatabaseHelper instance;
+
+    private static void createUsageTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS llm_usage (request_id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, " +
+            "provider TEXT NOT NULL, requested_model TEXT NOT NULL, actual_model TEXT NOT NULL, http_status INTEGER, " +
+            "outcome TEXT NOT NULL, input_tokens INTEGER, output_tokens INTEGER, total_tokens INTEGER, " +
+            "reported_cost TEXT, estimated_cost TEXT)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_llm_usage_time ON llm_usage(timestamp)");
+    }
+
+    private static void upgradeF789(SQLiteDatabase db) {
+        createUsageTable(db);
+        createPostMetricsTable(db);
+        addColumnIfMissing(db,"post_channel_metrics","reach","INTEGER");
+        addColumnIfMissing(db,"post_channel_metrics","followers","INTEGER");
+    }
 
     private static void createThreadsPublicationsTable(SQLiteDatabase db) {
         db.execSQL(
@@ -69,6 +84,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         // Changing identity invalidates metrics belonging to the previous remote post.
         ContentValues reset = new ContentValues();
         reset.putNull("likes"); reset.putNull("comments"); reset.putNull("shares"); reset.putNull("updated_at");
+        reset.putNull("reach"); reset.putNull("followers");
         reset.put("external_id", externalId.trim());
         db.update("post_channel_metrics", reset, "post_id = ? AND platform = ? AND external_id != ?",
                 new String[]{String.valueOf(postId), platform.name(), externalId.trim()});
@@ -115,7 +131,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public void saveChannelMetrics(ChannelPost post, int likes, int comments, int shares) {
+        saveChannelMetrics(post,likes,comments,shares,-1,-1);
+    }
+
+    public void saveChannelMetrics(ChannelPost post,int likes,int comments,int shares,int reach,int followers) {
         ContentValues values = new ContentValues();
+        if(reach>=0)values.put("reach",reach);else values.putNull("reach");
+        if(followers>=0)values.put("followers",followers);else values.putNull("followers");
         values.put("likes", likes); values.put("comments", comments);
         if (shares >= 0) values.put("shares", shares);
         values.put("updated_at", System.currentTimeMillis());
@@ -138,6 +160,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         public final int comments;
         public final int shares;
         public final boolean hasShares;
+        public int reach=-1, followers=-1;
+        public double engagementRate(){return followers>0?(likes+comments)*100.0/followers:-1;}
 
         public ChannelMetricSnapshot(SocialPlatform platform, int likes, int comments, int shares, boolean hasShares) {
             this.platform = platform;
@@ -151,7 +175,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public List<ChannelMetricSnapshot> getPostChannelMetrics(long postId) {
         List<ChannelMetricSnapshot> list = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT platform, likes, comments, shares FROM post_channel_metrics " +
+                "SELECT platform, likes, comments, shares, reach, followers FROM post_channel_metrics " +
                         "WHERE post_id = ? AND updated_at IS NOT NULL ORDER BY platform",
                 new String[]{String.valueOf(postId)})) {
             while (c.moveToNext()) {
@@ -161,7 +185,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                     int comments = c.isNull(2) ? 0 : c.getInt(2);
                     boolean hasShares = !c.isNull(3);
                     int shares = hasShares ? c.getInt(3) : 0;
-                    list.add(new ChannelMetricSnapshot(plat, likes, comments, shares, hasShares));
+                    ChannelMetricSnapshot metric=new ChannelMetricSnapshot(plat,likes,comments,shares,hasShares);
+                    metric.reach=c.isNull(4)?-1:c.getInt(4);metric.followers=c.isNull(5)?-1:c.getInt(5);
+                    list.add(metric);
                 } catch (Exception ignored) {}
             }
         }
@@ -276,6 +302,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         createThreadsPublicationsTable(db);
         createAnalyticsHistoryTable(db);
         createPostMetricsTable(db);
+        upgradeF789(db);
     }
 
     @Override
@@ -284,6 +311,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             int oldVersion,
             int newVersion
     ) {
+        if (oldVersion < 10) upgradeF789(db);
         if (oldVersion < 9) addColumnIfMissing(db, "posts", "image_options", "TEXT");
         if (oldVersion < 9) addColumnIfMissing(db, "posts", "image_search_page", "INTEGER DEFAULT 0");
         if (oldVersion < 2) {
@@ -356,6 +384,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public void onOpen(SQLiteDatabase db) {
         super.onOpen(db);
         if (!db.isReadOnly()) {
+            upgradeF789(db);
             addColumnIfMissing(db, "posts", "image_options", "TEXT");
             addColumnIfMissing(db, "posts", "image_search_page", "INTEGER DEFAULT 0");
         }
@@ -899,6 +928,53 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return empty;
     }
 
+    public boolean insertUsage(com.tuankiet.myapplication.model.LlmUsageEvent event) {
+        ContentValues values=new ContentValues();
+        values.put("request_id",event.id);values.put("timestamp",event.timestamp);
+        values.put("provider",event.provider);values.put("requested_model",event.requestedModel);
+        values.put("actual_model",event.actualModel);values.put("http_status",event.httpStatus);values.put("outcome",event.outcome);
+        if(event.inputTokens!=null)values.put("input_tokens",event.inputTokens);
+        if(event.outputTokens!=null)values.put("output_tokens",event.outputTokens);
+        if(event.totalTokens!=null)values.put("total_tokens",event.totalTokens);
+        if(event.reportedCost!=null)values.put("reported_cost",event.reportedCost.toPlainString());
+        java.math.BigDecimal estimate=com.tuankiet.myapplication.util.LlmPricing.estimate(event);
+        if(estimate!=null)values.put("estimated_cost",estimate.toPlainString());
+        return getWritableDatabase().insertWithOnConflict("llm_usage",null,values,SQLiteDatabase.CONFLICT_IGNORE)!=-1;
+    }
+
+    public static final class UsageSummary {
+        public long requests,tokens,unknownTokens,reportedRequests,estimatedRequests,unknownCosts;
+        public java.math.BigDecimal reportedCost=java.math.BigDecimal.ZERO,estimatedCost=java.math.BigDecimal.ZERO;
+    }
+    public UsageSummary getUsageSummary(long fromInclusive,long toExclusive) {
+        UsageSummary summary=new UsageSummary();
+        try(Cursor cursor=getReadableDatabase().rawQuery("SELECT total_tokens,reported_cost,estimated_cost FROM llm_usage " +
+                "WHERE timestamp>=? AND timestamp<?",new String[]{String.valueOf(fromInclusive),String.valueOf(toExclusive)})) {
+            while(cursor.moveToNext()) {
+                summary.requests++;
+                if(cursor.isNull(0))summary.unknownTokens++;else summary.tokens+=cursor.getLong(0);
+                if(!cursor.isNull(1)) {summary.reportedRequests++;summary.reportedCost=summary.reportedCost.add(new java.math.BigDecimal(cursor.getString(1)));}
+                else if(!cursor.isNull(2)) {summary.estimatedRequests++;summary.estimatedCost=summary.estimatedCost.add(new java.math.BigDecimal(cursor.getString(2)));}
+                else summary.unknownCosts++;
+            }
+        }
+        return summary;
+    }
+    public List<com.tuankiet.myapplication.model.LlmUsageEvent> getRecentUsage(int limit) {
+        List<com.tuankiet.myapplication.model.LlmUsageEvent> result=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT request_id,timestamp,provider,requested_model,actual_model,http_status,outcome," +
+                "input_tokens,output_tokens,total_tokens,reported_cost FROM llm_usage ORDER BY timestamp DESC LIMIT ?",
+                new String[]{String.valueOf(Math.max(1,Math.min(100,limit)))})) {
+            while(c.moveToNext()) {
+                com.tuankiet.myapplication.model.LlmUsageEvent e=new com.tuankiet.myapplication.model.LlmUsageEvent(c.getString(2),c.getString(3));
+                e.id=c.getString(0);e.timestamp=c.getLong(1);e.actualModel=c.getString(4);e.httpStatus=c.getInt(5);e.outcome=c.getString(6);
+                e.inputTokens=c.isNull(7)?null:c.getLong(7);e.outputTokens=c.isNull(8)?null:c.getLong(8);e.totalTokens=c.isNull(9)?null:c.getLong(9);
+                if(!c.isNull(10))e.reportedCost=new java.math.BigDecimal(c.getString(10));result.add(e);
+            }
+        }
+        return result;
+    }
+
     public long upsertDailyAnalyticsSnapshot(String platform, int reach, int likes, int comments, int shares, int followerCount) {
         String targetPlatform = platform != null ? platform : "ALL";
         Calendar cal = Calendar.getInstance();
@@ -927,6 +1003,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             }
         }
         if (existingId > 0) {
+            // A partial sync must not overwrite a measurement already observed today with "unknown".
+            if(reach<0)cv.remove("reach");if(likes<0)cv.remove("likes");if(comments<0)cv.remove("comments");
+            if(shares<0)cv.remove("shares");if(followerCount<0)cv.remove("follower_count");
             db.update("analytics_history", cv, "id = ?", new String[]{String.valueOf(existingId)});
             return existingId;
         }
@@ -950,33 +1029,63 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return getChannelHistory(false);
     }
 
+    public static long recentWeekStart(long now) {
+        Calendar day=Calendar.getInstance();day.setTimeInMillis(now);
+        day.set(Calendar.HOUR_OF_DAY,0);day.set(Calendar.MINUTE,0);day.set(Calendar.SECOND,0);day.set(Calendar.MILLISECOND,0);
+        day.add(Calendar.DAY_OF_MONTH,-6);return day.getTimeInMillis();
+    }
+
     private List<AnalyticsData.DayMetric> getChannelHistory(boolean followers) {
-        java.util.TreeMap<String, int[]> days = new java.util.TreeMap<>();
-        String value = followers ? "follower_count" : "likes + comments";
-        // Use the latest snapshot for each actual local calendar day and platform.
-        String sql = "SELECT date(timestamp / 1000, 'unixepoch', 'localtime') AS day, platform, " + value
-                + " FROM analytics_history WHERE id IN (SELECT MAX(id) FROM analytics_history "
-                + "WHERE platform IN ('FACEBOOK', 'THREADS') GROUP BY "
-                + "date(timestamp / 1000, 'unixepoch', 'localtime'), platform) ORDER BY timestamp";
-        try (Cursor cursor = getReadableDatabase().rawQuery(sql, null)) {
-            while (cursor.moveToNext()) {
-                String day = cursor.getString(0);
-                int[] values = days.get(day);
-                if (values == null) {
-                    values = new int[]{-1, -1};
-                    days.put(day, values);
-                }
-                values["FACEBOOK".equals(cursor.getString(1)) ? 0 : 1] = cursor.getInt(2);
+        long now=System.currentTimeMillis(),start=recentWeekStart(now);
+        java.text.SimpleDateFormat keyFormat=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US);
+        java.text.SimpleDateFormat labelFormat=new java.text.SimpleDateFormat("dd/MM",Locale.getDefault());
+        java.util.LinkedHashMap<String,int[]> days=new java.util.LinkedHashMap<>();
+        Calendar day=Calendar.getInstance();day.setTimeInMillis(start);
+        for(int i=0;i<7;i++){days.put(keyFormat.format(day.getTime()),new int[]{-1,-1});day.add(Calendar.DAY_OF_MONTH,1);}
+        String value=followers?"follower_count":"CASE WHEN likes<0 OR comments<0 THEN -1 ELSE likes+comments END";
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT timestamp,platform,"+value+" FROM analytics_history " +
+                "WHERE timestamp>=? AND timestamp<=? AND platform IN ('FACEBOOK','THREADS') ORDER BY timestamp,id",
+                new String[]{String.valueOf(start),String.valueOf(now)})) {
+            while(c.moveToNext()) {
+                int[] values=days.get(keyFormat.format(new java.util.Date(c.getLong(0))));
+                if(values!=null&&!c.isNull(2)&&c.getInt(2)>=0)values["FACEBOOK".equals(c.getString(1))?0:1]=c.getInt(2);
             }
         }
-        while (days.size() > 7) days.pollFirstEntry();
-        List<AnalyticsData.DayMetric> result = new ArrayList<>();
-        for (java.util.Map.Entry<String, int[]> entry : days.entrySet()) {
-            String date = entry.getKey();
-            result.add(new AnalyticsData.DayMetric(date.substring(8, 10) + "/" + date.substring(5, 7),
-                    entry.getValue()[0], entry.getValue()[1]));
+        List<AnalyticsData.DayMetric> result=new ArrayList<>();boolean any=false;
+        day.setTimeInMillis(start);
+        for(int[] values:days.values()) {
+            any|=values[0]>=0||values[1]>=0;
+            result.add(new AnalyticsData.DayMetric(labelFormat.format(day.getTime()),values[0],values[1]));day.add(Calendar.DAY_OF_MONTH,1);
         }
-        return result;
+        return any?result:new ArrayList<>();
+    }
+
+    /** Observed positive changes in cumulative counters in this calendar window; first samples are baselines. */
+    public int getObservedWeeklyEngagement() {
+        long start=recentWeekStart(System.currentTimeMillis());
+        java.util.Map<String,Integer> previous=new java.util.HashMap<>();
+        for(String platform:new String[]{"FACEBOOK","THREADS"}) {
+            try(Cursor c=getReadableDatabase().rawQuery("SELECT likes+comments FROM analytics_history WHERE platform=? " +
+                    "AND timestamp<? AND likes>=0 AND comments>=0 ORDER BY timestamp DESC,id DESC LIMIT 1",
+                    new String[]{platform,String.valueOf(start)})){if(c.moveToFirst())previous.put(platform,c.getInt(0));}
+        }
+        int growth=0,pairs=0;
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT platform,likes+comments FROM analytics_history WHERE timestamp>=? AND timestamp<=? " +
+                "AND platform IN ('FACEBOOK','THREADS') AND likes>=0 AND comments>=0 ORDER BY timestamp,id",
+                new String[]{String.valueOf(start),String.valueOf(System.currentTimeMillis())})) {
+            while(c.moveToNext()) {
+                String platform=c.getString(0);int value=c.getInt(1);Integer old=previous.put(platform,value);
+                if(old!=null){growth+=Math.max(0,value-old);pairs++;}
+            }
+        }
+        return pairs==0?-1:growth;
+    }
+
+    public int getLatestFollowerCount(SocialPlatform platform) {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT follower_count FROM analytics_history WHERE platform=? " +
+                "AND follower_count>=0 ORDER BY timestamp DESC,id DESC LIMIT 1",new String[]{platform.name()})) {
+            return c.moveToFirst()?c.getInt(0):-1;
+        }
     }
 
     public String getRealTopPerformingPost() {
@@ -984,7 +1093,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "JOIN posts p ON p.id = m.post_id WHERE m.updated_at IS NOT NULL " +
                 "GROUP BY p.id ORDER BY SUM(m.likes + m.comments) DESC LIMIT 1";
         try (Cursor c = getReadableDatabase().rawQuery(sql, null)) {
-            if (c.moveToFirst()) return c.getString(0) + " (" + c.getInt(1) + " likes, " + c.getInt(2) + " comments)";
+            if (c.moveToFirst()) return c.getString(0) + " (♥ " + c.getInt(1) + " · 💬 " + c.getInt(2) + ")";
         }
         return "Chưa có bài viết đủ dữ liệu tương tác";
     }

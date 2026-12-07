@@ -286,6 +286,9 @@ public class AIAgentOrchestrator {
         this.executorService = Executors.newFixedThreadPool(3);
         this.subAgentExecutor = Executors.newFixedThreadPool(4);
         this.httpClient = new OkHttpClient.Builder()
+                .addInterceptor(new com.tuankiet.myapplication.util.LlmUsageInterceptor(
+                    event -> DatabaseHelper.getInstance(this.context).insertUsage(event)))
+                .retryOnConnectionFailure(false)
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(45, TimeUnit.SECONDS)
                 .build();
@@ -583,36 +586,19 @@ public class AIAgentOrchestrator {
                 : PostReviewPolicy.trimToCodePointLimit(finalText, PostReviewPolicy.THREADS_CHAR_LIMIT);
     }
 
-    public static double estimateCostUsd(String model, int inputTokens, int outputTokens, int totalTokens) {
-        if (totalTokens <= 0 && inputTokens <= 0 && outputTokens <= 0) {
-            return 0.0;
-        }
-        String m = model != null ? model.toLowerCase(Locale.ROOT) : "";
-        double inRate;
-        double outRate;
-        if (m.contains("claude") || m.contains("sonnet")) {
-            inRate = 0.000003;    // $3.00 / 1M
-            outRate = 0.000015;   // $15.00 / 1M
-        } else if (m.contains("gpt-4o") && !m.contains("mini")) {
-            inRate = 0.0000025;   // $2.50 / 1M
-            outRate = 0.000010;   // $10.00 / 1M
-        } else if (m.contains("gpt-4o-mini")) {
-            inRate = 0.00000015;  // $0.15 / 1M
-            outRate = 0.00000060; // $0.60 / 1M
-        } else if (m.contains("deepseek")) {
-            inRate = 0.00000014;  // $0.14 / 1M
-            outRate = 0.00000028; // $0.28 / 1M
-        } else {
-            // Gemini Flash / Flash-Lite / default economical tier
-            inRate = 0.00000010;  // $0.10 / 1M
-            outRate = 0.00000040; // $0.40 / 1M
-        }
+    private static double estimateCostUsd(String provider,String model,int input,int output,int total) {
+        com.tuankiet.myapplication.model.LlmUsageEvent event=new com.tuankiet.myapplication.model.LlmUsageEvent(provider,model);
+        if(input>0||output>0){event.inputTokens=(long)Math.max(0,input);event.outputTokens=(long)Math.max(0,output);}
+        if(total>0)event.totalTokens=(long)total;
+        java.math.BigDecimal price=com.tuankiet.myapplication.util.LlmPricing.estimate(event);
+        return price==null?-1:price.doubleValue();
+    }
 
-        if (inputTokens > 0 || outputTokens > 0) {
-            return (Math.max(0, inputTokens) * inRate) + (Math.max(0, outputTokens) * outRate);
-        }
-        double blendedRate = (inRate + outRate) * 0.5;
-        return Math.max(0, totalTokens) * blendedRate;
+    /** Compatibility helper for existing Gemini callers; unknown/provider-ambiguous prices remain unavailable. */
+    public static double estimateCostUsd(String model,int input,int output,int total) {
+        if(input<=0&&output<=0&&total<=0)return 0;
+        String provider=model!=null&&(model.startsWith("gemini-")||model.startsWith("gemma-"))?LLMConfig.PROVIDER_GEMINI:"";
+        return estimateCostUsd(provider,model,input,output,total);
     }
 
     public void generatePost(String topic, String tone, boolean targetFb, boolean targetLi, AgentCallback callback) {
@@ -696,7 +682,7 @@ public class AIAgentOrchestrator {
                             outline = com.tuankiet.myapplication.util.ImageSearchKeywords.stripMarker(outline);
                             outlineTokens = outlineResp.totalTokens;
                             outlineModel = !outlineResp.modelUsed.isEmpty() ? outlineResp.modelUsed : configuredModel;
-                            outlineCost = estimateCostUsd(outlineModel, outlineResp.inputTokens, outlineResp.outputTokens, outlineTokens);
+                            outlineCost = estimateCostUsd(config.getProvider(),outlineModel, outlineResp.inputTokens, outlineResp.outputTokens, outlineTokens);
                         }
                     } catch (Exception ignored) {
                         // Fallback gracefully to structured local outline
@@ -820,21 +806,6 @@ public class AIAgentOrchestrator {
                         configuredModel
                 );
 
-                // Record real token usage in SecurePreferenceManager only when real API is used
-                if (useRealApi && prefManager != null) {
-                    int totalNewTokens = outlineTokens
-                            + (fbRes != null ? fbRes.totalTokens : 0)
-                            + (threadsRes != null ? threadsRes.totalTokens : 0)
-                            + (liRes != null ? liRes.totalTokens : 0);
-                    double totalNewCost = outlineCost
-                            + (fbRes != null ? fbRes.costUsd : 0.0)
-                            + (threadsRes != null ? threadsRes.costUsd : 0.0)
-                            + (liRes != null ? liRes.costUsd : 0.0);
-                    if (totalNewTokens > 0) {
-                        prefManager.addTokens(totalNewTokens, totalNewCost);
-                    }
-                }
-
                 // CHỐT CHẶN AN TOÀN (F4): Agent LUÔN đóng gói ở trạng thái DRAFT & userApproved = false
                 Post post = new Post();
                 post.setTopic(topic);
@@ -864,14 +835,14 @@ public class AIAgentOrchestrator {
 
             } catch (InterruptedException | CancellationException e) {
                 if (!isRunAborted(runId)) {
-                    dispatchMain(() -> callback.onError("Quá trình sinh bài viết đã bị hủy."));
+                    dispatchMain(() -> callback.onError(localizedError("Quá trình sinh bài viết đã bị hủy.")));
                 }
             } catch (Exception e) {
                 Throwable cause = e.getCause() != null ? e.getCause() : e;
                 if (cause instanceof CancellationException || cause instanceof InterruptedException || isRunAborted(runId)) {
                     return;
                 }
-                dispatchMain(() -> callback.onError("Lỗi AI Pipeline: " + cause.getMessage()));
+                dispatchMain(() -> callback.onError(localizedError("Lỗi AI Pipeline: " + cause.getMessage())));
             } finally {
                 pruneCompletedFutures();
             }
@@ -953,7 +924,7 @@ public class AIAgentOrchestrator {
             );
             long duration = Math.max(1L, System.currentTimeMillis() - startMs);
             String modelUsed = !response.modelUsed.isEmpty() ? response.modelUsed : input.config.getPostGenerationModel();
-            double cost = estimateCostUsd(modelUsed, response.inputTokens, response.outputTokens, response.totalTokens);
+            double cost = estimateCostUsd(input.config.getProvider(),modelUsed, response.inputTokens, response.outputTokens, response.totalTokens);
             return new ChannelGenerationResult(
                     input.platform,
                     response.text,
@@ -1061,7 +1032,7 @@ public class AIAgentOrchestrator {
     public void retryChannel(Post currentPost, int platformIndex, AgentCallback callback) {
         if (callback == null) return;
         if (currentPost == null) {
-            dispatchMain(() -> callback.onError("Không tìm thấy dữ liệu bài viết để chạy lại."));
+            dispatchMain(() -> callback.onError(localizedError("Không tìm thấy dữ liệu bài viết để chạy lại.")));
             return;
         }
         isCancelled = false;
@@ -1128,9 +1099,6 @@ public class AIAgentOrchestrator {
 
                 logChannelResult(res, "Retry " + targetPlatform.getShortName() + " Sub-agent", agentName);
 
-                if (useRealApi && prefManager != null && res.totalTokens > 0) {
-                    prefManager.addTokens(res.totalTokens, res.costUsd);
-                }
 
                 currentPost.setStatus(Post.STATUS_DRAFT);
                 currentPost.setUserApproved(false);
@@ -1141,7 +1109,7 @@ public class AIAgentOrchestrator {
                 // Cancelled cleanly
             } catch (Exception e) {
                 if (!isRunAborted(runId)) {
-                    dispatchMain(() -> callback.onError("Không thể chạy lại: " + e.getMessage()));
+                    dispatchMain(() -> callback.onError(localizedError("Không thể chạy lại: " + e.getMessage())));
                 }
             } finally {
                 pruneCompletedFutures();
@@ -1165,7 +1133,7 @@ public class AIAgentOrchestrator {
         if (callback == null) return;
         String safeFull = fullText != null ? fullText.trim() : "";
         if (safeFull.isEmpty()) {
-            mainHandler.post(() -> callback.onError("Nội dung đang trống, vui lòng nhập nội dung trước khi yêu cầu AI viết lại!"));
+            mainHandler.post(() -> callback.onError(localizedError("Nội dung đang trống, vui lòng nhập nội dung trước khi yêu cầu AI viết lại!")));
             return;
         }
 
@@ -1185,9 +1153,9 @@ public class AIAgentOrchestrator {
 
                 if (!isDemo) {
                     if (apiKey.isEmpty()) {
-                        mainHandler.post(() -> callback.onError(
+                        mainHandler.post(() -> callback.onError(localizedError(
                                 "Chưa cấu hình API Key LLM! Vui lòng vào Cài đặt để nhập API Key (" + config.getProvider() + ") hoặc bật Chế độ Demo."
-                        ));
+                        )));
                         return;
                     }
 
@@ -1201,13 +1169,13 @@ public class AIAgentOrchestrator {
                             response.text, targetPlatform, instructionType
                     );
                     if (rewritten.isEmpty()) {
-                        mainHandler.post(() -> callback.onError("LLM không trả về nội dung hợp lệ. Vui lòng thử lại!"));
+                        mainHandler.post(() -> callback.onError(localizedError("LLM không trả về nội dung hợp lệ. Vui lòng thử lại!")));
                         return;
                     }
 
                     int tokens = Math.max(0, response.totalTokens);
                     String usedModel = !response.modelUsed.isEmpty() ? response.modelUsed : config.getPostGenerationModel();
-                    double cost = estimateCostUsd(usedModel, response.inputTokens, response.outputTokens, tokens);
+                    double cost = estimateCostUsd(config.getProvider(),usedModel, response.inputTokens, response.outputTokens, tokens);
                     long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
                     logStepWithDuration(
                             "AI Rewrite: " + actionLabel,
@@ -1219,9 +1187,6 @@ public class AIAgentOrchestrator {
                             durationMs,
                             usedModel
                     );
-                    if (tokens > 0) {
-                        prefManager.addTokens(tokens, cost);
-                    }
 
                     final String finalOutput = rewritten;
                     final String provider = config.getProvider();
@@ -1250,11 +1215,11 @@ public class AIAgentOrchestrator {
                 );
 
                 final String finalDemo = demoResult;
-                mainHandler.post(() -> callback.onSuccessWithMeta(finalDemo, false, "Chế độ Demo"));
+                mainHandler.post(() -> callback.onSuccessWithMeta(finalDemo, false, "Demo"));
             } catch (Exception e) {
-                mainHandler.post(() -> callback.onError(
+                mainHandler.post(() -> callback.onError(localizedError(
                         "Lỗi gọi AI viết lại (" + actionLabel + "): " + e.getMessage()
-                ));
+                )));
             }
         });
     }
@@ -1270,7 +1235,7 @@ public class AIAgentOrchestrator {
         if (callback == null) return;
         final String safeFull = fullText != null ? fullText.trim() : "";
         if (safeFull.isEmpty()) {
-            mainHandler.post(() -> callback.onError("Nội dung đang trống, vui lòng nhập nội dung trước khi tạo gợi ý Hook!"));
+            mainHandler.post(() -> callback.onError(localizedError("Nội dung đang trống, vui lòng nhập nội dung trước khi tạo gợi ý Hook!")));
             return;
         }
 
@@ -1285,9 +1250,9 @@ public class AIAgentOrchestrator {
 
                 if (!isDemo) {
                     if (apiKey.isEmpty()) {
-                        mainHandler.post(() -> callback.onError(
+                        mainHandler.post(() -> callback.onError(localizedError(
                                 "Chưa cấu hình API Key LLM! Vui lòng vào Cài đặt để nhập API Key (" + config.getProvider() + ") hoặc bật Chế độ Demo."
-                        ));
+                        )));
                         return;
                     }
 
@@ -1302,7 +1267,7 @@ public class AIAgentOrchestrator {
 
                     int tokens = Math.max(0, response.totalTokens);
                     String usedModel = !response.modelUsed.isEmpty() ? response.modelUsed : config.getPostGenerationModel();
-                    double cost = estimateCostUsd(usedModel, response.inputTokens, response.outputTokens, tokens);
+                    double cost = estimateCostUsd(config.getProvider(),usedModel, response.inputTokens, response.outputTokens, tokens);
                     long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
                     logStepWithDuration(
                             "AI Hook Generator (3 Styles)",
@@ -1314,9 +1279,6 @@ public class AIAgentOrchestrator {
                             durationMs,
                             usedModel
                     );
-                    if (tokens > 0) {
-                        prefManager.addTokens(tokens, cost);
-                    }
 
                     final String provider = config.getProvider();
                     mainHandler.post(() -> callback.onSuccess(parsedOptions, true, provider));
@@ -1337,9 +1299,9 @@ public class AIAgentOrchestrator {
                         durationMs,
                         "demo-mock-engine"
                 );
-                mainHandler.post(() -> callback.onSuccess(demoOptions, false, "Chế độ Demo"));
+                mainHandler.post(() -> callback.onSuccess(demoOptions, false, "Demo"));
             } catch (Exception e) {
-                mainHandler.post(() -> callback.onError("Lỗi gọi AI tạo 3 phương án Hook: " + e.getMessage()));
+                mainHandler.post(() -> callback.onError(localizedError("Lỗi gọi AI tạo 3 phương án Hook: " + e.getMessage())));
             }
         });
     }
@@ -1367,7 +1329,7 @@ public class AIAgentOrchestrator {
                 );
                 mainHandler.post(() -> callback.onSuccess(result));
             } catch (Exception e) {
-                mainHandler.post(() -> callback.onError("Không thể sinh lại ảnh minh họa: " + e.getMessage()));
+                mainHandler.post(() -> callback.onError(localizedError("Không thể sinh lại ảnh minh họa: " + e.getMessage())));
             }
         });
         activeFutures.removeIf(Future::isDone);
@@ -1430,10 +1392,9 @@ public class AIAgentOrchestrator {
         try {
             LlmResponse response=callLlmApiWithMeta(config,formatImageTranslationPrompt(topic),
                     "You translate user-provided text literally. Return only the requested marker.",config.getImagePromptModel());
-            double cost=estimateCostUsd(config.getImagePromptModel(),response.inputTokens,response.outputTokens,response.totalTokens);
-            if(response.totalTokens>0)SecurePreferenceManager.getInstance(context).addTokens(response.totalTokens,cost);
+            double cost=estimateCostUsd(config.getProvider(),response.modelUsed,response.inputTokens,response.outputTokens,response.totalTokens);
             logStepWithDuration("Image Query Translation","Image text model",formatImageTranslationPrompt(topic),
-                    response.text,response.totalTokens,cost,Math.max(1,System.currentTimeMillis()-started),config.getImagePromptModel());
+                    response.text,response.totalTokens,cost,Math.max(1,System.currentTimeMillis()-started),response.modelUsed);
             return com.tuankiet.myapplication.util.ImageSearchKeywords.fromOutline(response.text,topic);
         } catch(IOException|RuntimeException e) {
             if(Thread.currentThread().isInterrupted())throw new InterruptedException();
@@ -1623,7 +1584,7 @@ public class AIAgentOrchestrator {
                 );
                 int tokens = Math.max(0, response.totalTokens);
                 String modelUsed = !response.modelUsed.isEmpty() ? response.modelUsed : config.getCommentClassificationModel();
-                double cost = estimateCostUsd(modelUsed, response.inputTokens, response.outputTokens, tokens);
+                double cost = estimateCostUsd(config.getProvider(),modelUsed, response.inputTokens, response.outputTokens, tokens);
                 CommentSafetyPolicy.CommentAnalysis parsed = CommentSafetyPolicy.parseLlmAnalysisJson(
                         response.text, platform, safeTitle, clippedContext, authorName, commentText
                 );
@@ -1639,9 +1600,6 @@ public class AIAgentOrchestrator {
                         Math.max(1L, System.currentTimeMillis() - startMs),
                         modelUsed
                 );
-                if (tokens > 0) {
-                    prefManager.addTokens(tokens, cost);
-                }
                 return parsed;
             }
         } catch (Exception ex) {
@@ -1703,11 +1661,11 @@ public class AIAgentOrchestrator {
             try {
                 LLMConfig config = SecurePreferenceManager.getInstance(context).getConfig(provider);
                 config.setApiKey(apiKey.trim());
-                new com.tuankiet.myapplication.util.ApiConnectionService().validate(config);
-                mainHandler.post(() -> callback.onSuccess("Connection verified"));
+                new com.tuankiet.myapplication.util.ApiConnectionService(context).validate(config);
+                mainHandler.post(() -> callback.onSuccess(context.getString(com.tuankiet.myapplication.R.string.api_key_checked)));
             } catch (Exception e) {
                 // Never expose provider response bodies or credentials through error messages.
-                mainHandler.post(() -> callback.onError("Connection failed; check provider, key, model and quota"));
+                mainHandler.post(() -> callback.onError(localizedError("Connection failed; check provider, key, model and quota")));
             }
         });
     }
@@ -2196,13 +2154,29 @@ public class AIAgentOrchestrator {
         }
     }
 
+    private String localizedError(String detail) {
+        if(context==null)return detail;
+        int key=detail!=null&&detail.contains("trống")?com.tuankiet.myapplication.R.string.ai_empty_content:
+            detail!=null&&detail.contains("hủy")?com.tuankiet.myapplication.R.string.ai_cancelled:
+            com.tuankiet.myapplication.R.string.ai_request_error;
+        return context.getString(key);
+    }
+
     private void notifyStep(AgentCallback callback, int stepIndex, String title, String agent) {
         notifyStep(callback, stepIndex, 6, title, agent);
     }
 
     private void notifyStep(AgentCallback callback, int stepIndex, int totalSteps, String title, String agent) {
+        String translated=title;
+        if(context!=null) {
+            final int[] titles={com.tuankiet.myapplication.R.string.ai_step_brief,com.tuankiet.myapplication.R.string.ai_step_outline,
+                com.tuankiet.myapplication.R.string.ai_step_writing,com.tuankiet.myapplication.R.string.ai_step_written,
+                com.tuankiet.myapplication.R.string.ai_step_images,com.tuankiet.myapplication.R.string.ai_step_packaging};
+            if(stepIndex>=1&&stepIndex<=titles.length)translated=context.getString(titles[stepIndex-1]);
+        }
+        final String displayTitle=translated;
         if (callback == null) return;
-        dispatchMain(() -> callback.onStepChanged(stepIndex, totalSteps, title, agent));
+        dispatchMain(() -> callback.onStepChanged(stepIndex, totalSteps, displayTitle, agent));
     }
 
     public void regenerateImage(Context ctx, String topic, String platform, int styleIndex, ImageCallback callback) {
@@ -2217,10 +2191,10 @@ public class AIAgentOrchestrator {
                 if (newUri != null && !newUri.isEmpty()) {
                     mainHandler.post(() -> callback.onSuccess(newUri));
                 } else {
-                    mainHandler.post(() -> callback.onError("Không thể tạo ảnh minh họa mới."));
+                    mainHandler.post(() -> callback.onError(localizedError("Không thể tạo ảnh minh họa mới.")));
                 }
             } catch (Exception e) {
-                mainHandler.post(() -> callback.onError("Lỗi sinh ảnh: " + e.getMessage()));
+                mainHandler.post(() -> callback.onError(localizedError("Lỗi sinh ảnh: " + e.getMessage())));
             }
         });
     }

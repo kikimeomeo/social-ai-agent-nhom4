@@ -66,7 +66,7 @@
 
     <!-- Analytics Screen -->
     <string name="analytics_title">Thống Kê Tăng Trưởng</string>
-    <string name="analytics_subtitle">Hiệu suất và đề xuất tuần từ AI</string>
+    <string name="analytics_subtitle">Hiệu suất từ dữ liệu đã đồng bộ</string>
     <string name="total_reach">Tổng số lượt xem (Reach)</string>
     <string name="total_likes">Tổng lượt thích</string>
     <string name="total_comments">Tổng bình luận</string>
@@ -212,7 +212,7 @@
     <string name="ui_preview">Xem trước</string>
     <string name="ui_share_or_publish">Chia sẻ / API thật</string>
     <string name="ui_hello">Xin chào,</string>
-    <string name="ui_this_week_s_engagement">TƯƠNG TÁC TUẦN NÀY</string>
+    <string name="ui_this_week_s_engagement">TĂNG TƯƠNG TÁC (7 NGÀY)</string>
     <string name="ui_this_week">↑ Tuần này</string>
     <string name="ui_interactions">"lượt tương tác • "</string>
     <string name="ui_posts">bài viết</string>
@@ -616,4 +616,41 @@
     <string name="api_image_task_hint">Dịch nguyên văn nội dung sang tiếng Anh khi tìm ảnh cần dự phòng. Không tạo ảnh AI.</string>
     <string name="web_image_credit">Tác giả: %1$s · Giấy phép: %2$s</string>
     <string name="web_image_unknown_creator">Nguồn chưa cung cấp</string>
+    <string name="usage_summary">API đã ghi nhận: %1$d token / %2$d lượt gọi\nChưa có token: %3$d lượt\nPhí API báo: $%4$s (%5$d lượt)\nƯớc tính nếu tính phí: $%6$s (%7$d lượt)\nChưa có số phí: %8$d lượt</string>
+    <string name="usage_note">Thống kê từ bản cập nhật này, gồm lượt kiểm tra kết nối, thử lại và bị ngắt. Chưa có usage không có nghĩa là 0 token. Ước tính theo giá văn bản công bố ngày 07/12/2026, chưa trừ free tier/cache; không phải hóa đơn.</string>
+    <string name="usage_legacy">Trước cập nhật: %1$d token, $%2$.4f (ước tính cũ; không gộp vào số mới).</string>
+    <string name="usage_request">%1$s · %2$s · %3$s\n%4$s token (vào %5$s / ra %6$s) · phí API %7$s · HTTP %8$s</string>
+    <string name="usage_unknown">chưa có số liệu</string>
+    <string name="usage_empty">Chưa có lượt gọi API được ghi nhận.</string>
+    <string name="usage_recent">Các lượt gọi gần đây</string>
+    <string name="analytics_growth">Tăng tương tác ghi nhận trong 7 ngày: +%1$d</string>
+    <string name="analytics_growth_unknown">Tăng tương tác 7 ngày: cần thêm một lần đo để so sánh</string>
+    <string name="analytics_er_formula">Số liệu từ bài đã đăng trong ứng dụng. ER = (like + bình luận) / follower gần nhất × 100. Tăng trưởng tính từ chênh lệch các lần đồng bộ trong 7 ngày lịch; dữ liệu thiếu không tính là 0.</string>
+    <string name="analytics_er">ER: %1$.2f%% · %2$d follower gần nhất</string>
+    <string name="analytics_er_unknown">ER: chưa có số follower hợp lệ</string>
+    <string name="analytics_post_er"> · ER %1$.2f%%</string>
+    <string name="analytics_post_er_unknown"> · ER —</string>
+    <string name="analytics_views"> · %1$d lượt xem</string>
+    <string name="usage_reset_legacy">Xóa số liệu ước tính cũ</string>
+    <string name="usage_legacy_reset">Đã xóa số liệu cũ. Nhật ký usage mới được giữ nguyên.</string>
+    <string name="ai_empty_content">Nội dung đang trống. Hãy nhập nội dung trước khi dùng AI.</string>
+    <string name="ai_cancelled">Đã hủy yêu cầu AI.</string>
+    <string name="ai_request_error">Yêu cầu AI chưa hoàn tất. Kiểm tra kết nối, model và quota trong Cài đặt; usage đã nhận vẫn được ghi lại.</string>
+    <string name="ai_step_brief">Đang lập brief…</string>
+    <string name="ai_step_outline">Đang xây dựng dàn ý…</string>
+    <string name="ai_step_writing">Đang viết nội dung theo từng kênh…</string>
+    <string name="ai_step_written">Đã hoàn thành bản nháp…</string>
+    <string name="ai_step_images">Đang tìm và tải ảnh minh họa…</string>
+    <string name="ai_step_packaging">Đang kiểm tra nội dung và đóng gói…</string>
+    <string name="comment_offline">Đang ngoại tuyến — hiển thị bình luận đã lưu cục bộ.</string>
+    <string name="comment_sync_summary">Đã đồng bộ %1$d bình luận · tự trả lời %2$d · cần duyệt %3$d</string>
+    <string name="notification_description">Bình luận mới và tiến trình xuất bản SocialAI</string>
+    <string name="notification_user">Người dùng</string>
+    <string name="notification_comment">💬 Bình luận mới từ %1$s (%2$s)</string>
+    <string name="notification_replied">🤖 Đã phản hồi %1$s (%2$s)</string>
+    <string name="notification_safety">🛡️ Cần duyệt bình luận của %1$s (%2$s)</string>
+    <string name="usage_log_metrics">%1$d token · ước tính USD %2$s · %3$d ms</string>
+    <string name="usage_log_note">Ước tính giá công bố: USD %1$s. Xem số API báo theo từng request trong Cài đặt.</string>
+    <string name="social_connection_updated">Đã cập nhật trạng thái kết nối.</string>
+    <string name="social_connection_error">Chưa kết nối được. Kiểm tra token, thời hạn và quyền truy cập của kênh.</string>
 </resources>

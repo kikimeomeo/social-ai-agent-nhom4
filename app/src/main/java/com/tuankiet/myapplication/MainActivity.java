@@ -71,6 +71,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Đăng ký đồng bộ bình luận ngầm định kỳ bằng WorkManager (CommentSyncWorker)
         com.tuankiet.myapplication.worker.CommentSyncWorker.schedulePeriodicSync(this);
+        com.tuankiet.myapplication.worker.AnalyticsSyncWorker.schedule(this);
 
         // Khởi động bộ quét bình luận khi app đang mở kết hợp cơ chế tự động trả lời có kiểm soát
         com.tuankiet.myapplication.util.RealSocialPublisher.startAutoCommentScanner(this);
@@ -91,7 +92,7 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onError(String errorMessage) {
-                Toast.makeText(MainActivity.this, errorMessage, Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, getString(R.string.social_connection_error), Toast.LENGTH_LONG).show();
                 if (homeFragment.isAdded()) homeFragment.loadData();
                 if (settingsFragment.isAdded()) settingsFragment.loadSettings();
             }
@@ -165,7 +166,7 @@ public class MainActivity extends AppCompatActivity {
 
                 @Override
                 public void onError(String errorMessage) {
-                    Toast.makeText(MainActivity.this, errorMessage, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, getString(R.string.social_connection_error), Toast.LENGTH_SHORT).show();
                 }
             });
         }

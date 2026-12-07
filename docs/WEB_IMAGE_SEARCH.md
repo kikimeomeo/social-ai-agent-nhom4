@@ -19,7 +19,7 @@ Search extraction depends on the provider DOM and may break after website change
 
 ## Draft persistence
 
-Database version 9 adds `image_options` JSON and `image_search_page`. INSERT, UPDATE and reads preserve all three choices, their sources and local files. The selected attachment remains in `image_url`; older drafts are retained by an additive migration. Opening an existing v9 test database also repairs either missing image column without changing the DB version or dropping drafts. Cursor reads tolerate legacy projections without these optional columns. Preview copies and callbacks preserve the options. Posting continues to use the selected `image_url`; selecting an image never posts anything.
+Database version 9 added `image_options` JSON and `image_search_page`; version 10 adds the request-usage ledger and analytics denominators while retaining these image fields. INSERT, UPDATE and reads preserve all three choices, their sources and local files. The selected attachment remains in `image_url`; older drafts are retained by an additive migration. Opening an existing v9 test database also repairs either missing image column without changing the DB version or dropping drafts. Cursor reads tolerate legacy projections without these optional columns. Preview copies and callbacks preserve the options. Posting continues to use the selected `image_url`; selecting an image never posts anything.
 
 Unreferenced files older than seven days are removed on subsequent searches. Files referenced by saved posts (including alternative choices) are retained. No API credentials are included in search requests.
 

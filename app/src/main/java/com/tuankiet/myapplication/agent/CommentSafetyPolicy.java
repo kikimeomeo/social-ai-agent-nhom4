@@ -250,6 +250,15 @@ public final class CommentSafetyPolicy {
                 || CommentItem.CATEGORY_SPAM.equalsIgnoreCase(cat);
     }
 
+    public static String getSafetyBannerSummary(android.content.Context context,CommentItem item) {
+        if(item==null)return "";
+        int key=CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(item.getCategory())?com.tuankiet.myapplication.R.string.ui_safety_banner_negative:
+            CommentItem.CATEGORY_SPAM.equalsIgnoreCase(item.getCategory())?com.tuankiet.myapplication.R.string.ui_safety_banner_spam:
+            item.hasPersonalInfo()||containsPersonalInfo(item.getContent())?com.tuankiet.myapplication.R.string.ui_safety_banner_pii:
+            com.tuankiet.myapplication.R.string.ui_safety_banner_low_conf;
+        return shouldShowSafetyAlert(item)?context.getString(key):"";
+    }
+
     public static String getSafetyBannerSummary(CommentItem item) {
         if (item == null) return "";
         if (CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(item.getCategory())) {

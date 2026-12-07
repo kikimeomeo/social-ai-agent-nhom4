@@ -265,7 +265,7 @@ public class HomeFragment extends Fragment {
         // KPIs
         AnalyticsData analytics = repository.getAnalyticsData();
         binding.tvTotalPostsCount.setText(String.valueOf(analytics.getTotalPostsCreated()));
-        binding.tvWeeklyEngagement.setText(String.format(Locale.US, "%,d", analytics.getWeeklyEngagement()));
+        binding.tvWeeklyEngagement.setText(analytics.getWeeklyEngagement()<0?"—":String.format(Locale.US, "%,d", analytics.getWeeklyEngagement()));
         binding.tvPendingComments.setText(String.valueOf(analytics.getPendingComments()));
         binding.tvHeroWeekBadge.setVisibility(analytics.getWeeklyEngagement() > 0 ? View.VISIBLE : View.GONE);
 

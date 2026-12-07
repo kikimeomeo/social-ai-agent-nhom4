@@ -64,6 +64,7 @@ public class ApiProviderTest {
         assertEquals(0, cap.get("prompt").getAsInt());
         assertEquals(0, cap.get("completion").getAsInt());
         assertEquals(0, cap.get("request").getAsInt());
+        assertTrue(body.getAsJsonObject("usage").get("include").getAsBoolean());
     }
     private boolean free(String price, String output) {
         return ApiConnectionService.freeTextModel(JsonParser.parseString("{\"pricing\":" + price

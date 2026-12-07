@@ -78,11 +78,37 @@ public class SettingsFragment extends Fragment {
         updateTokenMetrics(config);
     }
 
+    void refreshUsage() {
+        if(binding!=null&&prefManager!=null)updateTokenMetrics(prefManager.getConfig());
+    }
+
+    private String usageText(com.tuankiet.myapplication.data.DatabaseHelper.UsageSummary usage) {
+        return getString(R.string.usage_summary,usage.tokens,usage.requests,usage.unknownTokens,
+                usage.reportedCost.toPlainString(),usage.reportedRequests,
+                usage.estimatedCost.toPlainString(),usage.estimatedRequests,usage.unknownCosts);
+    }
+
     private void updateTokenMetrics(LLMConfig config) {
-        binding.tvTotalTokens.setText(String.format(Locale.US, "%,d tokens", config.getTotalTokensUsed()));
-        binding.tvTotalCost.setText(String.format(Locale.US, "$%.4f USD", config.getTotalCostUsd()));
-        binding.tvTodayTokens.setText(String.format(Locale.US, "%,d tokens ($%.4f)", prefManager.getTodayTokens(), prefManager.getTodayCost()));
-        binding.tvMonthTokens.setText(String.format(Locale.US, "%,d tokens ($%.4f)", prefManager.getThisMonthTokens(), prefManager.getThisMonthCost()));
+        com.tuankiet.myapplication.data.DatabaseHelper db=com.tuankiet.myapplication.data.DatabaseHelper.getInstance(requireContext());
+        java.util.Calendar day=java.util.Calendar.getInstance();
+        day.set(java.util.Calendar.HOUR_OF_DAY,0);day.set(java.util.Calendar.MINUTE,0);
+        day.set(java.util.Calendar.SECOND,0);day.set(java.util.Calendar.MILLISECOND,0);
+        java.util.Calendar month=(java.util.Calendar)day.clone();month.set(java.util.Calendar.DAY_OF_MONTH,1);
+        long until=System.currentTimeMillis()+1;
+        binding.tvTodayTokens.setText(usageText(db.getUsageSummary(day.getTimeInMillis(),until)));
+        binding.tvMonthTokens.setText(usageText(db.getUsageSummary(month.getTimeInMillis(),until)));
+        binding.tvTotalTokens.setText(usageText(db.getUsageSummary(0,until)));
+        binding.tvTotalCost.setText(getString(R.string.usage_legacy,config.getTotalTokensUsed(),config.getTotalCostUsd()));
+        StringBuilder recent=new StringBuilder();
+        for(com.tuankiet.myapplication.model.LlmUsageEvent event:db.getRecentUsage(8)) {
+            if(recent.length()>0)recent.append("\n\n");
+            String time=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new java.util.Date(event.timestamp));
+            recent.append(getString(R.string.usage_request,time,event.provider,event.actualModel,
+                event.totalTokens==null?getString(R.string.usage_unknown):event.totalTokens.toString(),
+                event.inputTokens==null?"—":event.inputTokens.toString(),event.outputTokens==null?"—":event.outputTokens.toString(),
+                event.reportedCost==null?getString(R.string.usage_unknown):"$"+event.reportedCost.toPlainString(),event.httpStatus==0?"—":String.valueOf(event.httpStatus)));
+        }
+        binding.tvRecentUsage.setText(recent.length()==0?getString(R.string.usage_empty):recent.toString());
     }
 
     private void setupListeners() {
@@ -111,7 +137,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -119,7 +145,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), errorMessage, Toast.LENGTH_LONG).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_LONG).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -132,7 +158,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -140,7 +166,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), errorMessage, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -181,7 +207,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -189,7 +215,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), errorMessage, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -202,7 +228,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), message, Toast.LENGTH_LONG).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_LONG).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -210,7 +236,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), errorMessage, Toast.LENGTH_LONG).show();
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_LONG).show();
                         refreshAccountDisplay();
                     }
                 }
@@ -239,7 +265,7 @@ public class SettingsFragment extends Fragment {
             prefManager.resetTokenStats();
             LLMConfig updated = prefManager.getConfig();
             updateTokenMetrics(updated);
-            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_token_statistics_reset_to_zero), Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.usage_legacy_reset), Toast.LENGTH_SHORT).show();
         });
     }
 

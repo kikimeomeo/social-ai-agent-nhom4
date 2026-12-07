@@ -27,7 +27,7 @@ Probes request JSON in the prompt without requiring optional structured-output p
 
 Keys use AES-GCM with Android Keystore. Encryption must finish before preferences are changed; an encryption failure aborts the save. New ciphertext uses an `AES2:` marker. Existing AES/XOR configurations can be read for migration but must be rechecked before activation. Secret preferences are excluded from cloud backup and device transfer.
 
-Connection checks are bound to the exact provider, key, and three model selections. Validation requests have their own usage records; they do not get added as fabricated zero-cost calls to the legacy token/cost totals. The detailed request ledger and provider-cost reconciliation are separate follow-up work. The settings panel explicitly labels the existing calculated cost totals as legacy estimates.
+Connection checks are bound to the exact provider, key, and three model selections. Each production LLM HTTP attempt is now recorded independently in the local usage ledger, including connection probes, retries and interrupted streams. GET authentication/model-list requests do not create token records. Day/month/all-time totals sum API-reported tokens; missing usage remains unknown rather than zero. API-reported costs and published-price estimates are displayed separately, with request coverage. Historic preference counters are retained as legacy estimates and excluded from new totals. See [F789_ACCEPTANCE.md](F789_ACCEPTANCE.md) for accounting rules, price sources and acceptance results.
 
 See [MODEL_CATALOG.md](MODEL_CATALOG.md) for the model audit and recommended choices.
 
