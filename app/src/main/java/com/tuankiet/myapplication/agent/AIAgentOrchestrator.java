@@ -344,6 +344,36 @@ public class AIAgentOrchestrator {
         } catch (Exception ignored) {}
     }
 
+    public void shutdown() {
+        cancel();
+        try {
+            if (executorService != null) {
+                executorService.shutdownNow();
+            }
+        } catch (Exception ignored) {}
+        try {
+            if (subAgentExecutor != null) {
+                subAgentExecutor.shutdownNow();
+            }
+        } catch (Exception ignored) {}
+        try {
+            if (httpClient != null) {
+                if (httpClient.dispatcher() != null) {
+                    httpClient.dispatcher().executorService().shutdown();
+                }
+                if (httpClient.connectionPool() != null) {
+                    httpClient.connectionPool().evictAll();
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public boolean isShutdown() {
+        boolean mainDown = executorService == null || executorService.isShutdown();
+        boolean subDown = subAgentExecutor == null || subAgentExecutor.isShutdown();
+        return mainDown && subDown;
+    }
+
     boolean isPipelineCancelled() {
         return isCancelled || cancelled.get();
     }
@@ -459,20 +489,37 @@ public class AIAgentOrchestrator {
     /**
      * Xây dựng khung dàn ý động bám sát mục tiêu, độc giả và kênh đích (thay cho text cứng).
      */
+    static boolean isEnglishLanguage(String language) {
+        return language != null && language.toLowerCase(Locale.ROOT).contains("english");
+    }
+
+    static boolean isHumorousTone(String tone) {
+        if (tone == null) return false;
+        String lower = tone.toLowerCase(Locale.ROOT);
+        return lower.contains("hài hước") || lower.contains("humorous") || lower.contains("funny");
+    }
+
+    static boolean isFriendlyTone(String tone) {
+        if (tone == null) return false;
+        String lower = tone.toLowerCase(Locale.ROOT);
+        return lower.contains("thân thiện") || lower.contains("friendly");
+    }
+
     public static String buildStructuredOutline(String topic, String goal, String targetAudience,
                                                 String tone, String language,
                                                 boolean targetFb, boolean targetThreads) {
         String cleanTopic = (topic != null && !topic.trim().isEmpty()) ? topic.trim() : "Chủ đề trọng tâm";
         String cleanGoal = (goal != null && !goal.trim().isEmpty()) ? goal.trim() : "Tăng tương tác";
         String cleanAudience = (targetAudience != null && !targetAudience.trim().isEmpty()) ? targetAudience.trim() : "Độc giả mục tiêu";
-        boolean isEn = "English".equalsIgnoreCase(language);
+        boolean isEn = isEnglishLanguage(language);
 
         String ctaFocus;
-        if (cleanGoal.toLowerCase(Locale.ROOT).contains("bán hàng") || cleanGoal.toLowerCase(Locale.ROOT).contains("cta")) {
+        String lowerGoal = cleanGoal.toLowerCase(Locale.ROOT);
+        if (lowerGoal.contains("bán hàng") || lowerGoal.contains("sales") || lowerGoal.contains("cta")) {
             ctaFocus = isEn
                     ? "Value proof + clear action trigger for " + cleanAudience
                     : "Chứng minh giá trị thực tế + lời kêu gọi hành động rõ ràng cho " + cleanAudience;
-        } else if (cleanGoal.toLowerCase(Locale.ROOT).contains("kiến thức")) {
+        } else if (lowerGoal.contains("kiến thức") || lowerGoal.contains("knowledge")) {
             ctaFocus = isEn
                     ? "Step-by-step actionable takeaways + save/bookmark prompt"
                     : "Checklist/bài học rút ra từng bước dễ áp dụng + gợi ý lưu bài";
@@ -1143,18 +1190,22 @@ public class AIAgentOrchestrator {
                 : null;
         final String actionLabel = PostReviewPolicy.getInstructionDisplayName(instructionType);
 
-        executorService.execute(() -> {
+        isCancelled = false;
+        cancelled.set(false);
+        Future<?> rewriteFuture = executorService.submit(() -> {
             long startMs = System.currentTimeMillis();
             try {
-                SecurePreferenceManager prefManager = SecurePreferenceManager.getInstance(context);
-                LLMConfig config = prefManager.getConfig();
+                if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
+                LLMConfig config = overrideConfig != null
+                        ? overrideConfig
+                        : SecurePreferenceManager.getInstance(context).getConfig();
                 boolean isDemo = config.isDemoMode();
                 String apiKey = config.getApiKey() != null ? config.getApiKey().trim() : "";
 
                 if (!isDemo) {
                     if (apiKey.isEmpty()) {
-                        mainHandler.post(() -> callback.onError(localizedError(
-                                "Chưa cấu hình API Key LLM! Vui lòng vào Cài đặt để nhập API Key (" + config.getProvider() + ") hoặc bật Chế độ Demo."
+                        dispatchMain(() -> callback.onError(localizedError(
+                                "Missing LLM API key (" + config.getProvider() + ")"
                         )));
                         return;
                     }
@@ -1165,17 +1216,18 @@ public class AIAgentOrchestrator {
                     );
 
                     LlmResponse response = callLlmApiWithMeta(config, userPrompt, systemPrompt);
+                    if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
                     String rewritten = PostReviewPolicy.sanitizeLlmRewriteOutput(
                             response.text, targetPlatform, instructionType
                     );
                     if (rewritten.isEmpty()) {
-                        mainHandler.post(() -> callback.onError(localizedError("LLM không trả về nội dung hợp lệ. Vui lòng thử lại!")));
+                        dispatchMain(() -> callback.onError(localizedError("LLM returned empty content")));
                         return;
                     }
 
                     int tokens = Math.max(0, response.totalTokens);
                     String usedModel = !response.modelUsed.isEmpty() ? response.modelUsed : config.getPostGenerationModel();
-                    double cost = estimateCostUsd(config.getProvider(),usedModel, response.inputTokens, response.outputTokens, tokens);
+                    double cost = estimateCostUsd(config.getProvider(), usedModel, response.inputTokens, response.outputTokens, tokens);
                     long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
                     logStepWithDuration(
                             "AI Rewrite: " + actionLabel,
@@ -1190,12 +1242,17 @@ public class AIAgentOrchestrator {
 
                     final String finalOutput = rewritten;
                     final String provider = config.getProvider();
-                    mainHandler.post(() -> callback.onSuccessWithMeta(finalOutput, true, provider));
+                    if (!isPipelineCancelled()) {
+                        dispatchMain(() -> callback.onSuccessWithMeta(finalOutput, true, provider));
+                    }
                     return;
                 }
 
                 // Demo Mode: deterministic smart rewrite (respects Threads <= 500 chars)
-                Thread.sleep(450);
+                if (demoStreamDelayMs > 0L) {
+                    Thread.sleep(450);
+                }
+                if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
                 String targetInput = (safeSelection != null && !PostReviewPolicy.REWRITE_HOOK.equalsIgnoreCase(instructionType))
                         ? safeSelection
                         : safeFull;
@@ -1215,13 +1272,22 @@ public class AIAgentOrchestrator {
                 );
 
                 final String finalDemo = demoResult;
-                mainHandler.post(() -> callback.onSuccessWithMeta(finalDemo, false, "Demo"));
+                if (!isPipelineCancelled()) {
+                    dispatchMain(() -> callback.onSuccessWithMeta(finalDemo, false, "Demo"));
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             } catch (Exception e) {
-                mainHandler.post(() -> callback.onError(localizedError(
-                        "Lỗi gọi AI viết lại (" + actionLabel + "): " + e.getMessage()
-                )));
+                if (!isPipelineCancelled()) {
+                    dispatchMain(() -> callback.onError(localizedError(
+                            "AI rewrite failed (" + actionLabel + "): " + e.getMessage()
+                    )));
+                }
             }
         });
+        synchronized (activeFutures) {
+            activeFutures.add(rewriteFuture);
+        }
     }
 
     /**
@@ -1235,23 +1301,27 @@ public class AIAgentOrchestrator {
         if (callback == null) return;
         final String safeFull = fullText != null ? fullText.trim() : "";
         if (safeFull.isEmpty()) {
-            mainHandler.post(() -> callback.onError(localizedError("Nội dung đang trống, vui lòng nhập nội dung trước khi tạo gợi ý Hook!")));
+            dispatchMain(() -> callback.onError(localizedError("Empty content for hook generation")));
             return;
         }
 
         final SocialPlatform targetPlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
-        executorService.execute(() -> {
+        isCancelled = false;
+        cancelled.set(false);
+        Future<?> hookFuture = executorService.submit(() -> {
             long startMs = System.currentTimeMillis();
             try {
-                SecurePreferenceManager prefManager = SecurePreferenceManager.getInstance(context);
-                LLMConfig config = prefManager.getConfig();
+                if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
+                LLMConfig config = overrideConfig != null
+                        ? overrideConfig
+                        : SecurePreferenceManager.getInstance(context).getConfig();
                 boolean isDemo = config.isDemoMode();
                 String apiKey = config.getApiKey() != null ? config.getApiKey().trim() : "";
 
                 if (!isDemo) {
                     if (apiKey.isEmpty()) {
-                        mainHandler.post(() -> callback.onError(localizedError(
-                                "Chưa cấu hình API Key LLM! Vui lòng vào Cài đặt để nhập API Key (" + config.getProvider() + ") hoặc bật Chế độ Demo."
+                        dispatchMain(() -> callback.onError(localizedError(
+                                "Missing LLM API key (" + config.getProvider() + ")"
                         )));
                         return;
                     }
@@ -1262,18 +1332,25 @@ public class AIAgentOrchestrator {
                     );
 
                     LlmResponse response = callLlmApiWithMeta(config, userPrompt, systemPrompt);
+                    if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
                     java.util.List<PostReviewPolicy.HookOption> parsedOptions =
                             PostReviewPolicy.parseHookOptionsOutput(response.text, topic, safeFull, targetPlatform, language);
+                    if (parsedOptions == null || parsedOptions.isEmpty()) {
+                        dispatchMain(() -> callback.onError(localizedError("Empty hook options returned by LLM")));
+                        return;
+                    }
 
                     int tokens = Math.max(0, response.totalTokens);
                     String usedModel = !response.modelUsed.isEmpty() ? response.modelUsed : config.getPostGenerationModel();
-                    double cost = estimateCostUsd(config.getProvider(),usedModel, response.inputTokens, response.outputTokens, tokens);
+                    double cost = estimateCostUsd(config.getProvider(), usedModel, response.inputTokens, response.outputTokens, tokens);
                     long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
+                    String firstHook = parsedOptions.get(0) != null && parsedOptions.get(0).hookText != null
+                            ? parsedOptions.get(0).hookText : "";
                     logStepWithDuration(
                             "AI Hook Generator (3 Styles)",
                             "Hook Specialist (" + config.getProvider() + ")",
                             userPrompt,
-                            parsedOptions.get(0).hookText,
+                            firstHook,
                             tokens,
                             cost,
                             durationMs,
@@ -1281,29 +1358,49 @@ public class AIAgentOrchestrator {
                     );
 
                     final String provider = config.getProvider();
-                    mainHandler.post(() -> callback.onSuccess(parsedOptions, true, provider));
+                    if (!isPipelineCancelled()) {
+                        dispatchMain(() -> callback.onSuccess(parsedOptions, true, provider));
+                    }
                     return;
                 }
 
-                Thread.sleep(380);
+                if (demoStreamDelayMs > 0L) {
+                    Thread.sleep(380);
+                }
+                if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
                 java.util.List<PostReviewPolicy.HookOption> demoOptions =
                         PostReviewPolicy.generateDemoHookOptions(topic, safeFull, targetPlatform, language);
+                if (demoOptions == null || demoOptions.isEmpty()) {
+                    dispatchMain(() -> callback.onError(localizedError("Empty demo hook options")));
+                    return;
+                }
                 long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
+                String firstDemoHook = demoOptions.get(0) != null && demoOptions.get(0).hookText != null
+                        ? demoOptions.get(0).hookText : "";
                 logStepWithDuration(
                         "AI Hook Generator (Demo 3 Styles)",
                         "Demo Hook Specialist",
                         "[" + targetPlatform.getShortName() + "] 3 Hook Options",
-                        demoOptions.get(0).hookText,
+                        firstDemoHook,
                         0,
                         0.0,
                         durationMs,
                         "demo-mock-engine"
                 );
-                mainHandler.post(() -> callback.onSuccess(demoOptions, false, "Demo"));
+                if (!isPipelineCancelled()) {
+                    dispatchMain(() -> callback.onSuccess(demoOptions, false, "Demo"));
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             } catch (Exception e) {
-                mainHandler.post(() -> callback.onError(localizedError("Lỗi gọi AI tạo 3 phương án Hook: " + e.getMessage())));
+                if (!isPipelineCancelled()) {
+                    dispatchMain(() -> callback.onError(localizedError("Hook generation failed: " + e.getMessage())));
+                }
             }
         });
+        synchronized (activeFutures) {
+            activeFutures.add(hookFuture);
+        }
     }
 
     // --- VISUAL AGENT: REGENERATE ILLUSTRATION FOR PREVIEW SCREEN (F4 / F2) ---
@@ -1843,7 +1940,7 @@ public class AIAgentOrchestrator {
                                 }
                             }
                         }
-                        lastEx = new IOException("Model " + model + " trả về kết quả trống.");
+                        lastEx = new IOException("Model " + model + " returned empty response.");
                     } else {
                         lastEx = new IOException("Gemini (" + model + "): " + extractApiErrorDetail(resp));
                         if (!modelFallbackAllowed(resp.code())) throw new NonRetryableModelException(lastEx);
@@ -1856,7 +1953,7 @@ public class AIAgentOrchestrator {
             }
 
             if (lastEx != null) throw lastEx;
-            throw new IOException("Không thể kết nối đến các model Gemini khả dụng.");
+            throw new IOException("Unable to reach available Gemini models.");
         } else { // OpenAI or OpenRouter
             String url = ApiProvider.chatEndpoint(config.getProvider());
 
@@ -1892,13 +1989,13 @@ public class AIAgentOrchestrator {
                         }
                     }
                     int tokens = totalTok > 0 ? totalTok : (inTok + outTok);
-                    String text = parsed.getAsJsonArray("choices")
-                            .get(0).getAsJsonObject()
-                            .getAsJsonObject("message")
-                            .get("content").getAsString();
+                    String text = extractOpenAiChoiceContent(parsed);
+                    if (text == null || text.trim().isEmpty()) {
+                        throw new IOException(config.getProvider() + " returned empty choices.");
+                    }
                     return new LlmResponse(text, inTok, outTok, tokens, modelToUse);
                 } else {
-                    throw new IOException(config.getProvider() + " API lỗi: " + extractApiErrorDetail(resp));
+                    throw new IOException(config.getProvider() + " API error: " + extractApiErrorDetail(resp));
                 }
             }
         }
@@ -1949,7 +2046,7 @@ public class AIAgentOrchestrator {
                         if (accumulated.length() > 0) {
                             return new LlmResponse(accumulated.toString(), meta.inputTokens, meta.outputTokens, meta.totalTokens, model);
                         }
-                        lastEx = new IOException("Gemini SSE (" + model + ") không trả về dữ liệu.");
+                        lastEx = new IOException("Gemini SSE (" + model + ") returned empty data.");
                     } else {
                         lastEx = new IOException("Gemini SSE (" + model + "): " + extractApiErrorDetail(resp));
                         if (!modelFallbackAllowed(resp.code())) throw new NonRetryableModelException(lastEx);
@@ -2019,7 +2116,7 @@ public class AIAgentOrchestrator {
                     if (nonStreamResp.text != null && !nonStreamResp.text.isEmpty()) {
                         return nonStreamResp;
                     }
-                    throw new IOException(config.getProvider() + " SSE lỗi: " + err);
+                    throw new IOException(config.getProvider() + " SSE error: " + err);
                 }
             }
 
@@ -2154,11 +2251,31 @@ public class AIAgentOrchestrator {
         }
     }
 
+    static String extractOpenAiChoiceContent(JsonObject parsed) {
+        if (parsed == null || !parsed.has("choices") || !parsed.get("choices").isJsonArray()) {
+            return null;
+        }
+        JsonArray choices = parsed.getAsJsonArray("choices");
+        if (choices.size() == 0 || !choices.get(0).isJsonObject()) {
+            return null;
+        }
+        JsonObject firstChoice = choices.get(0).getAsJsonObject();
+        if (!firstChoice.has("message") || !firstChoice.get("message").isJsonObject()) {
+            return null;
+        }
+        JsonObject message = firstChoice.getAsJsonObject("message");
+        if (!message.has("content") || message.get("content").isJsonNull()) {
+            return null;
+        }
+        return message.get("content").getAsString();
+    }
+
     private String localizedError(String detail) {
-        if(context==null)return detail;
-        int key=detail!=null&&detail.contains("trống")?com.tuankiet.myapplication.R.string.ai_empty_content:
-            detail!=null&&detail.contains("hủy")?com.tuankiet.myapplication.R.string.ai_cancelled:
-            com.tuankiet.myapplication.R.string.ai_request_error;
+        if (context == null) return detail;
+        String lower = detail != null ? detail.toLowerCase(Locale.ROOT) : "";
+        int key = (lower.contains("trống") || lower.contains("empty")) ? com.tuankiet.myapplication.R.string.ai_empty_content :
+                (lower.contains("hủy") || lower.contains("cancel")) ? com.tuankiet.myapplication.R.string.ai_cancelled :
+                        com.tuankiet.myapplication.R.string.ai_request_error;
         return context.getString(key);
     }
 
@@ -2230,7 +2347,8 @@ public class AIAgentOrchestrator {
     private String truncateForLog(String text) {
         if (text == null) return "";
         if (text.length() <= 2000) return text;
-        return text.substring(0, 2000) + "\n...(đã rút gọn)";
+        String suffix = context != null ? context.getString(com.tuankiet.myapplication.R.string.ai_log_truncated) : "...(truncated)";
+        return text.substring(0, 2000) + "\n" + suffix;
     }
 
     private void logStepWithDuration(String step, String agent, String prompt, String output, int tokens, double cost, long durationMs) {
@@ -2248,18 +2366,18 @@ public class AIAgentOrchestrator {
     }
 
     private String generateThreadsDraft(String topic, String tone, String language) {
-        if ("English".equalsIgnoreCase(language)) {
+        if (isEnglishLanguage(language)) {
             return "Quick thoughts on " + topic + " 🧵👇\n\n" +
                     "AI Agents are completely changing how we create and distribute content.\n" +
                     "Key insight: On-device execution + human review is the winning formula.\n\n" +
                     "What's your take on this? Let's discuss below! ✨\n#SocialAI #Threads #Tech";
         }
-        if ("Hài hước".equalsIgnoreCase(tone)) {
+        if (isHumorousTone(tone)) {
             return "Vừa phát hiện ra một sự thật chấn động về " + topic + " 🧵😂\n\n" +
                     "Tưởng phức tạp lắm nhưng hóa ra áp dụng AI vào cái nhàn hẳn luôn anh em ạ!\n" +
                     "Ai chưa thử thì nên thử ngay nhé.\n\n" +
                     "Anh em thấy đúng không? Thả nhẹ một reply bên dưới nhé 👇\n#ThreadsVN #SocialAI";
-        } else if ("Thân thiện".equalsIgnoreCase(tone)) {
+        } else if (isFriendlyTone(tone)) {
             return "Góc chia sẻ nhanh về " + topic + " hôm nay 🌿🧵\n\n" +
                     "Tự động hóa không phải để thay thế con người, mà để chúng ta có thêm thời gian cho những điều ý nghĩa hơn.\n\n" +
                     "Cả nhà nghĩ sao về xu hướng này? Chúc mọi người ngày mới vui vẻ! ✨\n#ThreadsLife #SocialAI";
@@ -2272,7 +2390,7 @@ public class AIAgentOrchestrator {
     }
 
     private String generateFacebookDraft(String topic, String tone, String language) {
-        if ("English".equalsIgnoreCase(language)) {
+        if (isEnglishLanguage(language)) {
             return "🚀 Quick Insights on: " + topic + "\n\n" +
                     "Technology moves fast, but consistency and smart automation will always win.\n" +
                     "• 80% repetitive tasks automated with AI\n" +
@@ -2287,7 +2405,7 @@ public class AIAgentOrchestrator {
     }
 
     private String generateFacebookDraft(String topic, String tone) {
-        if ("Hài hước".equalsIgnoreCase(tone)) {
+        if (isHumorousTone(tone)) {
             return "🔥 Tin chuẩn chưa anh em ơi?! Về chủ đề: " + topic + " 🚀\n\n" +
                     "Nhiều người bảo làm cái này khó lắm, nhưng thực ra khó thật chứ không đùa! 😂\n\n" +
                     "📌 3 điểm mấu chốt bạn cần nhớ:\n" +
@@ -2295,7 +2413,7 @@ public class AIAgentOrchestrator {
                     "2. Tận dụng AI để tự động hóa 80% công việc lặp lại.\n" +
                     "3. Đừng quên dành thời gian tương tác với cộng đồng!\n\n" +
                     "👉 Anh em thấy chuẩn thì thả 1 tim và comment ý kiến bên dưới nhé!\n#SocialAI #AI2026 #TechHumor #Viral";
-        } else if ("Thân thiện".equalsIgnoreCase(tone)) {
+        } else if (isFriendlyTone(tone)) {
             return "Chào cả nhà! 👋 Hôm nay mình muốn chia sẻ một góc nhìn rất thú vị về: " + topic + " ✨\n\n" +
                     "Thời gian qua khi nghiên cứu về mảng này, mình nhận ra một bài học rất quý giá:\n" +
                     "💡 Sự đơn giản và tính nhất quán luôn mang lại kết quả bền vững nhất.\n" +
@@ -2312,10 +2430,10 @@ public class AIAgentOrchestrator {
     }
 
     private String generateThreadsDraft(String topic, String tone) {
-        if ("Hài hước".equalsIgnoreCase(tone)) {
+        if (isHumorousTone(tone)) {
             return "Nghĩ cũng buồn cười, cả tuần ngồi mò " + topic + " tưởng cao siêu lắm ai ngờ do thiếu mỗi dấu chấm phẩy 😂\n\n" +
                     "Bài học rút ra: Công nghệ xịn đến đâu thì AI cũng chỉ gánh 80%, 20% còn lại là độ kiên nhẫn của anh em. Ai chung cảnh ngộ không? 👀";
-        } else if ("Thân thiện".equalsIgnoreCase(tone)) {
+        } else if (isFriendlyTone(tone)) {
             return "Dạo này mình thử đổi cách tiếp cận với " + topic + " và thấy nhẹ đầu hẳn ✨\n\n" +
                     "Đôi khi không cần giải pháp quá phức tạp, cứ giữ mọi thứ đơn giản và duy trì đều đặn mỗi ngày là tự khắc thấy kết quả.\n\n" +
                     "Mọi người hôm nay thế nào rồi? Cùng chia sẻ bên dưới nhé!";

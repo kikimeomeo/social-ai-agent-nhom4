@@ -76,17 +76,17 @@ public final class PostIllustrationGenerator {
 
     private static final int[][] PALETTES = {
             // 0: Ocean Cyan Glass
-            {Color.parseColor("#0369A1"), Color.parseColor("#0284C7"), Color.parseColor("#22D3EE"), Color.parseColor("#E0F2FE")},
+            {0xFF0369A1, 0xFF0284C7, 0xFF22D3EE, 0xFFE0F2FE},
             // 1: Deep Indigo Neural
-            {Color.parseColor("#1E1B4B"), Color.parseColor("#4338CA"), Color.parseColor("#06B6D4"), Color.parseColor("#E0E7FF")},
+            {0xFF1E1B4B, 0xFF4338CA, 0xFF06B6D4, 0xFFE0E7FF},
             // 2: Emerald Tech Editorial
-            {Color.parseColor("#064E3B"), Color.parseColor("#0D9488"), Color.parseColor("#34D399"), Color.parseColor("#CCFBF1")},
+            {0xFF064E3B, 0xFF0D9488, 0xFF34D399, 0xFFCCFBF1},
             // 3: Warm Sunset Studio
-            {Color.parseColor("#7C2D12"), Color.parseColor("#EA580C"), Color.parseColor("#F59E0B"), Color.parseColor("#FFEDD5")},
+            {0xFF7C2D12, 0xFFEA580C, 0xFFF59E0B, 0xFFFFEDD5},
             // 4: Midnight Cyber Slate
-            {Color.parseColor("#0F172A"), Color.parseColor("#1E293B"), Color.parseColor("#38BDF8"), Color.parseColor("#E2E8F0")},
+            {0xFF0F172A, 0xFF1E293B, 0xFF38BDF8, 0xFFE2E8F0},
             // 5: Royal Violet Prism
-            {Color.parseColor("#3B0764"), Color.parseColor("#7C3AED"), Color.parseColor("#EC4899"), Color.parseColor("#F3E8FF")}
+            {0xFF3B0764, 0xFF7C3AED, 0xFFEC4899, 0xFFF3E8FF}
     };
 
     private static final String[] STYLE_NAMES = {
@@ -99,11 +99,19 @@ public final class PostIllustrationGenerator {
     };
 
     private static final ExecutorService IMAGE_LOADER_EXECUTOR = Executors.newFixedThreadPool(2);
-    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private static volatile Handler mainHandler;
     private static final OkHttpClient IMAGE_HTTP_CLIENT = new OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .build();
+
+    private static void postMain(Runnable action) {
+        if (action == null) return;
+        if (mainHandler == null) {
+            mainHandler = new Handler(Looper.getMainLooper());
+        }
+        mainHandler.post(action);
+    }
 
     private PostIllustrationGenerator() {
     }
@@ -394,14 +402,14 @@ public final class PostIllustrationGenerator {
                                          ImageView imageView,
                                          Runnable onFinish) {
         if (imageView == null) {
-            if (onFinish != null) MAIN_HANDLER.post(onFinish);
+            if (onFinish != null) postMain(onFinish);
             return;
         }
 
         if (imageUri == null || imageUri.trim().isEmpty()) {
             imageView.setTag(null);
             imageView.setImageResource(R.drawable.bg_image_placeholder);
-            if (onFinish != null) MAIN_HANDLER.post(onFinish);
+            if (onFinish != null) postMain(onFinish);
             return;
         }
 
@@ -412,16 +420,23 @@ public final class PostIllustrationGenerator {
             Bitmap loaded = null;
             try {
                 if (targetUri.startsWith("file://")) {
-                    String path = targetUri.substring("file://".length());
-                    loaded = decodeSampledFile(path, 1200, 900);
+                    String path = resolveLocalFilePath(targetUri);
+                    if (path != null) {
+                        loaded = decodeSampledFile(path, 1200, 900);
+                    }
                 } else if (targetUri.startsWith("/")) {
                     loaded = decodeSampledFile(targetUri, 1200, 900);
                 } else if (targetUri.startsWith("http://") || targetUri.startsWith("https://")) {
                     Request req = new Request.Builder().url(targetUri).get().build();
                     try (Response resp = IMAGE_HTTP_CLIENT.newCall(req).execute()) {
                         if (resp.isSuccessful() && resp.body() != null) {
-                            byte[] bytes = resp.body().bytes();
-                            loaded = decodeSampledBytes(bytes, 1200, 900);
+                            long contentLength = resp.body().contentLength();
+                            if (contentLength <= MAX_HTTP_IMAGE_BYTES) {
+                                byte[] bytes = readBoundedBytes(resp.body().byteStream(), MAX_HTTP_IMAGE_BYTES);
+                                if (bytes != null) {
+                                    loaded = decodeSampledBytes(bytes, 1200, 900);
+                                }
+                            }
                         }
                     }
                 }
@@ -430,7 +445,7 @@ public final class PostIllustrationGenerator {
             }
 
             final Bitmap finalBitmap = loaded;
-            MAIN_HANDLER.post(() -> {
+            postMain(() -> {
                 if (targetUri.equals(imageView.getTag())) {
                     if (finalBitmap != null) {
                         imageView.setImageBitmap(finalBitmap);
@@ -443,6 +458,55 @@ public final class PostIllustrationGenerator {
                 }
             });
         });
+    }
+
+    public static final int MAX_HTTP_IMAGE_BYTES = 8 * 1024 * 1024;
+
+    public static String resolveLocalFilePath(String targetUri) {
+        if (targetUri == null) return null;
+        String trimmed = targetUri.trim();
+        if (trimmed.isEmpty()) return null;
+        if (!trimmed.startsWith("file://")) {
+            return trimmed;
+        }
+        try {
+            android.net.Uri parsed = android.net.Uri.parse(trimmed);
+            if (parsed != null && parsed.getPath() != null && !parsed.getPath().isEmpty()) {
+                return parsed.getPath();
+            }
+        } catch (Throwable ignored) {
+            // Fallback for plain JVM unit tests where android.net.Uri is stubbed.
+        }
+        try {
+            java.net.URI javaUri = java.net.URI.create(trimmed);
+            if (javaUri.getPath() != null && !javaUri.getPath().isEmpty()) {
+                return javaUri.getPath();
+            }
+        } catch (Exception ignored) {
+            // Fallback below if the URI contains unencoded spaces.
+        }
+        try {
+            String raw = trimmed.substring("file://".length());
+            return java.net.URLDecoder.decode(raw, "UTF-8");
+        } catch (Exception e) {
+            return trimmed.substring("file://".length());
+        }
+    }
+
+    public static byte[] readBoundedBytes(java.io.InputStream inputStream, int maxBytes) throws IOException {
+        if (inputStream == null || maxBytes <= 0) return null;
+        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+        byte[] chunk = new byte[8192];
+        int total = 0;
+        int read;
+        while ((read = inputStream.read(chunk)) != -1) {
+            total += read;
+            if (total > maxBytes) {
+                return null;
+            }
+            buffer.write(chunk, 0, read);
+        }
+        return buffer.toByteArray();
     }
 
     private static Bitmap decodeSampledFile(String path, int reqWidth, int reqHeight) {
