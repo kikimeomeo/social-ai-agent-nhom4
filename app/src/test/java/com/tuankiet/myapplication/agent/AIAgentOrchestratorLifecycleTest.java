@@ -140,4 +140,119 @@ public class AIAgentOrchestratorLifecycleTest {
         assertTrue(enOutline.contains("Step-by-step actionable takeaways"));
         assertTrue(enOutline.contains("1. Hook:"));
     }
+
+    @Test
+    public void cancel_blocksAlreadyQueuedUiCallbacksEvenAfterNewTaskStarts() throws Exception {
+        ExecutorService mainExec = Executors.newSingleThreadExecutor();
+        ExecutorService subExec = Executors.newSingleThreadExecutor();
+        LLMConfig demoConfig = new LLMConfig();
+        demoConfig.setDemoMode(true);
+
+        java.util.List<Runnable> queuedUiRunnables = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        CountDownLatch twoQueued = new CountDownLatch(2);
+        AIAgentOrchestrator orchestrator = new AIAgentOrchestrator(
+                mainExec,
+                subExec,
+                r -> {
+                    queuedUiRunnables.add(r);
+                    twoQueued.countDown();
+                },
+                log -> {},
+                null,
+                null,
+                demoConfig
+        );
+
+        try {
+            AtomicBoolean staleRewriteCalled = new AtomicBoolean(false);
+            AtomicBoolean staleHookCalled = new AtomicBoolean(false);
+
+            orchestrator.rewriteSection(
+                    "First rewrite content",
+                    null,
+                    PostReviewPolicy.REWRITE_SHORTER,
+                    SocialPlatform.FACEBOOK,
+                    "English",
+                    new AIAgentOrchestrator.RewriteCallback() {
+                        @Override
+                        public void onSuccess(String rewrittenText) {
+                            staleRewriteCalled.set(true);
+                        }
+
+                        @Override
+                        public void onError(String error) {
+                            staleRewriteCalled.set(true);
+                        }
+                    }
+            );
+            orchestrator.generateHookOptions(
+                    "First hook content",
+                    "AI Agents",
+                    SocialPlatform.THREADS,
+                    "English",
+                    new AIAgentOrchestrator.HookOptionsCallback() {
+                        @Override
+                        public void onSuccess(List<PostReviewPolicy.HookOption> options, boolean usedRealLlm, String providerName) {
+                            staleHookCalled.set(true);
+                        }
+
+                        @Override
+                        public void onError(String error) {
+                            staleHookCalled.set(true);
+                        }
+                    }
+            );
+
+            assertTrue("Both workers should enqueue UI callbacks", twoQueued.await(2, TimeUnit.SECONDS));
+
+            // Cancel AFTER workers already enqueued Runnables on the UI queue
+            orchestrator.cancel();
+
+            // Even if a newer task starts (resetting isCancelled=false), stale queued Runnables must stay blocked
+            AtomicBoolean freshRewriteCalled = new AtomicBoolean(false);
+            CountDownLatch thirdQueued = new CountDownLatch(1);
+            java.util.List<Runnable> staleSnapshot = new java.util.ArrayList<>(queuedUiRunnables);
+            queuedUiRunnables.clear();
+
+            orchestrator.rewriteSection(
+                    "Fresh rewrite content",
+                    null,
+                    PostReviewPolicy.REWRITE_SHORTER,
+                    SocialPlatform.FACEBOOK,
+                    "English",
+                    new AIAgentOrchestrator.RewriteCallback() {
+                        @Override
+                        public void onSuccess(String rewrittenText) {
+                            freshRewriteCalled.set(true);
+                        }
+
+                        @Override
+                        public void onError(String error) {
+                            freshRewriteCalled.set(true);
+                        }
+                    }
+            );
+            // Wait briefly for the fresh task to enqueue
+            long deadline = System.currentTimeMillis() + 2000;
+            while (queuedUiRunnables.isEmpty() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10);
+            }
+            thirdQueued.countDown();
+
+            // Drain stale Runnables from before cancel()
+            for (Runnable r : staleSnapshot) {
+                r.run();
+            }
+            assertFalse("Stale queued rewrite callback must not fire after cancel()", staleRewriteCalled.get());
+            assertFalse("Stale queued hook callback must not fire after cancel()", staleHookCalled.get());
+
+            // Drain fresh Runnable from after cancel()
+            for (Runnable r : new java.util.ArrayList<>(queuedUiRunnables)) {
+                r.run();
+            }
+            assertTrue("Fresh task started after cancel() must still deliver callback", freshRewriteCalled.get());
+        } finally {
+            orchestrator.shutdown();
+        }
+    }
 }

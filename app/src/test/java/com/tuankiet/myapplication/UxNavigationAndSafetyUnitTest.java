@@ -127,4 +127,41 @@ public class UxNavigationAndSafetyUnitTest {
         fbOnly.setPublishedFacebook(true);
         assertTrue(CreatePostFragment.allTargetChannelsPublished(fbOnly));
     }
+
+    @Test
+    public void facebookDisplayState_dedicatedPageTokenOverridesExpiredOAuth() {
+        // Expired OAuth token + separate dedicated Page token -> CONNECTED
+        assertEquals(
+                com.tuankiet.myapplication.ui.home.HomeFragment.ChannelDisplayState.CONNECTED,
+                com.tuankiet.myapplication.ui.home.HomeFragment.resolveFacebookDisplayState(
+                        "expired_oauth_token", "valid_page_token", false, true, false));
+
+        // Expired OAuth token + page token fell back to same OAuth token -> EXPIRED
+        assertEquals(
+                com.tuankiet.myapplication.ui.home.HomeFragment.ChannelDisplayState.EXPIRED,
+                com.tuankiet.myapplication.ui.home.HomeFragment.resolveFacebookDisplayState(
+                        "expired_oauth_token", "expired_oauth_token", false, true, false));
+
+        // Only dedicated Page token (no OAuth token) -> CONNECTED
+        assertEquals(
+                com.tuankiet.myapplication.ui.home.HomeFragment.ChannelDisplayState.CONNECTED,
+                com.tuankiet.myapplication.ui.home.HomeFragment.resolveFacebookDisplayState(
+                        "", "valid_page_token", false, true, false));
+
+        // Valid OAuth token -> CONNECTED
+        assertEquals(
+                com.tuankiet.myapplication.ui.home.HomeFragment.ChannelDisplayState.CONNECTED,
+                com.tuankiet.myapplication.ui.home.HomeFragment.resolveFacebookDisplayState(
+                        "valid_oauth_token", "valid_oauth_token", true, false, false));
+
+        // No tokens -> DEMO or DISCONNECTED
+        assertEquals(
+                com.tuankiet.myapplication.ui.home.HomeFragment.ChannelDisplayState.DEMO,
+                com.tuankiet.myapplication.ui.home.HomeFragment.resolveFacebookDisplayState(
+                        "", "", false, false, true));
+        assertEquals(
+                com.tuankiet.myapplication.ui.home.HomeFragment.ChannelDisplayState.DISCONNECTED,
+                com.tuankiet.myapplication.ui.home.HomeFragment.resolveFacebookDisplayState(
+                        "", "", false, false, false));
+    }
 }

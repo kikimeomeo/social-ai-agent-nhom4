@@ -44,6 +44,33 @@ import java.util.concurrent.Executors;
 
 public class HomeFragment extends Fragment {
 
+    public enum ChannelDisplayState {
+        CONNECTED,
+        EXPIRED,
+        DEMO,
+        DISCONNECTED
+    }
+
+    public static ChannelDisplayState resolveFacebookDisplayState(
+            String primaryOAuthToken,
+            String effectivePageToken,
+            boolean dbConnected,
+            boolean primaryOAuthExpired,
+            boolean demoMode) {
+        String primary = primaryOAuthToken != null ? primaryOAuthToken.trim() : "";
+        String page = effectivePageToken != null ? effectivePageToken.trim() : "";
+        boolean hasDedicatedPageToken = !page.isEmpty() && !page.equals(primary);
+        if (hasDedicatedPageToken) {
+            return ChannelDisplayState.CONNECTED;
+        }
+        if (!primary.isEmpty()) {
+            return (!dbConnected || primaryOAuthExpired)
+                    ? ChannelDisplayState.EXPIRED
+                    : ChannelDisplayState.CONNECTED;
+        }
+        return demoMode ? ChannelDisplayState.DEMO : ChannelDisplayState.DISCONNECTED;
+    }
+
     private FragmentHomeBinding binding;
     private PostAdapter adapter;
     private MockDataRepository repository;
@@ -241,15 +268,21 @@ public class HomeFragment extends Fragment {
 
         // Accounts info
         SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(ctx);
-        boolean hasPrimaryFbToken = prefs.getFacebookToken() != null && !prefs.getFacebookToken().trim().isEmpty();
-        boolean hasPageFbToken = prefs.getFacebookPageToken() != null && !prefs.getFacebookPageToken().trim().isEmpty();
-        boolean hasFbToken = hasPrimaryFbToken || hasPageFbToken;
+        String primaryFbToken = prefs.getFacebookToken() != null ? prefs.getFacebookToken().trim() : "";
+        String pageFbToken = prefs.getFacebookPageToken() != null ? prefs.getFacebookPageToken().trim() : "";
         boolean hasThToken = prefs.getThreadsToken() != null && !prefs.getThreadsToken().trim().isEmpty();
         List<SocialAccount> accounts = repository.getAccounts();
         for (SocialAccount acc : accounts) {
             if (acc.getPlatform() == SocialPlatform.FACEBOOK) {
-                boolean fbExpired = hasPrimaryFbToken && (!acc.isConnected() || prefs.isFacebookTokenExpired());
-                boolean realFbConnected = hasFbToken && !fbExpired;
+                ChannelDisplayState fbState = resolveFacebookDisplayState(
+                        primaryFbToken,
+                        pageFbToken,
+                        acc.isConnected(),
+                        prefs.isFacebookTokenExpired(),
+                        demoMode
+                );
+                boolean realFbConnected = fbState == ChannelDisplayState.CONNECTED;
+                boolean fbExpired = fbState == ChannelDisplayState.EXPIRED;
                 String fbName = realFbConnected && prefs.getFacebookPageName() != null && !prefs.getFacebookPageName().trim().isEmpty()
                         ? prefs.getFacebookPageName().trim()
                         : (acc.getAccountName() != null ? acc.getAccountName().replace("Vietnam", "VN") : "AI Tech VN");

@@ -239,6 +239,7 @@ public class AIAgentOrchestrator {
     private final long demoStreamDelayMs;
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
     private final AtomicLong pipelineRunCounter = new AtomicLong(0L);
+    private final AtomicLong cancelEpoch = new AtomicLong(0L);
     private final Set<Future<?>> activeFutures = Collections.synchronizedSet(new HashSet<>());
     private volatile boolean isCancelled = false;
 
@@ -329,6 +330,7 @@ public class AIAgentOrchestrator {
         isCancelled = true;
         cancelled.set(true);
         pipelineRunCounter.incrementAndGet();
+        cancelEpoch.incrementAndGet();
         synchronized (activeFutures) {
             for (Future<?> f : activeFutures) {
                 try {
@@ -904,6 +906,19 @@ public class AIAgentOrchestrator {
         }
     }
 
+    private boolean isTaskAborted(long taskCancelEpoch) {
+        return isCancelled || cancelled.get() || cancelEpoch.get() != taskCancelEpoch;
+    }
+
+    private void dispatchMainForTask(long taskCancelEpoch, Runnable action) {
+        if (action == null || isTaskAborted(taskCancelEpoch)) return;
+        dispatchMain(() -> {
+            if (!isTaskAborted(taskCancelEpoch)) {
+                action.run();
+            }
+        });
+    }
+
     private boolean isRunAborted(long runId) {
         return isCancelled || cancelled.get() || pipelineRunCounter.get() != runId;
     }
@@ -1192,10 +1207,11 @@ public class AIAgentOrchestrator {
 
         isCancelled = false;
         cancelled.set(false);
+        final long taskCancelEpoch = cancelEpoch.get();
         Future<?> rewriteFuture = executorService.submit(() -> {
             long startMs = System.currentTimeMillis();
             try {
-                if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
+                if (isTaskAborted(taskCancelEpoch) || Thread.currentThread().isInterrupted()) return;
                 LLMConfig config = overrideConfig != null
                         ? overrideConfig
                         : SecurePreferenceManager.getInstance(context).getConfig();
@@ -1204,7 +1220,7 @@ public class AIAgentOrchestrator {
 
                 if (!isDemo) {
                     if (apiKey.isEmpty()) {
-                        dispatchMain(() -> callback.onError(localizedError(
+                        dispatchMainForTask(taskCancelEpoch, () -> callback.onError(localizedError(
                                 "Missing LLM API key (" + config.getProvider() + ")"
                         )));
                         return;
@@ -1216,12 +1232,12 @@ public class AIAgentOrchestrator {
                     );
 
                     LlmResponse response = callLlmApiWithMeta(config, userPrompt, systemPrompt);
-                    if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
+                    if (isTaskAborted(taskCancelEpoch) || Thread.currentThread().isInterrupted()) return;
                     String rewritten = PostReviewPolicy.sanitizeLlmRewriteOutput(
                             response.text, targetPlatform, instructionType
                     );
                     if (rewritten.isEmpty()) {
-                        dispatchMain(() -> callback.onError(localizedError("LLM returned empty content")));
+                        dispatchMainForTask(taskCancelEpoch, () -> callback.onError(localizedError("LLM returned empty content")));
                         return;
                     }
 
@@ -1242,9 +1258,7 @@ public class AIAgentOrchestrator {
 
                     final String finalOutput = rewritten;
                     final String provider = config.getProvider();
-                    if (!isPipelineCancelled()) {
-                        dispatchMain(() -> callback.onSuccessWithMeta(finalOutput, true, provider));
-                    }
+                    dispatchMainForTask(taskCancelEpoch, () -> callback.onSuccessWithMeta(finalOutput, true, provider));
                     return;
                 }
 
@@ -1252,7 +1266,7 @@ public class AIAgentOrchestrator {
                 if (demoStreamDelayMs > 0L) {
                     Thread.sleep(450);
                 }
-                if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
+                if (isTaskAborted(taskCancelEpoch) || Thread.currentThread().isInterrupted()) return;
                 String targetInput = (safeSelection != null && !PostReviewPolicy.REWRITE_HOOK.equalsIgnoreCase(instructionType))
                         ? safeSelection
                         : safeFull;
@@ -1272,17 +1286,13 @@ public class AIAgentOrchestrator {
                 );
 
                 final String finalDemo = demoResult;
-                if (!isPipelineCancelled()) {
-                    dispatchMain(() -> callback.onSuccessWithMeta(finalDemo, false, "Demo"));
-                }
+                dispatchMainForTask(taskCancelEpoch, () -> callback.onSuccessWithMeta(finalDemo, false, "Demo"));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception e) {
-                if (!isPipelineCancelled()) {
-                    dispatchMain(() -> callback.onError(localizedError(
-                            "AI rewrite failed (" + actionLabel + "): " + e.getMessage()
-                    )));
-                }
+                dispatchMainForTask(taskCancelEpoch, () -> callback.onError(localizedError(
+                        "AI rewrite failed (" + actionLabel + "): " + e.getMessage()
+                )));
             }
         });
         synchronized (activeFutures) {
@@ -1308,10 +1318,11 @@ public class AIAgentOrchestrator {
         final SocialPlatform targetPlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
         isCancelled = false;
         cancelled.set(false);
+        final long taskCancelEpoch = cancelEpoch.get();
         Future<?> hookFuture = executorService.submit(() -> {
             long startMs = System.currentTimeMillis();
             try {
-                if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
+                if (isTaskAborted(taskCancelEpoch) || Thread.currentThread().isInterrupted()) return;
                 LLMConfig config = overrideConfig != null
                         ? overrideConfig
                         : SecurePreferenceManager.getInstance(context).getConfig();
@@ -1320,7 +1331,7 @@ public class AIAgentOrchestrator {
 
                 if (!isDemo) {
                     if (apiKey.isEmpty()) {
-                        dispatchMain(() -> callback.onError(localizedError(
+                        dispatchMainForTask(taskCancelEpoch, () -> callback.onError(localizedError(
                                 "Missing LLM API key (" + config.getProvider() + ")"
                         )));
                         return;
@@ -1332,11 +1343,11 @@ public class AIAgentOrchestrator {
                     );
 
                     LlmResponse response = callLlmApiWithMeta(config, userPrompt, systemPrompt);
-                    if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
+                    if (isTaskAborted(taskCancelEpoch) || Thread.currentThread().isInterrupted()) return;
                     java.util.List<PostReviewPolicy.HookOption> parsedOptions =
                             PostReviewPolicy.parseHookOptionsOutput(response.text, topic, safeFull, targetPlatform, language);
                     if (parsedOptions == null || parsedOptions.isEmpty()) {
-                        dispatchMain(() -> callback.onError(localizedError("Empty hook options returned by LLM")));
+                        dispatchMainForTask(taskCancelEpoch, () -> callback.onError(localizedError("Empty hook options returned by LLM")));
                         return;
                     }
 
@@ -1358,20 +1369,18 @@ public class AIAgentOrchestrator {
                     );
 
                     final String provider = config.getProvider();
-                    if (!isPipelineCancelled()) {
-                        dispatchMain(() -> callback.onSuccess(parsedOptions, true, provider));
-                    }
+                    dispatchMainForTask(taskCancelEpoch, () -> callback.onSuccess(parsedOptions, true, provider));
                     return;
                 }
 
                 if (demoStreamDelayMs > 0L) {
                     Thread.sleep(380);
                 }
-                if (isPipelineCancelled() || Thread.currentThread().isInterrupted()) return;
+                if (isTaskAborted(taskCancelEpoch) || Thread.currentThread().isInterrupted()) return;
                 java.util.List<PostReviewPolicy.HookOption> demoOptions =
                         PostReviewPolicy.generateDemoHookOptions(topic, safeFull, targetPlatform, language);
                 if (demoOptions == null || demoOptions.isEmpty()) {
-                    dispatchMain(() -> callback.onError(localizedError("Empty demo hook options")));
+                    dispatchMainForTask(taskCancelEpoch, () -> callback.onError(localizedError("Empty demo hook options")));
                     return;
                 }
                 long durationMs = Math.max(1L, System.currentTimeMillis() - startMs);
@@ -1387,15 +1396,11 @@ public class AIAgentOrchestrator {
                         durationMs,
                         "demo-mock-engine"
                 );
-                if (!isPipelineCancelled()) {
-                    dispatchMain(() -> callback.onSuccess(demoOptions, false, "Demo"));
-                }
+                dispatchMainForTask(taskCancelEpoch, () -> callback.onSuccess(demoOptions, false, "Demo"));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception e) {
-                if (!isPipelineCancelled()) {
-                    dispatchMain(() -> callback.onError(localizedError("Hook generation failed: " + e.getMessage())));
-                }
+                dispatchMainForTask(taskCancelEpoch, () -> callback.onError(localizedError("Hook generation failed: " + e.getMessage())));
             }
         });
         synchronized (activeFutures) {
