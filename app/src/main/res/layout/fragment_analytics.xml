@@ -423,9 +423,14 @@
 
                 <TextView
                     android:id="@+id/tvWeeklySummary"
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:visibility="gone" />
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="visible" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnWeeklyInsights"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/f78_analyze_week" />
             </LinearLayout>
 
         </LinearLayout>

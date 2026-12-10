@@ -38,7 +38,12 @@ final class ApiSettingsController {
     }
 
     void load() {
-        if (initialized) return;
+        if (initialized) {
+            loading = true;
+            ui.switchDemoMode.setChecked(prefs.getConfig().isDemoMode());
+            loading = false;
+            return;
+        }
         initialized = true;
         loading = true;
         String selected = prefs.getSelectedProvider();
@@ -79,7 +84,19 @@ final class ApiSettingsController {
             if (loading) return;
             // Switching off demo does not activate an unverified draft.
             if (checked) { prefs.setDemoMode(true); status(R.string.api_demo_active); }
-            else status(R.string.api_save_to_activate);
+            else {
+                LLMConfig saved = prefs.getConfig();
+                if (prefs.isConnectionVerified(saved) && prefs.isFreeCatalogChecked(saved.getProvider())) {
+                    prefs.setDemoMode(false);
+                    status(prefs.isActiveConfig(draft()) ? R.string.api_connected : R.string.api_save_to_activate);
+                } else {
+                    loading = true;
+                    ui.switchDemoMode.setChecked(true);
+                    loading = false;
+                    status(R.string.api_save_to_activate);
+                }
+            }
+            if (fragment instanceof SettingsFragment) ((SettingsFragment) fragment).refreshAccountDisplay();
         });
         ui.btnValidateApiKey.setOnClickListener(v -> refresh());
         ui.btnSaveApiKey.setOnClickListener(v -> connectAndSave());
@@ -194,6 +211,7 @@ final class ApiSettingsController {
                     busy(false); verified = config; loading = true;
                     ui.switchDemoMode.setChecked(false); loading = false;
                     status(R.string.api_connected);refreshUsage();
+                    if (fragment instanceof SettingsFragment) ((SettingsFragment) fragment).refreshAccountDisplay();
                 } });
             } catch (IOException | RuntimeException e) { error(e); }
         });

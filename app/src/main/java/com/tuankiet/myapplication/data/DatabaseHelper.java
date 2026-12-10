@@ -963,13 +963,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public List<com.tuankiet.myapplication.model.LlmUsageEvent> getRecentUsage(int limit) {
         List<com.tuankiet.myapplication.model.LlmUsageEvent> result=new ArrayList<>();
         try(Cursor c=getReadableDatabase().rawQuery("SELECT request_id,timestamp,provider,requested_model,actual_model,http_status,outcome," +
-                "input_tokens,output_tokens,total_tokens,reported_cost FROM llm_usage ORDER BY timestamp DESC LIMIT ?",
+                "input_tokens,output_tokens,total_tokens,reported_cost,estimated_cost FROM llm_usage ORDER BY timestamp DESC LIMIT ?",
                 new String[]{String.valueOf(Math.max(1,Math.min(100,limit)))})) {
             while(c.moveToNext()) {
                 com.tuankiet.myapplication.model.LlmUsageEvent e=new com.tuankiet.myapplication.model.LlmUsageEvent(c.getString(2),c.getString(3));
                 e.id=c.getString(0);e.timestamp=c.getLong(1);e.actualModel=c.getString(4);e.httpStatus=c.getInt(5);e.outcome=c.getString(6);
                 e.inputTokens=c.isNull(7)?null:c.getLong(7);e.outputTokens=c.isNull(8)?null:c.getLong(8);e.totalTokens=c.isNull(9)?null:c.getLong(9);
-                if(!c.isNull(10))e.reportedCost=new java.math.BigDecimal(c.getString(10));result.add(e);
+                if(!c.isNull(10))e.reportedCost=new java.math.BigDecimal(c.getString(10));if(!c.isNull(11))e.estimatedCost=new java.math.BigDecimal(c.getString(11));result.add(e);
             }
         }
         return result;

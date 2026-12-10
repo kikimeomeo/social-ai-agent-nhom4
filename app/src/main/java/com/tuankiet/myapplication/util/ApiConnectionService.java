@@ -21,6 +21,74 @@ public final class ApiConnectionService {
                 com.tuankiet.myapplication.data.DatabaseHelper.getInstance(context.getApplicationContext()).insertUsage(event))).build());
     }
     ApiConnectionService(OkHttpClient client) { this.client = client; }
+    /** Uses the same usage-recording client as key validation. Call from a background executor. */
+    public String generateWeeklyText(android.content.Context context, LLMConfig primary, String prompt) throws IOException {
+        com.tuankiet.myapplication.data.SecurePreferenceManager prefs =
+                com.tuankiet.myapplication.data.SecurePreferenceManager.getInstance(context);
+        List<LLMConfig> candidates = LlmFailoverHelper.verifiedCandidates(prefs);
+        Set<String> attempted = new LinkedHashSet<>();
+        LLMConfig selected = primary;
+        while (selected != null) {
+            if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("Canceled");
+            LlmBudgetManager.requireAvailable(context);
+            attempted.add(selected.getProvider());
+            try {
+                return requestWeeklyText(selected, prompt);
+            } catch (Failure failure) {
+                LLMConfig next = LlmFailoverHelper.select(failure.status, selected.getProvider(), candidates, attempted);
+                if (next == null) throw failure;
+                com.tuankiet.myapplication.data.DatabaseHelper.getInstance(context).insertLog(
+                        new com.tuankiet.myapplication.model.AgentLog(0, System.currentTimeMillis(), "Failover",
+                                "Weekly Insights", "", selected.getProvider() + " (" + failure.status + ") -> " + next.getProvider(),
+                                0, -1, 0, next.getPostGenerationModel()));
+                selected = next;
+            }
+        }
+        throw new IOException("No provider available");
+    }
+
+    private String requestWeeklyText(LLMConfig config, String prompt) throws IOException {
+        JsonObject body = new JsonObject();
+        Request.Builder request = new Request.Builder();
+        if (LLMConfig.PROVIDER_GEMINI.equals(config.getProvider())) {
+            JsonObject part = new JsonObject(); part.addProperty("text", prompt);
+            JsonArray parts = new JsonArray(); parts.add(part);
+            JsonObject content = new JsonObject(); content.add("parts", parts);
+            JsonArray contents = new JsonArray(); contents.add(content); body.add("contents", contents);
+            JsonObject generation = new JsonObject(); generation.addProperty("maxOutputTokens", 1200);
+            body.add("generationConfig", generation);
+            request.url("https://generativelanguage.googleapis.com/v1beta/models/" +
+                    config.getPostGenerationModel() + ":generateContent").header("x-goog-api-key", config.getApiKey());
+        } else {
+            body.addProperty("model", config.getPostGenerationModel());
+            body.addProperty("max_tokens", 1200);
+            JsonObject message = new JsonObject(); message.addProperty("role", "user"); message.addProperty("content", prompt);
+            JsonArray messages = new JsonArray(); messages.add(message); body.add("messages", messages);
+            request.url(ApiProvider.chatEndpoint(config.getProvider())).header("Authorization", "Bearer " + config.getApiKey());
+        }
+        try (Response response = client.newCall(request.post(RequestBody.create(body.toString(), JSON)).build()).execute()) {
+            if (!response.isSuccessful()) throw new Failure(response.code());
+            if (response.body() == null) throw new Failure(-2);
+            try {
+                JsonObject parsed = JsonParser.parseString(response.body().string()).getAsJsonObject();
+                if (LLMConfig.PROVIDER_GEMINI.equals(config.getProvider())) {
+                    JsonArray parts = parsed.getAsJsonArray("candidates").get(0).getAsJsonObject()
+                            .getAsJsonObject("content").getAsJsonArray("parts");
+                    StringBuilder text = new StringBuilder();
+                    for (JsonElement element : parts) {
+                        JsonObject part = element.getAsJsonObject();
+                        if (part.has("thought") && part.get("thought").getAsBoolean()) continue;
+                        if (part.has("text")) text.append(part.get("text").getAsString());
+                    }
+                    if (text.length() == 0) throw new Failure(-2);
+                    return text.toString();
+                }
+                return parsed.getAsJsonArray("choices").get(0).getAsJsonObject()
+                        .getAsJsonObject("message").get("content").getAsString();
+            } catch (RuntimeException malformed) { throw new Failure(-2); }
+        }
+    }
+
     public void cancel() { client.dispatcher().cancelAll(); }
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
 

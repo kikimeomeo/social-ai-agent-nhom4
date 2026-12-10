@@ -653,4 +653,25 @@
     <string name="usage_log_note">Ước tính giá công bố: USD %1$s. Xem số API báo theo từng request trong Cài đặt.</string>
     <string name="social_connection_updated">Đã cập nhật trạng thái kết nối.</string>
     <string name="social_connection_error">Chưa kết nối được. Kiểm tra token, thời hạn và quyền truy cập của kênh.</string>
+
+    <!-- F7/F8 -->
+    <string name="f78_reported">API ghi nhận</string>
+    <string name="f78_estimated">Ước tính</string>
+    <string name="f78_reset_confirm">Đặt lại bộ đếm cũ? Lịch sử request trong ledger vẫn được giữ.</string>
+    <string name="f78_sync_offline">Đang ngoại tuyến, chưa thể làm mới số liệu.</string>
+    <string name="f78_sync_unavailable">Chưa có kênh kết nối hoặc đồng bộ thất bại.</string>
+    <string name="f78_ai_source">Báo cáo AI dựa trên số liệu đã lưu</string>
+    <string name="f78_daily_limit">Hạn mức token mỗi ngày</string>
+    <string name="f78_monthly_limit">Hạn mức chi phí mỗi tháng (USD)</string>
+    <string name="f78_budget_note">0 hoặc để trống = không giới hạn. Request đang chạy có thể vượt phần còn lại. Usage chưa rõ không được tính là 0.</string>
+    <string name="f78_save_budget">Lưu hạn mức</string>
+    <string name="f78_invalid_budget">Nhập số không âm hợp lệ.</string>
+    <string name="f78_budget_blocked">Đã chạm hạn mức. Mở Cài đặt để điều chỉnh hoặc bật Demo.</string>
+    <string name="f78_budget_warning" formatted="false">Đã dùng từ 80% hạn mức.</string>
+    <string name="f78_budget_available">Hạn mức còn khả dụng.</string>
+    <string name="f78_token_saved">Đã lưu token · </string>
+    <string name="f78_analyze_week">Phân tích lại bằng AI</string>
+    <string name="f78_report_loading">Đang tải báo cáo tuần…</string>
+    <string name="f78_report_error">Chưa thể tạo báo cáo, giữ kết quả gần nhất.</string>
+    <string name="f78_report_stale">Số liệu đã thay đổi. Bấm Phân tích lại để cập nhật báo cáo.</string>
 </resources>

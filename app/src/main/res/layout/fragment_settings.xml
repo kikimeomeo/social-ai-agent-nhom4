@@ -687,6 +687,39 @@
                             android:layout_marginTop="12dp" android:text="@string/usage_recent" android:textStyle="bold" />
                         <TextView android:id="@+id/tvRecentUsage" android:layout_width="match_parent"
                             android:layout_height="wrap_content" android:textSize="11sp" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/f78_daily_limit"
+                            android:layout_marginTop="12dp" />
+                        <EditText
+                            android:id="@+id/etDailyTokenLimit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:inputType="number"
+                            android:singleLine="true"
+                            android:hint="0" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/f78_monthly_limit"
+                            android:layout_marginTop="12dp" />
+                        <EditText
+                            android:id="@+id/etMonthlyCostLimit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:inputType="numberDecimal"
+                            android:singleLine="true"
+                            android:hint="0" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/f78_budget_note" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSaveBudget"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/f78_save_budget" />
+                        <TextView android:id="@+id/tvBudgetStatus" android:layout_width="match_parent" android:layout_height="wrap_content" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

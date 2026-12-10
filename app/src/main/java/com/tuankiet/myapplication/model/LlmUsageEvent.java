@@ -12,6 +12,7 @@ public final class LlmUsageEvent {
     public String outcome="unknown";
     public Long inputTokens, outputTokens, totalTokens, reasoningTokens;
     public BigDecimal reportedCost;
+    public BigDecimal estimatedCost;
 
     public LlmUsageEvent(String provider,String model) {this.provider=provider;requestedModel=model;actualModel=model;}
     private static Long count(JsonObject object,String key) {

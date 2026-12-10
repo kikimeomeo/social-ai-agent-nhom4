@@ -31,6 +31,11 @@ public class SettingsFragment extends Fragment {
     private MockDataRepository repository;
     private ApiSettingsController apiSettings;
     private boolean updatingAccountUi = false;
+    private String lastFbToken, lastThreadsToken;
+    private final java.util.concurrent.ExecutorService usageExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final android.os.Handler usageHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private int usageVersion;
+
 
     @Nullable
     @Override
@@ -48,6 +53,19 @@ public class SettingsFragment extends Fragment {
         apiSettings = new ApiSettingsController(this, binding, prefManager);
         loadSettings();
         setupListeners();
+        binding.etDailyTokenLimit.setText(String.valueOf(prefManager.getDailyTokenLimit()));
+        binding.etMonthlyCostLimit.setText(prefManager.getMonthlyCostLimit().toPlainString());
+        binding.btnSaveBudget.setOnClickListener(v -> {
+            try {
+                String tokens = binding.etDailyTokenLimit.getText().toString().trim();
+                String cost = binding.etMonthlyCostLimit.getText().toString().trim().replace(',', '.');
+                prefManager.saveBudgetLimits(tokens.isEmpty() ? 0L : Long.parseLong(tokens),
+                        cost.isEmpty() ? java.math.BigDecimal.ZERO : new java.math.BigDecimal(cost));
+                refreshUsage();
+            } catch (IllegalArgumentException invalid) {
+                binding.tvBudgetStatus.setText(R.string.f78_invalid_budget);
+            }
+        });
     }
 
     public void loadSettings() {
@@ -56,18 +74,11 @@ public class SettingsFragment extends Fragment {
 
         // 1.1 Facebook & Threads Tokens
         String fbToken = prefManager.getFacebookToken();
-        if (fbToken != null && !fbToken.isEmpty()) {
-            binding.etSettingsFbToken.setText(fbToken);
-        } else {
-            binding.etSettingsFbToken.setText("");
-        }
-
+        if (lastFbToken == null || !lastFbToken.equals(fbToken)) binding.etSettingsFbToken.setText(fbToken);
+        lastFbToken = fbToken;
         String threadsToken = prefManager.getThreadsToken();
-        if (threadsToken != null && !threadsToken.isEmpty()) {
-            binding.etSettingsThreadsToken.setText(threadsToken);
-        } else {
-            binding.etSettingsThreadsToken.setText("");
-        }
+        if (lastThreadsToken == null || !lastThreadsToken.equals(threadsToken)) binding.etSettingsThreadsToken.setText(threadsToken);
+        lastThreadsToken = threadsToken;
 
         apiSettings.load();
         LLMConfig config = prefManager.getConfig();
@@ -89,16 +100,21 @@ public class SettingsFragment extends Fragment {
     }
 
     private void updateTokenMetrics(LLMConfig config) {
+        if (binding == null) return;
+        final FragmentSettingsBinding requestedBinding = binding;
+        final int version = ++usageVersion;
+        usageExecutor.execute(() -> {
+            try {
         com.tuankiet.myapplication.data.DatabaseHelper db=com.tuankiet.myapplication.data.DatabaseHelper.getInstance(requireContext());
         java.util.Calendar day=java.util.Calendar.getInstance();
         day.set(java.util.Calendar.HOUR_OF_DAY,0);day.set(java.util.Calendar.MINUTE,0);
         day.set(java.util.Calendar.SECOND,0);day.set(java.util.Calendar.MILLISECOND,0);
         java.util.Calendar month=(java.util.Calendar)day.clone();month.set(java.util.Calendar.DAY_OF_MONTH,1);
         long until=System.currentTimeMillis()+1;
-        binding.tvTodayTokens.setText(usageText(db.getUsageSummary(day.getTimeInMillis(),until)));
-        binding.tvMonthTokens.setText(usageText(db.getUsageSummary(month.getTimeInMillis(),until)));
-        binding.tvTotalTokens.setText(usageText(db.getUsageSummary(0,until)));
-        binding.tvTotalCost.setText(getString(R.string.usage_legacy,config.getTotalTokensUsed(),config.getTotalCostUsd()));
+        String today = usageText(db.getUsageSummary(day.getTimeInMillis(),until));
+        String monthText = usageText(db.getUsageSummary(month.getTimeInMillis(),until));
+        String total = usageText(db.getUsageSummary(0,until));
+        String legacy = getString(R.string.usage_legacy,config.getTotalTokensUsed(),config.getTotalCostUsd());
         StringBuilder recent=new StringBuilder();
         for(com.tuankiet.myapplication.model.LlmUsageEvent event:db.getRecentUsage(8)) {
             if(recent.length()>0)recent.append("\n\n");
@@ -106,9 +122,30 @@ public class SettingsFragment extends Fragment {
             recent.append(getString(R.string.usage_request,time,event.provider,event.actualModel,
                 event.totalTokens==null?getString(R.string.usage_unknown):event.totalTokens.toString(),
                 event.inputTokens==null?"—":event.inputTokens.toString(),event.outputTokens==null?"—":event.outputTokens.toString(),
-                event.reportedCost==null?getString(R.string.usage_unknown):"$"+event.reportedCost.toPlainString(),event.httpStatus==0?"—":String.valueOf(event.httpStatus)));
+                event.reportedCost!=null?"$"+event.reportedCost.toPlainString()+" ("+getString(R.string.f78_reported)+")":event.estimatedCost!=null?"$"+event.estimatedCost.toPlainString()+" ("+getString(R.string.f78_estimated)+")":getString(R.string.usage_unknown),event.httpStatus==0?"—":String.valueOf(event.httpStatus)));
         }
-        binding.tvRecentUsage.setText(recent.length()==0?getString(R.string.usage_empty):recent.toString());
+        com.tuankiet.myapplication.util.LlmBudgetManager.Status budget = com.tuankiet.myapplication.util.LlmBudgetManager.current(requireContext());
+        String recentText = recent.length()==0?getString(R.string.usage_empty):recent.toString();
+        usageHandler.post(() -> {
+            if (binding != requestedBinding || version != usageVersion) return;
+            binding.tvTodayTokens.setText(today);
+            binding.tvMonthTokens.setText(monthText);
+            binding.tvTotalTokens.setText(total);
+            binding.tvTotalCost.setText(legacy);
+            binding.tvRecentUsage.setText(recentText);
+            binding.tvBudgetStatus.setText(budget.level == com.tuankiet.myapplication.util.LlmBudgetManager.Level.BLOCKED ?
+                    R.string.f78_budget_blocked : budget.level == com.tuankiet.myapplication.util.LlmBudgetManager.Level.WARNING ?
+                    R.string.f78_budget_warning : R.string.f78_budget_available);
+            binding.tvBudgetStatus.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(),
+                    budget.level == com.tuankiet.myapplication.util.LlmBudgetManager.Level.BLOCKED ? R.color.status_red :
+                    budget.level == com.tuankiet.myapplication.util.LlmBudgetManager.Level.WARNING ? R.color.status_amber : R.color.text_secondary));
+        });
+            } catch (RuntimeException error) {
+                usageHandler.post(() -> {
+                    if (binding == requestedBinding && version == usageVersion) binding.tvRecentUsage.setText(R.string.usage_unknown);
+                });
+            }
+        });
     }
 
     private void setupListeners() {
@@ -262,72 +299,45 @@ public class SettingsFragment extends Fragment {
 
         // Reset Tokens
         binding.btnResetTokens.setOnClickListener(v -> {
+            com.tuankiet.myapplication.util.AppDialogHelper.showConfirmSheet(requireContext(),
+                    getString(R.string.usage_reset_legacy), getString(R.string.f78_reset_confirm),
+                    getString(android.R.string.ok), getString(android.R.string.cancel), true, () -> {
             prefManager.resetTokenStats();
             LLMConfig updated = prefManager.getConfig();
             updateTokenMetrics(updated);
             Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.usage_legacy_reset), Toast.LENGTH_SHORT).show();
+            });
         });
     }
 
-    private void refreshAccountDisplay() {
-        if (binding == null) return;
-
-        boolean demoMode = prefManager.isDemoMode();
-        boolean realFbConnected = (prefManager.getFacebookToken() != null && !prefManager.getFacebookToken().trim().isEmpty())
-                || (prefManager.getFacebookPageToken() != null && !prefManager.getFacebookPageToken().trim().isEmpty());
-        boolean realThConnected = prefManager.getThreadsToken() != null && !prefManager.getThreadsToken().trim().isEmpty();
-
+    void refreshAccountDisplay() {
+        if (binding == null || prefManager == null) return;
         List<SocialAccount> accounts = repository.getAccounts();
-        for (SocialAccount acc : accounts) {
-            if (acc.getPlatform() == SocialPlatform.FACEBOOK) {
-                if (realFbConnected) {
-                    String pageName = prefManager.getFacebookPageName();
-                    if (pageName == null || pageName.trim().isEmpty()) {
-                        pageName = acc.getAccountName();
-                    }
-                    binding.tvSettingsFbDesc.setText(getString(com.tuankiet.myapplication.R.string.message_connected) + pageName);
-                    binding.tvSettingsFbDesc.setTextColor(getResources().getColor(R.color.status_green));
-                    String fbToken = prefManager.getFacebookToken();
-                    if (fbToken != null && !fbToken.isEmpty() && binding.etSettingsFbToken.getText().toString().isEmpty()) {
-                        binding.etSettingsFbToken.setText(fbToken);
-                    }
-                } else if (demoMode) {
-                    binding.tvSettingsFbDesc.setText(getString(R.string.ui_demo_channel_status));
-                    binding.tvSettingsFbDesc.setTextColor(getResources().getColor(R.color.primary_dark));
-                } else {
-                    String rawStatus = acc.getStatusMessage() != null ? acc.getStatusMessage() : "";
-                    boolean isExpired = rawStatus.contains("hết hạn")
-                            || rawStatus.toLowerCase(Locale.ROOT).contains("expired");
-                    String msg = isExpired
-                            ? getString(com.tuankiet.myapplication.R.string.message_token_expired_reconnect_your_account)
-                            : getString(com.tuankiet.myapplication.R.string.message_not_connected_2);
-                    binding.tvSettingsFbDesc.setText(msg);
-                    binding.tvSettingsFbDesc.setTextColor(getResources().getColor(
-                            isExpired ? R.color.status_red : R.color.text_muted));
-                }
-            } else if (acc.getPlatform() == SocialPlatform.THREADS) {
-                if (realThConnected) {
-                    String handle = prefManager.getThreadsUsername();
-                    if (handle == null || handle.trim().isEmpty()) {
-                        handle = acc.getHandle() != null ? acc.getHandle() : acc.getAccountName();
-                    }
-                    if (handle != null && !handle.startsWith("@")) {
-                        handle = "@" + handle;
-                    }
-                    binding.tvSettingsThreadsDesc.setText(getString(com.tuankiet.myapplication.R.string.message_connected) + handle);
-                    binding.tvSettingsThreadsDesc.setTextColor(getResources().getColor(R.color.status_green));
-                    String token = prefManager.getThreadsToken();
-                    if (token != null && !token.isEmpty() && binding.etSettingsThreadsToken.getText().toString().isEmpty()) {
-                        binding.etSettingsThreadsToken.setText(token);
-                    }
-                } else if (demoMode) {
-                    binding.tvSettingsThreadsDesc.setText(getString(R.string.ui_demo_channel_status));
-                    binding.tvSettingsThreadsDesc.setTextColor(getResources().getColor(R.color.primary_dark));
-                } else {
-                    binding.tvSettingsThreadsDesc.setText(getString(com.tuankiet.myapplication.R.string.message_not_configured));
-                    binding.tvSettingsThreadsDesc.setTextColor(getResources().getColor(R.color.text_muted));
-                }
-            }
+        renderAccount(binding.tvSettingsFbDesc, SocialPlatform.FACEBOOK, accounts);
+        renderAccount(binding.tvSettingsThreadsDesc, SocialPlatform.THREADS, accounts);
+    }
+
+    private void renderAccount(android.widget.TextView view, SocialPlatform platform, List<SocialAccount> accounts) {
+        boolean facebook = platform == SocialPlatform.FACEBOOK;
+        String token = facebook ? prefManager.getFacebookPageToken() : prefManager.getThreadsToken();
+        boolean present = token != null && !token.trim().isEmpty();
+        boolean independentPage = facebook && prefManager.hasSavedFacebookPageToken();
+        boolean expired = present && !independentPage && prefManager.isTokenExpired(platform);
+        boolean connected = false;
+        for (SocialAccount account : accounts) {
+            if (account.getPlatform() == platform) connected = account.isConnected();
+        }
+        if (expired) {
+            view.setText(R.string.message_token_expired_reconnect_your_account);
+            view.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.status_red));
+        } else if (present) {
+            String name = facebook ? prefManager.getFacebookPageName() : prefManager.getThreadsUsername();
+            view.setText((connected ? getString(R.string.message_connected) : getString(R.string.f78_token_saved)) +
+                    (name == null ? "" : name));
+            view.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), connected ? R.color.status_green : R.color.text_secondary));
+        } else {
+            view.setText(R.string.message_not_connected_2);
+            view.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.text_muted));
         }
     }
 
@@ -342,9 +352,16 @@ public class SettingsFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        usageVersion++;
+        usageHandler.removeCallbacksAndMessages(null);
         if (apiSettings != null) apiSettings.close();
         super.onDestroyView();
         binding = null;
     }
+    @Override public void onDestroy() {
+        usageExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
 }
 
