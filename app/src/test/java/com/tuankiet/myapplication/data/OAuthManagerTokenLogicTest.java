@@ -84,4 +84,19 @@ public class OAuthManagerTokenLogicTest {
         assertFalse("Unverified network/API failure must not trigger onSuccess", successCalled.get());
         assertTrue("Default onUnverified delegates to onError so caller knows it is unverified", errorCalled.get());
     }
+
+    @Test
+    public void testExpiryTimestampAndChannelConnectionHelpers() {
+        long now = 1_700_000_000_000L;
+        assertFalse(SecurePreferenceManager.isExpiryTimestampExpired(0L, now));
+        assertFalse(SecurePreferenceManager.isExpiryTimestampExpired(now + 60_000L, now));
+        assertTrue(SecurePreferenceManager.isExpiryTimestampExpired(now, now));
+        assertTrue(SecurePreferenceManager.isExpiryTimestampExpired(1L, now));
+
+        assertFalse(SecurePreferenceManager.isChannelConnectedState(false, "valid_token", false));
+        assertFalse(SecurePreferenceManager.isChannelConnectedState(true, "", false));
+        assertFalse(SecurePreferenceManager.isChannelConnectedState(true, null, false));
+        assertFalse(SecurePreferenceManager.isChannelConnectedState(true, "valid_token", true));
+        assertTrue(SecurePreferenceManager.isChannelConnectedState(true, "valid_token", false));
+    }
 }

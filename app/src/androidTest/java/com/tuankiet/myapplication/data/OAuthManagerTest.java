@@ -73,8 +73,12 @@ public class OAuthManagerTest {
         assertEquals(testPageName, prefManager.getFacebookPageName());
         assertFalse(prefManager.isFacebookTokenExpired());
 
+        prefManager.saveFacebookPageCredentials(testPageId, "EAAG_page_token");
+        assertEquals("EAAG_page_token", prefManager.getFacebookPageToken());
+
         prefManager.clearFacebookToken();
         assertTrue(prefManager.getFacebookToken().isEmpty());
+        assertTrue(prefManager.getFacebookPageToken().isEmpty());
         assertTrue(prefManager.isFacebookTokenExpired());
     }
 

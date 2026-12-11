@@ -13,9 +13,11 @@ import androidx.fragment.app.DialogFragment;
 import com.tuankiet.myapplication.R;
 import com.tuankiet.myapplication.data.DatabaseHelper;
 import com.tuankiet.myapplication.data.OAuthManager;
+import com.tuankiet.myapplication.data.SecurePreferenceManager;
 import com.tuankiet.myapplication.databinding.DialogChannelDetailBinding;
 import com.tuankiet.myapplication.model.SocialAccount;
 import com.tuankiet.myapplication.model.SocialPlatform;
+import com.tuankiet.myapplication.util.AppDialogHelper;
 
 import java.util.List;
 
@@ -97,7 +99,9 @@ public class ChannelDetailDialogFragment extends DialogFragment {
             binding.tvCapAnalytics.setText(getString(com.tuankiet.myapplication.R.string.message_get_original_post_links_and_engagement_metrics));
         }
 
-        boolean isConnected = target != null && target.isConnected();
+        boolean dbConnected = target != null && target.isConnected();
+        boolean isConnected = SecurePreferenceManager.getInstance(requireContext())
+                .isChannelEffectivelyConnected(platform, dbConnected);
         binding.tvDetailStatusBadge.setText(isConnected ? getString(com.tuankiet.myapplication.R.string.ui_connected) : getString(com.tuankiet.myapplication.R.string.message_not_connected));
         binding.tvDetailStatusBadge.setTextColor(getResources().getColor(isConnected ? R.color.status_green : R.color.text_muted));
         binding.tvDetailStatusBadge.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
@@ -117,7 +121,21 @@ public class ChannelDetailDialogFragment extends DialogFragment {
                 @Override
                 public void onSuccess(SocialPlatform p, String message) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_LONG).show();
+                        String msg = (message != null && !message.trim().isEmpty())
+                                ? message
+                                : getString(com.tuankiet.myapplication.R.string.social_connection_updated);
+                        Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
+                        loadAccountData();
+                    }
+                }
+
+                @Override
+                public void onUnverified(SocialPlatform p, String message) {
+                    if (isAdded()) {
+                        String msg = (message != null && !message.trim().isEmpty())
+                                ? message
+                                : getString(com.tuankiet.myapplication.R.string.social_connection_error);
+                        Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
                         loadAccountData();
                     }
                 }
@@ -125,7 +143,10 @@ public class ChannelDetailDialogFragment extends DialogFragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded()) {
-                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_LONG).show();
+                        String msg = (errorMessage != null && !errorMessage.trim().isEmpty())
+                                ? errorMessage
+                                : getString(com.tuankiet.myapplication.R.string.social_connection_error);
+                        Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
                         loadAccountData();
                     }
                 }
@@ -138,9 +159,21 @@ public class ChannelDetailDialogFragment extends DialogFragment {
         });
 
         binding.btnDetailDisconnect.setOnClickListener(v -> {
-            OAuthManager.getInstance(requireContext()).disconnectChannel(platform);
-            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_disconnected_and_removed_the_token_for) + platform.getDisplayName(), Toast.LENGTH_SHORT).show();
-            loadAccountData();
+            if (!isAdded() || getContext() == null) return;
+            AppDialogHelper.showConfirmSheet(
+                    requireContext(),
+                    getString(R.string.f1_disconnect_confirm_title),
+                    getString(R.string.f1_disconnect_confirm_message, platform.getDisplayName()),
+                    getString(R.string.f1_disconnect_confirm_positive),
+                    getString(R.string.message_cancel),
+                    true,
+                    () -> {
+                        if (!isAdded() || getContext() == null) return;
+                        OAuthManager.getInstance(requireContext()).disconnectChannel(platform);
+                        Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_disconnected_and_removed_the_token_for) + platform.getDisplayName(), Toast.LENGTH_SHORT).show();
+                        loadAccountData();
+                    }
+            );
         });
 
         binding.btnDetailClose.setOnClickListener(v -> dismiss());
