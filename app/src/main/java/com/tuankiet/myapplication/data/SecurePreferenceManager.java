@@ -517,4 +517,18 @@ public class SecurePreferenceManager {
     public void saveThreadsUserId(String userId) {
         prefs.edit().putString(KEY_THREADS_USER_ID, userId != null ? userId.trim() : "me").apply();
     }
+    public long getDailyTokenLimit() { return prefs.getLong("f78_daily_token_limit", 0L); }
+    public java.math.BigDecimal getMonthlyCostLimit() {
+        try { return new java.math.BigDecimal(prefs.getString("f78_monthly_cost_limit", "0")); }
+        catch (NumberFormatException error) { return java.math.BigDecimal.ZERO; }
+    }
+    public void saveBudgetLimits(long tokens, java.math.BigDecimal cost) {
+        if (tokens < 0 || cost == null || cost.signum() < 0) throw new IllegalArgumentException("Invalid budget");
+        prefs.edit().putLong("f78_daily_token_limit", tokens)
+                .putString("f78_monthly_cost_limit", cost.toPlainString()).apply();
+    }
+    public boolean hasSavedFacebookPageToken() {
+        return !prefs.getString(KEY_FB_PAGE_TOKEN, "").isEmpty();
+    }
+
 }

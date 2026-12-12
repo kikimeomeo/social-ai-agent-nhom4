@@ -31,6 +31,11 @@ public class AnalyticsFragment extends Fragment {
     private FragmentAnalyticsBinding binding;
     private MockDataRepository repository;
     private boolean syncInProgress;
+    private final java.util.concurrent.ExecutorService reportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private com.tuankiet.myapplication.util.WeeklyInsightsGenerator reportGenerator;
+    private boolean reportLoading;
+    private int reportVersion;
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Nullable
@@ -44,6 +49,8 @@ public class AnalyticsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         repository = MockDataRepository.getInstance(requireContext());
+        reportGenerator = new com.tuankiet.myapplication.util.WeeklyInsightsGenerator(requireContext());
+        binding.btnWeeklyInsights.setOnClickListener(v -> loadWeeklyReport(true));
 
         binding.swipeRefreshAnalytics.setColorSchemeColors(
                 getResources().getColor(R.color.primary),
@@ -59,11 +66,6 @@ public class AnalyticsFragment extends Fragment {
     }
 
     private void loadAnalytics() {
-        boolean isOffline = !NetworkUtils.isNetworkAvailable(requireContext());
-        if (isOffline && isAdded()) {
-            Toast.makeText(getContext(), getString(R.string.message_offline_showing_saved_data), Toast.LENGTH_SHORT).show();
-        }
-
         AnalyticsData data = repository.getAnalyticsData();
 
         // 0. Overview KPI Cards
@@ -123,17 +125,8 @@ public class AnalyticsFragment extends Fragment {
             topPost = getString(R.string.ui_no_top_post_yet);
         }
         binding.tvTopPost.setText(topPost);
-        String summary = data.getWeeklyAiSummary() != null
-                ? data.getWeeklyAiSummary().replace("LinkedIn", "Threads")
-                : "";
-        binding.tvWeeklySummary.setText(summary);
-        String advice = data.getNextWeekAdvice() != null
-                ? data.getNextWeekAdvice().replace("LinkedIn", "Threads")
-                : "";
-        if (advice.trim().isEmpty() || advice.contains("Duy trì đăng bài đều đặn")) {
-            advice = getString(R.string.ui_default_weekly_advice);
-        }
-        binding.tvNextWeekAdvice.setText(advice);
+        if (binding.tvWeeklySummary.getText().length() == 0) binding.tvWeeklySummary.setText(R.string.f78_report_loading);
+        binding.tvNextWeekAdvice.setVisibility(View.GONE);
     }
 
     @Override
@@ -141,6 +134,7 @@ public class AnalyticsFragment extends Fragment {
         super.onResume();
         if (binding != null) {
             loadAnalytics();
+            loadWeeklyReport(false);
             syncFollowers(false);
         }
     }
@@ -153,6 +147,7 @@ public class AnalyticsFragment extends Fragment {
         Context appContext = requireContext().getApplicationContext();
         if (!NetworkUtils.isNetworkAvailable(appContext)) {
             if (binding != null) binding.swipeRefreshAnalytics.setRefreshing(false);
+            if (forceRefresh) Toast.makeText(requireContext(), R.string.f78_sync_offline, Toast.LENGTH_SHORT).show();
             return;
         }
         if (!forceRefresh) {
@@ -178,19 +173,91 @@ public class AnalyticsFragment extends Fragment {
                     if (isAdded() && binding != null) {
                         binding.swipeRefreshAnalytics.setRefreshing(false);
                         loadAnalytics();
-                        if (forceRefresh && didSync) {
-                            Toast.makeText(getContext(), getString(R.string.message_analytics_updated), Toast.LENGTH_SHORT).show();
-                        }
+                        if (forceRefresh) Toast.makeText(getContext(), didSync ?
+                                R.string.message_analytics_updated : R.string.f78_sync_unavailable, Toast.LENGTH_SHORT).show();
                     }
                 });
             }
         }).start();
     }
 
+    private void loadWeeklyReport(boolean force) {
+        if (binding == null || reportLoading) return;
+        reportLoading = true;
+        final FragmentAnalyticsBinding requested = binding;
+        final com.tuankiet.myapplication.util.WeeklyInsightsGenerator generator = reportGenerator;
+        final int version = ++reportVersion;
+        binding.btnWeeklyInsights.setEnabled(false);
+        binding.btnWeeklyInsights.setText(R.string.f78_report_loading);
+        binding.tvWeeklyBudgetNotice.setVisibility(View.GONE);
+        final Context appContext = requireContext().getApplicationContext();
+        reportExecutor.execute(() -> {
+            try {
+                if (!SecurePreferenceManager.getInstance(appContext).getConfig().isDemoMode()
+                        && NetworkUtils.isNetworkAvailable(appContext)) {
+                    com.tuankiet.myapplication.util.LlmBudgetManager.Status budget =
+                            com.tuankiet.myapplication.util.LlmBudgetManager.current(appContext);
+                    if (budget.level == com.tuankiet.myapplication.util.LlmBudgetManager.Level.WARNING) {
+                        mainHandler.post(() -> {
+                            if (binding != requested || version != reportVersion) return;
+                            binding.tvWeeklyBudgetNotice.setText(R.string.f78_budget_warning);
+                            binding.tvWeeklyBudgetNotice.setTextColor(androidx.core.content.ContextCompat.getColor(appContext, R.color.status_amber));
+                            binding.tvWeeklyBudgetNotice.setVisibility(View.VISIBLE);
+                        });
+                    }
+                }
+                String report = generator.generate(force);
+                mainHandler.post(() -> {
+                    if (binding != requested || version != reportVersion) return;
+                    reportLoading = false;
+                    binding.btnWeeklyInsights.setEnabled(true);
+                    binding.btnWeeklyInsights.setText(R.string.f78_analyze_week);
+                    binding.tvWeeklySummary.setText(report);
+                });
+            } catch (java.io.IOException | RuntimeException error) {
+                mainHandler.post(() -> {
+                    if (binding != requested || version != reportVersion) return;
+                    reportLoading = false;
+                    binding.btnWeeklyInsights.setEnabled(true);
+                    binding.btnWeeklyInsights.setText(R.string.f78_analyze_week);
+                    if (error instanceof com.tuankiet.myapplication.util.LlmBudgetManager.ExceededException) {
+                        if (binding.tvWeeklySummary.getText().toString().equals(getString(R.string.f78_report_loading)))
+                            binding.tvWeeklySummary.setText(R.string.f78_budget_blocked);
+                        binding.tvWeeklyBudgetNotice.setText(R.string.f78_budget_blocked);
+                        binding.tvWeeklyBudgetNotice.setTextColor(androidx.core.content.ContextCompat.getColor(appContext, R.color.status_red));
+                        binding.tvWeeklyBudgetNotice.setVisibility(View.VISIBLE);
+                        if (!force || !isResumed() || !isVisible()) return;
+                        new androidx.appcompat.app.AlertDialog.Builder(requireContext()).setMessage(R.string.f78_budget_blocked)
+                                .setPositiveButton(R.string.nav_settings, (dialog, which) ->
+                                        ((com.tuankiet.myapplication.MainActivity) requireActivity()).navigateToTab(R.id.nav_settings))
+                                .setNegativeButton(R.string.f78_enable_demo, (dialog, which) -> {
+                                    if (!isAdded() || binding != requested) return;
+                                    SecurePreferenceManager.getInstance(appContext).setDemoMode(true);
+                                    loadWeeklyReport(true);
+                                })
+                                .setNeutralButton(android.R.string.cancel, null).show();
+                    } else {
+                        Toast.makeText(requireContext(), R.string.f78_report_error, Toast.LENGTH_SHORT).show();
+                        if (binding.tvWeeklySummary.getText().toString().equals(getString(R.string.f78_report_loading)))
+                            binding.tvWeeklySummary.setText(R.string.f78_report_error);
+                    }
+                });
+            }
+        });
+    }
+
     @Override
     public void onDestroyView() {
+        reportVersion++;
+        reportLoading = false;
+        if (reportGenerator != null) reportGenerator.cancel();
         super.onDestroyView();
         binding = null;
     }
+    @Override public void onDestroy() {
+        reportExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
 }
 
