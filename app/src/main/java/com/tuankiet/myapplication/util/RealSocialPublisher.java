@@ -11,9 +11,13 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.widget.Toast;
 
+import androidx.annotation.StringRes;
+import androidx.core.content.ContextCompat;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.tuankiet.myapplication.R;
 import com.tuankiet.myapplication.agent.AIAgentOrchestrator;
 import com.tuankiet.myapplication.agent.CommentSafetyPolicy;
 import com.tuankiet.myapplication.data.DatabaseHelper;
@@ -24,6 +28,7 @@ import com.tuankiet.myapplication.model.SocialPlatform;
 import com.tuankiet.myapplication.repository.MockDataRepository;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -73,19 +78,67 @@ public class RealSocialPublisher {
     }
 
     private static final OkHttpClient client = new OkHttpClient();
-    private static final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static volatile Handler mainHandler;
+    private static volatile Context appContext;
     private static final Set<String> botPublishedReplyIds = Collections.synchronizedSet(new HashSet<>());
     private static boolean isAutoScannerRunning = false;
     private static final AtomicBoolean isScanningInProgress = new AtomicBoolean(false);
     private static boolean hasShownPermissionHint = false;
     private static OnCommentsUpdatedListener commentsUpdatedListener;
 
+    private static Handler getMainHandler() {
+        Handler h = mainHandler;
+        if (h == null) {
+            synchronized (RealSocialPublisher.class) {
+                h = mainHandler;
+                if (h == null) {
+                    h = new Handler(Looper.getMainLooper());
+                    mainHandler = h;
+                }
+            }
+        }
+        return h;
+    }
+
+    private static void captureContext(Context context) {
+        if (context != null) {
+            appContext = context.getApplicationContext();
+        }
+    }
+
+    private static String str(@StringRes int resId, String fallback, Object... args) {
+        return str(appContext, resId, fallback, args);
+    }
+
+    private static String str(Context context, @StringRes int resId, String fallback, Object... args) {
+        Context ctx = context != null ? context : appContext;
+        if (ctx != null) {
+            try {
+                Context localized = ContextCompat.getContextForLanguage(ctx);
+                return args.length > 0 ? localized.getString(resId, args) : localized.getString(resId);
+            } catch (Exception ignored) {}
+        }
+        return args.length > 0 ? String.format(Locale.ROOT, fallback, args) : fallback;
+    }
+
+    private static void postSuccess(ApiPublishCallback callback, String postUrl, String postId) {
+        if (callback != null) {
+            getMainHandler().post(() -> callback.onSuccess(postUrl, postId));
+        }
+    }
+
+    private static void postError(ApiPublishCallback callback, String errorMessage) {
+        if (callback != null) {
+            getMainHandler().post(() -> callback.onError(errorMessage));
+        }
+    }
+
     public static void setOnCommentsUpdatedListener(OnCommentsUpdatedListener listener) {
         commentsUpdatedListener = listener;
     }
 
     public static void notifyCommentsUpdated() {
-        mainHandler.post(() -> {
+        getMainHandler().post(() -> {
             if (commentsUpdatedListener != null) {
                 commentsUpdatedListener.onCommentsUpdated();
             }
@@ -98,6 +151,7 @@ public class RealSocialPublisher {
     public static void startAutoCommentScanner(Context context) {
         if (isAutoScannerRunning || context == null) return;
         isAutoScannerRunning = true;
+        captureContext(context);
         final Context appContext = context.getApplicationContext();
 
         Runnable scannerRunnable = new Runnable() {
@@ -118,11 +172,11 @@ public class RealSocialPublisher {
                         }
                     }).start();
                 }
-                mainHandler.postDelayed(this, 30000); // Quét nhẹ mỗi 30 giây khi app foreground
+                getMainHandler().postDelayed(this, 30000); // Quét nhẹ mỗi 30 giây khi app foreground
             }
         };
 
-        mainHandler.postDelayed(scannerRunnable, 5000);
+        getMainHandler().postDelayed(scannerRunnable, 5000);
     }
 
     /**
@@ -131,6 +185,7 @@ public class RealSocialPublisher {
      */
     public static void shareToRealApp(Activity activity, SocialPlatform platform, String text) {
         if (activity == null || text == null) return;
+        captureContext(activity);
 
         ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard != null) {
@@ -159,7 +214,7 @@ public class RealSocialPublisher {
             try {
                 activity.startActivity(intent);
                 appLaunched = true;
-                Toast.makeText(activity, "📋 Đã sao chép nội dung! Đang mở ứng dụng " + platformName + " để đăng...", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, str(R.string.f5_share_copied_opening, "Copied content! Opening %1$s...", platformName), Toast.LENGTH_LONG).show();
             } catch (Exception e) {
                 appLaunched = false;
             }
@@ -168,9 +223,9 @@ public class RealSocialPublisher {
         if (!appLaunched) {
             Intent chooser = Intent.createChooser(new Intent(Intent.ACTION_SEND)
                     .setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, text), "Chia sẻ bài viết SocialAI lên:");
+                    .putExtra(Intent.EXTRA_TEXT, text), str(R.string.f5_share_chooser_title, "Share SocialAI post to:"));
             activity.startActivity(chooser);
-            Toast.makeText(activity, "📋 Đã sao chép nội dung AI! Vui lòng chọn ứng dụng để đăng.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, str(R.string.f5_share_copied_choose, "Content copied! Please choose an app to publish."), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -179,6 +234,7 @@ public class RealSocialPublisher {
      */
     public static void shareToThreads(Activity activity, String text) {
         if (activity == null || text == null) return;
+        captureContext(activity);
 
         ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard != null) {
@@ -193,12 +249,12 @@ public class RealSocialPublisher {
 
         try {
             activity.startActivity(intent);
-            Toast.makeText(activity, "📋 Đã sao chép nội dung! Đang mở Threads...", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, str(R.string.f5_share_copied_threads, "Content copied! Opening Threads..."), Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             try {
                 Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://threads.net"));
                 activity.startActivity(webIntent);
-                Toast.makeText(activity, "📋 Đã sao chép nội dung! Đang mở Threads trên trình duyệt.", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, str(R.string.f5_share_copied_threads_web, "Content copied! Opening Threads in browser."), Toast.LENGTH_LONG).show();
             } catch (Exception ignored) {}
         }
     }
@@ -208,7 +264,7 @@ public class RealSocialPublisher {
      */
     public static void postToThreadsViaApi(String threadsUserId, String accessToken, String text, ApiPublishCallback callback) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
-            callback.onError("Thiếu Threads User Access Token!");
+            postError(callback, str(R.string.f5_threads_missing_token, "Missing Threads User Access Token!"));
             return;
         }
 
@@ -225,23 +281,25 @@ public class RealSocialPublisher {
             client.newCall(meReq).enqueue(new Callback() {
                 @Override
                 public void onFailure(Call call, IOException e) {
-                    mainHandler.post(() -> callback.onError("Lỗi kết nối Threads API (/me): " + e.getMessage()));
+                    postError(callback, str(R.string.f5_threads_me_connect_error, "Threads API (/me) connection error: %1$s", e.getMessage()));
                 }
 
                 @Override
                 public void onResponse(Call call, Response response) throws IOException {
-                    if (response.isSuccessful() && response.body() != null) {
-                        String json = response.body().string();
-                        try {
-                            JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
-                            String resolvedId = obj.has("id") ? obj.get("id").getAsString() : "me";
-                            createAndPublishThreadsContainer(resolvedId, cleanToken, safeText, callback);
-                        } catch (Exception e) {
-                            createAndPublishThreadsContainer("me", cleanToken, safeText, callback);
+                    try (Response resp = response) {
+                        String rawBody = resp.body() != null ? resp.body().string() : "";
+                        if (resp.isSuccessful() && !rawBody.isEmpty()) {
+                            try {
+                                JsonObject obj = JsonParser.parseString(rawBody).getAsJsonObject();
+                                String resolvedId = obj.has("id") && !obj.get("id").isJsonNull() ? obj.get("id").getAsString() : "me";
+                                createAndPublishThreadsContainer(resolvedId, cleanToken, safeText, callback);
+                            } catch (Exception e) {
+                                createAndPublishThreadsContainer("me", cleanToken, safeText, callback);
+                            }
+                        } else {
+                            String err = !rawBody.isEmpty() ? rawBody : "HTTP " + resp.code();
+                            postError(callback, str(R.string.f5_threads_token_invalid, "Threads token is invalid or expired: %1$s", err));
                         }
-                    } else {
-                        String err = response.body() != null ? response.body().string() : "Mã lỗi " + response.code();
-                        mainHandler.post(() -> callback.onError("Token Threads không hợp lệ hoặc đã hết hạn: " + err));
                     }
                 }
             });
@@ -267,30 +325,32 @@ public class RealSocialPublisher {
         client.newCall(createReq).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                mainHandler.post(() -> callback.onError("Lỗi kết nối máy chủ Threads: " + e.getMessage()));
+                postError(callback, str(R.string.f5_threads_server_error, "Threads server connection error: %1$s", e.getMessage()));
             }
 
             @Override
             public void onResponse(Call call, Response response) throws IOException {
-                if (response.isSuccessful() && response.body() != null) {
-                    String json = response.body().string();
-                    try {
-                        JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
-                        if (obj.has("id")) {
-                            String creationId = obj.get("id").getAsString();
-                            mainHandler.postDelayed(() -> publishThreadsContainer(userId, creationId, cleanToken, callback), 1500);
-                        } else {
-                            mainHandler.post(() -> callback.onError("Threads không trả về creation_id: " + json));
+                try (Response resp = response) {
+                    String rawBody = resp.body() != null ? resp.body().string() : "";
+                    if (resp.isSuccessful() && !rawBody.isEmpty()) {
+                        try {
+                            JsonObject obj = JsonParser.parseString(rawBody).getAsJsonObject();
+                            if (obj.has("id") && !obj.get("id").isJsonNull()) {
+                                String creationId = obj.get("id").getAsString();
+                                getMainHandler().postDelayed(() -> publishThreadsContainer(userId, creationId, cleanToken, callback), 1500);
+                            } else {
+                                postError(callback, str(R.string.f5_threads_missing_creation_id, "Threads did not return a creation_id: %1$s", rawBody));
+                            }
+                        } catch (Exception e) {
+                            postError(callback, str(R.string.f5_threads_parse_error, "Error parsing Threads response: %1$s", e.getMessage()));
                         }
-                    } catch (Exception e) {
-                        mainHandler.post(() -> callback.onError("Lỗi phân tích phản hồi Threads: " + e.getMessage()));
-                    }
-                } else {
-                    String err = response.body() != null ? response.body().string() : "Mã lỗi " + response.code();
-                    if (err.contains("Unsupported post request")) {
-                        mainHandler.post(() -> callback.onError("Thiếu quyền 'threads_content_publish' trên Token này!\n\nChi tiết gốc từ Meta:\n" + err));
                     } else {
-                        mainHandler.post(() -> callback.onError("Threads API từ chối (UserID=" + userId + "):\n" + err));
+                        String err = !rawBody.isEmpty() ? rawBody : "HTTP " + resp.code();
+                        if (err.contains("Unsupported post request")) {
+                            postError(callback, str(R.string.f5_threads_missing_scope, "Missing 'threads_content_publish' permission: %1$s", err));
+                        } else {
+                            postError(callback, str(R.string.f5_threads_api_rejected, "Threads API rejected (UserID=%1$s): %2$s", userId, err));
+                        }
                     }
                 }
             }
@@ -313,39 +373,35 @@ public class RealSocialPublisher {
         client.newCall(req).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                mainHandler.post(() -> callback.onError("Lỗi kết nối xuất bản Threads: " + e.getMessage()));
+                postError(callback, str(R.string.f5_threads_publish_connect_error, "Threads publish connection error: %1$s", e.getMessage()));
             }
 
             @Override
             public void onResponse(Call call, Response response) throws IOException {
-                if (response.isSuccessful() && response.body() != null) {
-                    String json = response.body().string();
-                    try {
-                        JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
-                        if (!obj.has("id")
-                                || obj.get("id").isJsonNull()
-                                || obj.get("id").getAsString().trim().isEmpty()) {
+                try (Response resp = response) {
+                    String rawBody = resp.body() != null ? resp.body().string() : "";
+                    if (resp.isSuccessful() && !rawBody.isEmpty()) {
+                        try {
+                            JsonObject obj = JsonParser.parseString(rawBody).getAsJsonObject();
+                            if (!obj.has("id")
+                                    || obj.get("id").isJsonNull()
+                                    || obj.get("id").getAsString().trim().isEmpty()) {
+                                postError(callback, str(R.string.f5_threads_publish_invalid_id, "Threads Publish API did not return a valid post ID."));
+                                return;
+                            }
 
-                            mainHandler.post(() ->
-                                    callback.onError(
-                                            "Threads Publish API không trả về ID bài đăng hợp lệ."
-                                    )
-                            );
-                            return;
+                            String publishedId = obj.get("id").getAsString();
+                            botPublishedReplyIds.add(publishedId);
+
+                            // Lấy permalink thật từ Threads API
+                            fetchThreadsPermalink(publishedId, accessToken, callback);
+                        } catch (Exception e) {
+                            postError(callback, str(R.string.f5_threads_decode_id_error, "Error decoding Threads post ID: %1$s", e.getMessage()));
                         }
-
-                        String publishedId = obj.get("id").getAsString();
-
-                        botPublishedReplyIds.add(publishedId);
-
-                        // Lấy permalink thật từ Threads API
-                        fetchThreadsPermalink(publishedId, accessToken, callback);
-                    } catch (Exception e) {
-                        mainHandler.post(() -> callback.onError("Lỗi giải mã ID bài đăng Threads: " + e.getMessage()));
+                    } else {
+                        String err = !rawBody.isEmpty() ? rawBody : "HTTP " + resp.code();
+                        postError(callback, str(R.string.f5_threads_publish_rejected, "Threads Publish API rejected: %1$s", err));
                     }
-                } else {
-                    String err = response.body() != null ? response.body().string() : "Mã lỗi " + response.code();
-                    mainHandler.post(() -> callback.onError("Threads Publish API từ chối: " + err));
                 }
             }
         });
@@ -371,9 +427,7 @@ public class RealSocialPublisher {
             @Override
             public void onFailure(Call call, IOException e) {
                 // Bài đã được xuất bản, nhưng chưa lấy được link.
-                mainHandler.post(() ->
-                        callback.onSuccess("", publishedId)
-                );
+                postSuccess(callback, "", publishedId);
             }
 
             @Override
@@ -404,9 +458,7 @@ public class RealSocialPublisher {
 
                 final String finalPermalink = permalink;
 
-                mainHandler.post(() ->
-                        callback.onSuccess(finalPermalink, publishedId)
-                );
+                postSuccess(callback, finalPermalink, publishedId);
             }
         });
     }
@@ -420,10 +472,11 @@ public class RealSocialPublisher {
      */
     public static SyncResult syncAllRealCommentsSync(Context context, boolean allowAutoReply) {
         if (context == null) {
-            return new SyncResult(0, 0, 0, "Thiếu ngữ cảnh ứng dụng.");
+            return new SyncResult(0, 0, 0, str(R.string.f5_sync_missing_context, "Missing application context."));
         }
+        captureContext(context);
         if (!isScanningInProgress.compareAndSet(false, true)) {
-            return new SyncResult(0, 0, 0, "Đang đồng bộ bình luận, vui lòng chờ giây lát...");
+            return new SyncResult(0, 0, 0, str(R.string.f5_sync_in_progress, "Comment sync is already in progress, please wait..."));
         }
 
         Context appContext = context.getApplicationContext();
@@ -469,16 +522,15 @@ public class RealSocialPublisher {
 
             String summary;
             if (syncedChannels.isEmpty()) {
-                summary = "Chưa cấu hình Token Facebook Page hoặc Threads.";
+                summary = str(R.string.f5_sync_missing_tokens, "Facebook Page or Threads token is not configured.");
             } else if (!errorNotes.isEmpty() && totalAdded == 0) {
                 summary = errorNotes.get(0);
             } else if (totalAdded > 0) {
-                summary = "Đã đồng bộ " + TextUtils.join(" & ", syncedChannels)
-                        + ": +" + totalAdded + " bình luận mới"
-                        + (totalAutoReplied > 0 ? " • Bot trả lời: " + totalAutoReplied : "")
-                        + (totalBlocked > 0 ? " • Chặn an toàn: " + totalBlocked : "");
+                summary = str(R.string.f5_sync_summary_new, "Synced %1$s: +%2$d new comments", TextUtils.join(" & ", syncedChannels), totalAdded)
+                        + (totalAutoReplied > 0 ? str(R.string.f5_sync_summary_bot, " • Auto-replied: %1$d", totalAutoReplied) : "")
+                        + (totalBlocked > 0 ? str(R.string.f5_sync_summary_blocked, " • Safety blocked: %1$d", totalBlocked) : "");
             } else {
-                summary = "Đã quét " + TextUtils.join(" & ", syncedChannels) + ": Chưa có bình luận mới.";
+                summary = str(R.string.f5_sync_summary_none, "Scanned %1$s: No new comments.", TextUtils.join(" & ", syncedChannels));
             }
             return new SyncResult(totalAdded, totalAutoReplied, totalBlocked, summary);
         } finally {
@@ -490,8 +542,9 @@ public class RealSocialPublisher {
      * Wrapper bất đồng bộ giữ tương thích ngược cho các caller cũ gọi fetchRealThreadsComments.
      */
     public static void fetchRealThreadsComments(Context context, String accessToken, FetchCommentsCallback callback) {
+        captureContext(context);
         if (accessToken == null || accessToken.trim().isEmpty()) {
-            if (callback != null) mainHandler.post(() -> callback.onResult(0, "Chưa cấu hình Threads Token."));
+            if (callback != null) getMainHandler().post(() -> callback.onResult(0, str(R.string.f1_threads_token_not_configured, "Threads token is not configured.")));
             return;
         }
         final Context appContext = context.getApplicationContext();
@@ -499,7 +552,7 @@ public class RealSocialPublisher {
         new Thread(() -> {
             if (!isScanningInProgress.compareAndSet(false, true)) {
                 if (callback != null) {
-                    mainHandler.post(() -> callback.onResult(0, "Đang đồng bộ Threads..."));
+                    getMainHandler().post(() -> callback.onResult(0, str(R.string.f5_sync_threads_in_progress, "Syncing Threads...")));
                 }
                 return;
             }
@@ -511,7 +564,7 @@ public class RealSocialPublisher {
                     notifyCommentsUpdated();
                 }
                 if (callback != null) {
-                    mainHandler.post(() -> callback.onResult(res.newCommentsCount, res.statusMessage));
+                    getMainHandler().post(() -> callback.onResult(res.newCommentsCount, res.statusMessage));
                 }
             } finally {
                 isScanningInProgress.set(false);
@@ -520,6 +573,7 @@ public class RealSocialPublisher {
     }
 
     private static SyncResult syncThreadsCommentsInternal(Context appContext, String cleanToken, boolean allowAutoReply) {
+        captureContext(appContext);
         int addedCount = 0;
         int autoRepliedCount = 0;
         int blockedCount = 0;
@@ -547,12 +601,12 @@ public class RealSocialPublisher {
             try (Response postsResp = client.newCall(postsReq).execute()) {
                 if (!postsResp.isSuccessful() || postsResp.body() == null) {
                     String err = postsResp.body() != null ? postsResp.body().string() : "HTTP " + postsResp.code();
-                    return new SyncResult(0, 0, 0, "⚠️ Không đọc được danh sách bài Threads: " + err);
+                    return new SyncResult(0, 0, 0, str(R.string.f5_sync_threads_read_error, "⚠️ Unable to read Threads posts: %1$s", err));
                 }
 
                 JsonObject postsRoot = JsonParser.parseString(postsResp.body().string()).getAsJsonObject();
                 if (!postsRoot.has("data")) {
-                    return new SyncResult(0, 0, 0, "Không tìm thấy bài đăng nào trên Threads.");
+                    return new SyncResult(0, 0, 0, str(R.string.f5_sync_threads_no_posts, "No Threads posts found."));
                 }
 
                 JsonArray postsData = postsRoot.getAsJsonArray("data");
@@ -565,7 +619,7 @@ public class RealSocialPublisher {
                     String postId = postObj.get("id").getAsString();
                     String fullPostText = (postObj.has("text") && !postObj.get("text").isJsonNull())
                             ? postObj.get("text").getAsString()
-                            : "Bài đăng Threads";
+                            : str(appContext, R.string.f5_sync_default_threads_post_title, "Threads Post");
                     String shortPostTitle = fullPostText.length() > 48
                             ? fullPostText.substring(0, 45) + "..."
                             : fullPostText;
@@ -615,7 +669,7 @@ public class RealSocialPublisher {
                                 comment.setAuthorName("@" + username);
                                 comment.setAuthorInitial(username.isEmpty() ? "T" : username.substring(0, 1).toUpperCase(Locale.ROOT));
                                 comment.setContent(replyText);
-                                comment.setTimeAgo("Vừa đồng bộ");
+                                comment.setTimeAgo(str(appContext, R.string.f5_sync_just_synced, "Just synced"));
                                 comment.setExternalCommentId(replyId);
                                 CommentSafetyPolicy.applyAnalysisToComment(comment, analysis);
 
@@ -648,10 +702,10 @@ public class RealSocialPublisher {
                         } else if (repResp.code() == 400 || repResp.code() == 403) {
                             String errBody = repResp.body() != null ? repResp.body().string() : "";
                             if (errBody.contains("permission") || errBody.contains("Unsupported get request")) {
-                                String permMsg = "⚠️ Để đọc comment thật trên Threads, cần cấp quyền 'threads_read_replies' và 'threads_manage_replies' cho Token.";
+                                String permMsg = str(R.string.f5_sync_threads_perm_hint, "⚠️ Reading live Threads comments requires 'threads_read_replies' and 'threads_manage_replies' permissions on the token.");
                                 if (!hasShownPermissionHint) {
                                     hasShownPermissionHint = true;
-                                    mainHandler.post(() -> Toast.makeText(appContext, permMsg, Toast.LENGTH_LONG).show());
+                                    getMainHandler().post(() -> Toast.makeText(appContext, permMsg, Toast.LENGTH_LONG).show());
                                 }
                                 return new SyncResult(addedCount, autoRepliedCount, blockedCount, permMsg);
                             }
@@ -660,12 +714,12 @@ public class RealSocialPublisher {
                 }
 
                 String msg = addedCount > 0
-                        ? "Đã đồng bộ " + addedCount + " bình luận mới trên Threads."
-                        : "Đã quét Threads: Chưa có bình luận mới.";
+                        ? str(R.string.f5_sync_threads_added, "Synced %1$d new Threads comments.", addedCount)
+                        : str(R.string.f5_sync_threads_none, "Scanned Threads: No new comments.");
                 return new SyncResult(addedCount, autoRepliedCount, blockedCount, msg);
             }
         } catch (Exception e) {
-            return new SyncResult(addedCount, autoRepliedCount, blockedCount, "⚠️ Lỗi đồng bộ Threads: " + e.getMessage());
+            return new SyncResult(addedCount, autoRepliedCount, blockedCount, str(R.string.f5_sync_threads_exception, "⚠️ Threads sync error: %1$s", e.getMessage()));
         }
     }
 
@@ -678,6 +732,7 @@ public class RealSocialPublisher {
                                                            String pageId,
                                                            String pageAccessToken,
                                                            boolean allowAutoReply) {
+        captureContext(appContext);
         int addedCount = 0;
         int autoRepliedCount = 0;
         int blockedCount = 0;
@@ -688,12 +743,12 @@ public class RealSocialPublisher {
             try (Response postsResp = client.newCall(new Request.Builder().url(postsUrl).get().build()).execute()) {
                 if (!postsResp.isSuccessful() || postsResp.body() == null) {
                     String err = postsResp.body() != null ? postsResp.body().string() : "HTTP " + postsResp.code();
-                    return new SyncResult(0, 0, 0, "⚠️ Không đọc được bài viết Facebook Page: " + err);
+                    return new SyncResult(0, 0, 0, str(R.string.f5_sync_fb_read_error, "⚠️ Unable to read Facebook Page posts: %1$s", err));
                 }
 
                 JsonObject postsRoot = JsonParser.parseString(postsResp.body().string()).getAsJsonObject();
                 if (!postsRoot.has("data")) {
-                    return new SyncResult(0, 0, 0, "Không tìm thấy bài viết trên Facebook Page.");
+                    return new SyncResult(0, 0, 0, str(R.string.f5_sync_fb_no_posts, "No Facebook Page posts found."));
                 }
 
                 JsonArray postsData = postsRoot.getAsJsonArray("data");
@@ -706,7 +761,7 @@ public class RealSocialPublisher {
                     String postId = postObj.get("id").getAsString();
                     String fullPostMessage = (postObj.has("message") && !postObj.get("message").isJsonNull())
                             ? postObj.get("message").getAsString()
-                            : "Bài đăng Facebook Page";
+                            : str(appContext, R.string.f5_sync_default_fb_post_title, "Facebook Page Post");
                     String shortPostTitle = fullPostMessage.length() > 48
                             ? fullPostMessage.substring(0, 45) + "..."
                             : fullPostMessage;
@@ -726,7 +781,7 @@ public class RealSocialPublisher {
                                     ? cObj.get("message").getAsString().trim()
                                     : "";
 
-                            String authorName = "Người dùng Facebook";
+                            String authorName = str(appContext, R.string.f5_sync_default_fb_author, "Facebook User");
                             String authorId = "";
                             if (cObj.has("from") && cObj.get("from").isJsonObject()) {
                                 JsonObject fromObj = cObj.getAsJsonObject("from");
@@ -760,7 +815,7 @@ public class RealSocialPublisher {
                             comment.setAuthorName(authorName);
                             comment.setAuthorInitial(authorName.isEmpty() ? "F" : authorName.substring(0, 1).toUpperCase(Locale.ROOT));
                             comment.setContent(commentText);
-                            comment.setTimeAgo("Vừa đồng bộ");
+                            comment.setTimeAgo(str(appContext, R.string.f5_sync_just_synced, "Just synced"));
                             comment.setExternalCommentId(commentId);
                             CommentSafetyPolicy.applyAnalysisToComment(comment, analysis);
 
@@ -794,12 +849,12 @@ public class RealSocialPublisher {
                 }
 
                 String msg = addedCount > 0
-                        ? "Đã đồng bộ " + addedCount + " bình luận mới trên Facebook Page."
-                        : "Đã quét Facebook Page: Chưa có bình luận mới.";
+                        ? str(R.string.f5_sync_fb_added, "Synced %1$d new Facebook Page comments.", addedCount)
+                        : str(R.string.f5_sync_fb_none, "Scanned Facebook Page: No new comments.");
                 return new SyncResult(addedCount, autoRepliedCount, blockedCount, msg);
             }
         } catch (Exception e) {
-            return new SyncResult(addedCount, autoRepliedCount, blockedCount, "⚠️ Lỗi đồng bộ Facebook: " + e.getMessage());
+            return new SyncResult(addedCount, autoRepliedCount, blockedCount, str(R.string.f5_sync_fb_exception, "⚠️ Facebook sync error: %1$s", e.getMessage()));
         }
     }
 
@@ -927,11 +982,11 @@ public class RealSocialPublisher {
                                                     String replyText,
                                                     ApiPublishCallback callback) {
         if (pageAccessToken == null || pageAccessToken.trim().isEmpty()) {
-            if (callback != null) mainHandler.post(() -> callback.onError("Thiếu Facebook Page Access Token!"));
+            postError(callback, str(R.string.f5_fb_missing_comment_token, "Missing Facebook Page Access Token!"));
             return;
         }
         if (commentId == null || commentId.trim().isEmpty()) {
-            if (callback != null) mainHandler.post(() -> callback.onError("Thiếu ID bình luận Facebook!"));
+            postError(callback, str(R.string.f5_fb_missing_comment_id, "Missing Facebook comment ID!"));
             return;
         }
 
@@ -944,33 +999,26 @@ public class RealSocialPublisher {
         client.newCall(new Request.Builder().url(url).post(body).build()).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                if (callback != null) {
-                    mainHandler.post(() -> callback.onError("Lỗi kết nối Facebook Graph API: " + e.getMessage()));
-                }
+                postError(callback, str(R.string.f5_fb_reply_connect_error, "Facebook Graph API connection error: %1$s", e.getMessage()));
             }
 
             @Override
             public void onResponse(Call call, Response response) throws IOException {
                 try (Response resp = response) {
-                    if (resp.isSuccessful() && resp.body() != null) {
-                        String json = resp.body().string();
+                    String rawBody = resp.body() != null ? resp.body().string() : "";
+                    if (resp.isSuccessful() && !rawBody.isEmpty()) {
                         String newId = commentId;
                         try {
-                            JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
+                            JsonObject obj = JsonParser.parseString(rawBody).getAsJsonObject();
                             if (obj.has("id") && !obj.get("id").isJsonNull()) {
                                 newId = obj.get("id").getAsString();
                                 botPublishedReplyIds.add(newId);
                             }
                         } catch (Exception ignored) {}
-                        final String finalId = newId;
-                        if (callback != null) {
-                            mainHandler.post(() -> callback.onSuccess("https://www.facebook.com/" + finalId, finalId));
-                        }
+                        postSuccess(callback, "https://www.facebook.com/" + newId, newId);
                     } else {
-                        String err = resp.body() != null ? resp.body().string() : "HTTP " + resp.code();
-                        if (callback != null) {
-                            mainHandler.post(() -> callback.onError("Facebook Graph API từ chối trả lời: " + err));
-                        }
+                        String err = !rawBody.isEmpty() ? rawBody : "HTTP " + resp.code();
+                        postError(callback, str(R.string.f5_fb_reply_rejected, "Facebook Graph API rejected reply: %1$s", err));
                     }
                 }
             }
@@ -982,7 +1030,7 @@ public class RealSocialPublisher {
      */
     public static void replyToThreadsCommentViaApi(String accessToken, String replyToCommentId, String replyText, ApiPublishCallback callback) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
-            callback.onError("Thiếu Threads Access Token!");
+            postError(callback, str(R.string.f1_threads_token_not_configured, "Threads token is not configured."));
             return;
         }
         final String cleanToken = accessToken.trim();
@@ -990,17 +1038,19 @@ public class RealSocialPublisher {
         client.newCall(new Request.Builder().url(meUrl).get().build()).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                mainHandler.post(() -> callback.onError("Lỗi kết nối Threads: " + e.getMessage()));
+                postError(callback, str(R.string.f5_threads_reply_connect_error, "Threads connection error: %1$s", e.getMessage()));
             }
 
             @Override
             public void onResponse(Call call, Response response) throws IOException {
                 String userId = "me";
-                if (response.isSuccessful() && response.body() != null) {
-                    try {
-                        JsonObject obj = JsonParser.parseString(response.body().string()).getAsJsonObject();
-                        if (obj.has("id")) userId = obj.get("id").getAsString();
-                    } catch (Exception ignored) {}
+                try (Response meResp = response) {
+                    if (meResp.isSuccessful() && meResp.body() != null) {
+                        try {
+                            JsonObject obj = JsonParser.parseString(meResp.body().string()).getAsJsonObject();
+                            if (obj.has("id") && !obj.get("id").isJsonNull()) userId = obj.get("id").getAsString();
+                        } catch (Exception ignored) {}
+                    }
                 }
                 final String resolvedUserId = userId;
                 String createUrl = "https://graph.threads.net/v1.0/" + resolvedUserId + "/threads";
@@ -1014,22 +1064,25 @@ public class RealSocialPublisher {
                 client.newCall(new Request.Builder().url(createUrl).post(formBody).build()).enqueue(new Callback() {
                     @Override
                     public void onFailure(Call call, IOException e) {
-                        mainHandler.post(() -> callback.onError("Lỗi tạo reply container: " + e.getMessage()));
+                        postError(callback, str(R.string.f5_threads_reply_container_error, "Error creating reply container: %1$s", e.getMessage()));
                     }
 
                     @Override
                     public void onResponse(Call call, Response resp) throws IOException {
-                        if (resp.isSuccessful() && resp.body() != null) {
-                            try {
-                                JsonObject obj = JsonParser.parseString(resp.body().string()).getAsJsonObject();
-                                String creationId = obj.get("id").getAsString();
-                                mainHandler.postDelayed(() -> publishThreadsContainer(resolvedUserId, creationId, cleanToken, callback), 1500);
-                            } catch (Exception e) {
-                                mainHandler.post(() -> callback.onError("Lỗi đọc ID reply: " + e.getMessage()));
+                        try (Response replyResp = resp) {
+                            String rawBody = replyResp.body() != null ? replyResp.body().string() : "";
+                            if (replyResp.isSuccessful() && !rawBody.isEmpty()) {
+                                try {
+                                    JsonObject obj = JsonParser.parseString(rawBody).getAsJsonObject();
+                                    String creationId = obj.get("id").getAsString();
+                                    getMainHandler().postDelayed(() -> publishThreadsContainer(resolvedUserId, creationId, cleanToken, callback), 1500);
+                                } catch (Exception e) {
+                                    postError(callback, str(R.string.f5_threads_reply_id_error, "Error reading reply ID: %1$s", e.getMessage()));
+                                }
+                            } else {
+                                String err = !rawBody.isEmpty() ? rawBody : "HTTP " + replyResp.code();
+                                postError(callback, str(R.string.f5_threads_reply_rejected, "Threads rejected comment reply: %1$s", err));
                             }
-                        } else {
-                            String err = resp.body() != null ? resp.body().string() : "HTTP " + resp.code();
-                            mainHandler.post(() -> callback.onError("Threads từ chối trả lời comment: " + err));
                         }
                     }
                 });
@@ -1043,7 +1096,7 @@ public class RealSocialPublisher {
      */
     public static void postToFacebookPageViaApi(String pageId, String pageAccessToken, String message, ApiPublishCallback callback) {
         if (pageId == null || pageId.trim().isEmpty() || pageAccessToken == null || pageAccessToken.trim().isEmpty()) {
-            callback.onError("Thiếu Page ID hoặc Page Access Token!");
+            postError(callback, str(R.string.f5_fb_missing_page_or_token, "Missing Page ID or Facebook Page Access Token!"));
             return;
         }
 
@@ -1062,24 +1115,26 @@ public class RealSocialPublisher {
         client.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                mainHandler.post(() -> callback.onError("Lỗi kết nối mạng: " + e.getMessage()));
+                postError(callback, str(R.string.f5_fb_network_error, "Network connection error: %1$s", e.getMessage()));
             }
 
             @Override
             public void onResponse(Call call, Response response) throws IOException {
-                if (response.isSuccessful() && response.body() != null) {
-                    String json = response.body().string();
-                    try {
-                        JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
-                        String postId = obj.has("id") ? obj.get("id").getAsString() : "";
-                        String postUrl = "https://www.facebook.com/" + postId;
-                        mainHandler.post(() -> callback.onSuccess(postUrl, postId));
-                    } catch (Exception e) {
-                        mainHandler.post(() -> callback.onError("Lỗi phân tích phản hồi Facebook: " + e.getMessage()));
+                try (Response resp = response) {
+                    String rawBody = resp.body() != null ? resp.body().string() : "";
+                    if (resp.isSuccessful() && !rawBody.isEmpty()) {
+                        try {
+                            JsonObject obj = JsonParser.parseString(rawBody).getAsJsonObject();
+                            String postId = obj.has("id") && !obj.get("id").isJsonNull() ? obj.get("id").getAsString() : "";
+                            String postUrl = "https://www.facebook.com/" + postId;
+                            postSuccess(callback, postUrl, postId);
+                        } catch (Exception e) {
+                            postError(callback, str(R.string.f5_fb_parse_error, "Error parsing Facebook response: %1$s", e.getMessage()));
+                        }
+                    } else {
+                        String err = !rawBody.isEmpty() ? rawBody : "HTTP " + resp.code();
+                        postError(callback, str(R.string.f5_fb_api_rejected, "Meta Graph API rejected: %1$s", err));
                     }
-                } else {
-                    String err = response.body() != null ? response.body().string() : "Mã lỗi " + response.code();
-                    mainHandler.post(() -> callback.onError("Meta Graph API từ chối: " + err));
                 }
             }
         });
@@ -1095,38 +1150,48 @@ public class RealSocialPublisher {
         public final String postId;
         public final String errorMessage;
         public final boolean isRetryable;
+        public final String warningMessage;
 
         public PublishResult(boolean success, String postUrl, String postId, String errorMessage, boolean isRetryable) {
+            this(success, postUrl, postId, errorMessage, isRetryable, null);
+        }
+
+        public PublishResult(boolean success, String postUrl, String postId, String errorMessage, boolean isRetryable, String warningMessage) {
             this.success = success;
             this.postUrl = postUrl;
             this.postId = postId;
             this.errorMessage = errorMessage;
             this.isRetryable = isRetryable;
+            this.warningMessage = warningMessage;
         }
 
         public static PublishResult success(String postUrl, String postId) {
-            return new PublishResult(true, postUrl, postId, null, false);
+            return new PublishResult(true, postUrl, postId, null, false, null);
+        }
+
+        public static PublishResult successWithWarning(String postUrl, String postId, String warningMessage) {
+            return new PublishResult(true, postUrl, postId, null, false, warningMessage);
         }
 
         public static PublishResult retryable(String errorMessage) {
-            return new PublishResult(false, null, null, errorMessage, true);
+            return new PublishResult(false, null, null, errorMessage, true, null);
         }
 
         public static PublishResult failure(String errorMessage) {
-            return new PublishResult(false, null, null, errorMessage, false);
+            return new PublishResult(false, null, null, errorMessage, false, null);
         }
 
         public static PublishResult classifyFacebookHttpError(int code, String errBody) {
             String safeBody = errBody != null ? errBody : "";
             String lower = safeBody.toLowerCase(Locale.ROOT);
             if (code == 429 || lower.contains("rate limit") || lower.contains("too many requests") || code >= 500) {
-                return retryable("Facebook API giới hạn tần suất hoặc máy chủ bận (HTTP " + code + "): " + safeBody);
+                return retryable(str(R.string.f5_fb_rate_limit_error, "Facebook API rate limited or server busy (HTTP %1$d): %2$s", code, safeBody));
             } else if (code == 401 || code == 403 || safeBody.contains("OAuthException") || lower.contains("permission")) {
-                return failure("Lỗi xác thực Facebook (HTTP " + code + "): Token hết hạn hoặc thiếu quyền. " + safeBody);
+                return failure(str(R.string.f5_fb_auth_error, "Facebook auth error (HTTP %1$d): Token expired or missing permissions. %2$s", code, safeBody));
             } else if (lower.contains("policy") || lower.contains("violation") || lower.contains("blocked")) {
-                return failure("Nội dung vi phạm chính sách của Facebook: " + safeBody);
+                return failure(str(R.string.f5_fb_policy_error, "Content violates Facebook policy: %1$s", safeBody));
             } else {
-                return failure("Meta Graph API từ chối (HTTP " + code + "): " + safeBody);
+                return failure(str(R.string.f5_fb_http_error, "Meta Graph API rejected (HTTP %1$d): %2$s", code, safeBody));
             }
         }
 
@@ -1134,13 +1199,13 @@ public class RealSocialPublisher {
             String safeBody = errBody != null ? errBody : "";
             String lower = safeBody.toLowerCase(Locale.ROOT);
             if (code == 429 || lower.contains("rate limit") || lower.contains("too many requests") || code >= 500) {
-                return retryable("Lỗi kết nối máy chủ Threads (HTTP " + code + "): " + safeBody);
+                return retryable(str(R.string.f5_threads_rate_limit_error, "Threads server or rate limit error (HTTP %1$d): %2$s", code, safeBody));
             } else if (safeBody.contains("threads_content_publish") || code == 401 || code == 403 || safeBody.contains("OAuthException")) {
-                return failure("Thiếu quyền 'threads_content_publish' hoặc Token không hợp lệ (HTTP " + code + "): " + safeBody);
+                return failure(str(R.string.f5_threads_auth_error, "Missing 'threads_content_publish' permission or invalid token (HTTP %1$d): %2$s", code, safeBody));
             } else if (lower.contains("policy") || lower.contains("violation") || lower.contains("blocked")) {
-                return failure("Nội dung vi phạm chính sách của Threads: " + safeBody);
+                return failure(str(R.string.f5_threads_policy_error, "Content violates Threads policy: %1$s", safeBody));
             } else {
-                return failure("Threads API từ chối (HTTP " + code + "): " + safeBody);
+                return failure(str(R.string.f5_threads_http_error, "Threads API rejected (HTTP %1$d): %2$s", code, safeBody));
             }
         }
     }
@@ -1153,13 +1218,57 @@ public class RealSocialPublisher {
         return PublishResult.classifyThreadsHttpError(code, errBody);
     }
 
+    public static boolean isPublicHttpsUrl(String url) {
+        return url != null && url.trim().toLowerCase(Locale.ROOT).startsWith("https://");
+    }
+
+    public static String detectImageMimeTypeFromName(String fileNameOrPath) {
+        if (fileNameOrPath == null) return "image/jpeg";
+        String lower = fileNameOrPath.trim().toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".gif")) return "image/gif";
+        return "image/jpeg";
+    }
+
+    public static String detectImageMimeType(File file) {
+        if (file != null && file.exists() && file.isFile()) {
+            byte[] header = new byte[12];
+            try (FileInputStream fis = new FileInputStream(file)) {
+                int read = fis.read(header);
+                if (read >= 4) {
+                    if ((header[0] & 0xFF) == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47) {
+                        return "image/png";
+                    }
+                    if (header[0] == 'G' && header[1] == 'I' && header[2] == 'F' && header[3] == '8') {
+                        return "image/gif";
+                    }
+                    if (read >= 12 && header[0] == 'R' && header[1] == 'I' && header[2] == 'F' && header[3] == 'F'
+                            && header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P') {
+                        return "image/webp";
+                    }
+                    if ((header[0] & 0xFF) == 0xFF && (header[1] & 0xFF) == 0xD8 && (header[2] & 0xFF) == 0xFF) {
+                        return "image/jpeg";
+                    }
+                }
+            } catch (IOException ignored) {}
+            return detectImageMimeTypeFromName(file.getName());
+        }
+        return "image/jpeg";
+    }
+
     public static PublishResult postToFacebookPageSync(String pageId, String pageAccessToken, String message) {
         return postToFacebookPageSync(pageId, pageAccessToken, message, null);
     }
 
+    public static PublishResult postToFacebookPageSync(Context context, String pageId, String pageAccessToken, String message, String imageUrl) {
+        captureContext(context);
+        return postToFacebookPageSync(pageId, pageAccessToken, message, imageUrl);
+    }
+
     public static PublishResult postToFacebookPageSync(String pageId, String pageAccessToken, String message, String imageUrl) {
         if (pageId == null || pageId.trim().isEmpty() || pageAccessToken == null || pageAccessToken.trim().isEmpty()) {
-            return PublishResult.failure("Thiếu Page ID hoặc Facebook Page Access Token!");
+            return PublishResult.failure(str(R.string.f5_fb_missing_page_or_token, "Missing Page ID or Facebook Page Access Token!"));
         }
 
         String cleanPageId = pageId.trim();
@@ -1180,7 +1289,7 @@ public class RealSocialPublisher {
             File localFile = resolveLocalImageFile(cleanImg);
             if (localFile != null && localFile.exists() && localFile.isFile()) {
                 String photoUrl = "https://graph.facebook.com/v19.0/" + cleanPageId + "/photos";
-                MediaType mediaType = MediaType.parse("image/jpeg");
+                MediaType mediaType = MediaType.parse(detectImageMimeType(localFile));
                 MultipartBody multipartBody = new MultipartBody.Builder()
                         .setType(MultipartBody.FORM)
                         .addFormDataPart("caption", safeMsg)
@@ -1215,9 +1324,9 @@ public class RealSocialPublisher {
                 return classifyFacebookHttpError(code, errBody);
             }
         } catch (IOException e) {
-            return PublishResult.retryable("Lỗi kết nối mạng khi đăng lên Facebook: " + e.getMessage());
+            return PublishResult.retryable(str(R.string.f5_fb_sync_network_error, "Network error while publishing to Facebook: %1$s", e.getMessage()));
         } catch (Exception e) {
-            return PublishResult.failure("Lỗi xử lý phản hồi Facebook: " + e.getMessage());
+            return PublishResult.failure(str(R.string.f5_fb_sync_process_error, "Error processing Facebook response: %1$s", e.getMessage()));
         }
     }
 
@@ -1237,9 +1346,14 @@ public class RealSocialPublisher {
         return postToThreadsSync(threadsUserId, accessToken, text, null);
     }
 
+    public static PublishResult postToThreadsSync(Context context, String threadsUserId, String accessToken, String text, String imageUrl) {
+        captureContext(context);
+        return postToThreadsSync(threadsUserId, accessToken, text, imageUrl);
+    }
+
     public static PublishResult postToThreadsSync(String threadsUserId, String accessToken, String text, String imageUrl) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
-            return PublishResult.failure("Thiếu Threads Access Token!");
+            return PublishResult.failure(str(R.string.f5_threads_missing_credentials, "Meta Threads is not connected or Access Token is missing."));
         }
 
         final String cleanToken = accessToken.trim();
@@ -1256,17 +1370,13 @@ public class RealSocialPublisher {
                 try (Response meResp = client.newCall(meReq).execute()) {
                     if (meResp.isSuccessful() && meResp.body() != null) {
                         JsonObject obj = JsonParser.parseString(meResp.body().string()).getAsJsonObject();
-                        if (obj.has("id")) {
+                        if (obj.has("id") && !obj.get("id").isJsonNull()) {
                             userId = obj.get("id").getAsString();
                         }
                     } else {
                         int code = meResp.code();
                         String err = meResp.body() != null ? meResp.body().string() : "";
-                        if (code >= 500) {
-                            return PublishResult.retryable("Máy chủ Threads bận (/me HTTP " + code + "): " + err);
-                        } else {
-                            return PublishResult.failure("Threads Token không hợp lệ hoặc đã hết hạn: " + err);
-                        }
+                        return classifyThreadsHttpError(code, err);
                     }
                 }
             }
@@ -1276,11 +1386,18 @@ public class RealSocialPublisher {
                     .add("text", safeText)
                     .add("access_token", cleanToken);
             String cleanImg = imageUrl != null ? imageUrl.trim() : "";
-            if (cleanImg.startsWith("http://") || cleanImg.startsWith("https://")) {
+            String localImageWarning = null;
+            if (isPublicHttpsUrl(cleanImg)) {
                 formBuilder.add("media_type", "IMAGE")
                         .add("image_url", cleanImg);
             } else {
                 formBuilder.add("media_type", "TEXT");
+                if (!cleanImg.isEmpty()) {
+                    localImageWarning = str(
+                            R.string.f5_threads_local_image_warning,
+                            "Threads only supports attaching images via public HTTPS URLs; local images cannot be uploaded so this post was published as text."
+                    );
+                }
             }
             RequestBody formBody = formBuilder.build();
             Request createReq = new Request.Builder().url(createUrl).post(formBody).build();
@@ -1289,10 +1406,10 @@ public class RealSocialPublisher {
             try (Response createResp = client.newCall(createReq).execute()) {
                 if (createResp.isSuccessful() && createResp.body() != null) {
                     JsonObject obj = JsonParser.parseString(createResp.body().string()).getAsJsonObject();
-                    if (obj.has("id")) {
+                    if (obj.has("id") && !obj.get("id").isJsonNull()) {
                         creationId = obj.get("id").getAsString();
                     } else {
-                        return PublishResult.failure("Threads không trả về creation_id");
+                        return PublishResult.failure(str(R.string.f5_threads_missing_creation_id, "Threads did not return a creation_id: %1$s", ""));
                     }
                 } else {
                     int code = createResp.code();
@@ -1316,19 +1433,15 @@ public class RealSocialPublisher {
             try (Response pubResp = client.newCall(pubReq).execute()) {
                 if (pubResp.isSuccessful() && pubResp.body() != null) {
                     JsonObject obj = JsonParser.parseString(pubResp.body().string()).getAsJsonObject();
-                    if (obj.has("id")) {
+                    if (obj.has("id") && !obj.get("id").isJsonNull()) {
                         publishedId = obj.get("id").getAsString();
                     } else {
-                        return PublishResult.failure("Threads Publish API không trả về ID bài đăng hợp lệ");
+                        return PublishResult.failure(str(R.string.f5_threads_publish_invalid_id, "Threads Publish API did not return a valid post ID."));
                     }
                 } else {
                     int code = pubResp.code();
                     String err = pubResp.body() != null ? pubResp.body().string() : "";
-                    if (code == 429 || code >= 500) {
-                        return PublishResult.retryable("Lỗi kết nối xuất bản Threads (HTTP " + code + "): " + err);
-                    } else {
-                        return PublishResult.failure("Threads Publish API từ chối: " + err);
-                    }
+                    return classifyThreadsHttpError(code, err);
                 }
             }
 
@@ -1352,12 +1465,15 @@ public class RealSocialPublisher {
                 }
             } catch (Exception ignored) {}
 
+            if (localImageWarning != null) {
+                return PublishResult.successWithWarning(permalink, publishedId, localImageWarning);
+            }
             return PublishResult.success(permalink, publishedId);
 
         } catch (IOException e) {
-            return PublishResult.retryable("Lỗi kết nối mạng khi xuất bản lên Threads: " + e.getMessage());
+            return PublishResult.retryable(str(R.string.f5_threads_sync_network_error, "Network error while publishing to Threads: %1$s", e.getMessage()));
         } catch (Exception e) {
-            return PublishResult.failure("Lỗi xử lý Threads API: " + e.getMessage());
+            return PublishResult.failure(str(R.string.f5_threads_sync_process_error, "Error processing Threads API: %1$s", e.getMessage()));
         }
     }
 
