@@ -50,8 +50,9 @@ public class FallbackImageTemplateGenerator {
         int width = isThreads ? 900 : 1200;
         int height = isThreads ? 900 : 675; // 1:1 cho Threads, 16:9 cho Facebook Page
 
+        Bitmap bitmap = null;
         try {
-            Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
 
             // 1. Vẽ nền Gradient mượt mà
@@ -143,15 +144,20 @@ public class FallbackImageTemplateGenerator {
                 //noinspection ResultOfMethodCallIgnored
                 cacheDir.mkdirs();
             }
-            File imageFile = new File(cacheDir, "template_" + safePlatform.toLowerCase() + "_" + System.currentTimeMillis() + ".jpg");
-            FileOutputStream fos = new FileOutputStream(imageFile);
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 92, fos);
-            fos.flush();
-            fos.close();
+            String sanitizedPlatform = safePlatform.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "_");
+            File imageFile = new File(cacheDir, "template_" + sanitizedPlatform + "_" + System.currentTimeMillis() + ".jpg");
+            try (FileOutputStream fos = new FileOutputStream(imageFile)) {
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 92, fos);
+                fos.flush();
+            }
 
             return Uri.fromFile(imageFile).toString();
         } catch (Exception e) {
             return "";
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) {
+                bitmap.recycle();
+            }
         }
     }
 }

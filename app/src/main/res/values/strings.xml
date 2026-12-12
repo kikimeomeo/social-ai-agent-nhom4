@@ -653,4 +653,28 @@
     <string name="usage_log_note">Ước tính giá công bố: USD %1$s. Xem số API báo theo từng request trong Cài đặt.</string>
     <string name="social_connection_updated">Đã cập nhật trạng thái kết nối.</string>
     <string name="social_connection_error">Chưa kết nối được. Kiểm tra token, thời hạn và quyền truy cập của kênh.</string>
+
+    <!-- F2/F3/UX -->
+    <string name="ai_log_truncated">…(đã rút gọn)</string>
+    <string name="home_channel_token_expired">Token hết hạn</string>
+    <string name="create_back_or_discard">← Quay lại / Bỏ bài viết này</string>
+    <string name="create_cancel_ai_title">Hủy AI đang viết?</string>
+    <string name="create_cancel_ai_message">AI đang sinh nội dung cho bài viết. Bạn có muốn dừng lại và quay về Bước 1 không?</string>
+    <string name="create_cancel_ai_confirm">Hủy &amp; Quay lại</string>
+    <string name="create_keep_waiting">Tiếp tục chờ</string>
+    <string name="create_leave_review_title">Rời khỏi bài viết hiện tại?</string>
+    <string name="create_leave_review_message">Bạn muốn lưu bài viết này làm bản nháp, bỏ bài để tạo mới hay tiếp tục chỉnh sửa?</string>
+    <string name="create_discard_post">Bỏ bài</string>
+    <string name="create_keep_editing">Tiếp tục sửa</string>
+    <string name="create_confirm_single_publish_title">Xác nhận đăng lên %1$s?</string>
+    <string name="create_confirm_single_publish_msg">Bạn xác nhận đã rà soát nội dung và muốn xuất bản lên %1$s?</string>
+    <string name="create_ai_rewriting_for">AI đang xử lý \"%1$s\" cho %2$s…</string>
+    <string name="create_publish_retrying_background">Đang tự động thử lại đăng bài ở nền…</string>
+    <string name="ui_english_en">English (EN)</string>
+    <string name="ui_goal_engagement">Tăng tương tác</string>
+    <string name="ui_goal_knowledge">Chia sẻ kiến thức</string>
+    <string name="ui_goal_sales">Bán hàng / CTA</string>
+    <string name="ui_audience_tech">Dân IT / Tech</string>
+    <string name="ui_audience_students">Sinh viên</string>
+    <string name="ui_audience_business">Doanh nghiệp</string>
 </resources>

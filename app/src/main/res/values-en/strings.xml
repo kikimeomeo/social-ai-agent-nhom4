@@ -654,4 +654,28 @@
     <string name="usage_log_note">Published-price estimate: USD %1$s. See per-request API-reported usage in Settings.</string>
     <string name="social_connection_updated">Connection status updated.</string>
     <string name="social_connection_error">Unable to connect. Check the channel token, expiry and access permissions.</string>
+
+    <!-- F2/F3/UX -->
+    <string name="ai_log_truncated">…(truncated)</string>
+    <string name="home_channel_token_expired">Token expired</string>
+    <string name="create_back_or_discard">← Back / Discard this post</string>
+    <string name="create_cancel_ai_title">Cancel AI generation?</string>
+    <string name="create_cancel_ai_message">AI is currently generating your post. Do you want to stop and return to Step 1?</string>
+    <string name="create_cancel_ai_confirm">Cancel &amp; Go Back</string>
+    <string name="create_keep_waiting">Keep Waiting</string>
+    <string name="create_leave_review_title">Leave current post?</string>
+    <string name="create_leave_review_message">Would you like to save this post as a draft, discard it to start fresh, or keep editing?</string>
+    <string name="create_discard_post">Discard Post</string>
+    <string name="create_keep_editing">Keep Editing</string>
+    <string name="create_confirm_single_publish_title">Confirm publishing to %1$s?</string>
+    <string name="create_confirm_single_publish_msg">Have you reviewed the content and want to publish it to %1$s?</string>
+    <string name="create_ai_rewriting_for">AI is processing \"%1$s\" for %2$s…</string>
+    <string name="create_publish_retrying_background">Automatically retrying publish in the background…</string>
+    <string name="ui_english_en">English (EN)</string>
+    <string name="ui_goal_engagement">Boost Engagement</string>
+    <string name="ui_goal_knowledge">Share Knowledge</string>
+    <string name="ui_goal_sales">Sales / CTA</string>
+    <string name="ui_audience_tech">IT / Tech</string>
+    <string name="ui_audience_students">Students</string>
+    <string name="ui_audience_business">Business</string>
 </resources>
