@@ -99,4 +99,41 @@ public class OAuthManagerTokenLogicTest {
         assertFalse(SecurePreferenceManager.isChannelConnectedState(true, "valid_token", true));
         assertTrue(SecurePreferenceManager.isChannelConnectedState(true, "valid_token", false));
     }
+
+    @Test
+    public void testDedicatedFacebookPageTokenIsolationFromExpiredOAuth() {
+        long now = 1_700_000_000_000L;
+
+        // Same token (no dedicated page token)
+        assertFalse(SecurePreferenceManager.hasDedicatedFacebookPageToken("oauth_tok", "oauth_tok"));
+        assertFalse(SecurePreferenceManager.hasDedicatedFacebookPageToken("", ""));
+
+        // Dedicated page token differs from primary OAuth token (or primary is empty)
+        assertTrue(SecurePreferenceManager.hasDedicatedFacebookPageToken("", "page_tok"));
+        assertTrue(SecurePreferenceManager.hasDedicatedFacebookPageToken("expired_oauth_tok", "page_tok"));
+
+        // Expired OAuth + dbConnected=false must NOT invalidate dedicated Page Token
+        assertFalse(SecurePreferenceManager.isFacebookTokenExpiredState(
+                "expired_oauth_tok", "page_tok", 1L, 0L, now
+        ));
+        assertTrue(SecurePreferenceManager.isFacebookChannelConnectedState(
+                false, "expired_oauth_tok", "page_tok", 1L, 0L, now
+        ));
+
+        // Dedicated Page Token marked expired on its own expiry slot IS expired/disconnected
+        assertTrue(SecurePreferenceManager.isFacebookTokenExpiredState(
+                "expired_oauth_tok", "page_tok", 1L, 1L, now
+        ));
+        assertFalse(SecurePreferenceManager.isFacebookChannelConnectedState(
+                true, "expired_oauth_tok", "page_tok", 1L, 1L, now
+        ));
+
+        // Without dedicated Page Token, dbConnected=false or expired OAuth still disconnects channel
+        assertTrue(SecurePreferenceManager.isFacebookTokenExpiredState(
+                "expired_oauth_tok", "expired_oauth_tok", 1L, 0L, now
+        ));
+        assertFalse(SecurePreferenceManager.isFacebookChannelConnectedState(
+                false, "valid_oauth_tok", "valid_oauth_tok", now + 60_000L, 0L, now
+        ));
+    }
 }

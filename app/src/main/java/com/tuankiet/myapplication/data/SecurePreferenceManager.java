@@ -39,6 +39,7 @@ public class SecurePreferenceManager {
 
     private static final String KEY_THREADS_TOKEN = "threads_access_token";
     private static final String KEY_FB_PAGE_TOKEN = "fb_page_access_token";
+    private static final String KEY_FB_PAGE_EXPIRY = "fb_page_token_expiry";
     private static final String KEY_CONTROLLED_AUTO_REPLY = "controlled_auto_reply_enabled";
     private static final String KEY_LAST_COMMENT_SYNC_TIME = "last_comment_sync_time";
     private static final String KEY_THREADS_REFRESH = "threads_refresh_token";
@@ -297,6 +298,7 @@ public class SecurePreferenceManager {
         prefs.edit()
                 .putString(KEY_FB_TOKEN, encryptSecret(accessToken != null ? accessToken.trim() : ""))
                 .remove(KEY_FB_PAGE_TOKEN)
+                .remove(KEY_FB_PAGE_EXPIRY)
                 .putString(KEY_FB_PAGE_ID, pageId != null ? pageId.trim() : "")
                 .putString(KEY_FB_PAGE_NAME, pageName != null ? pageName.trim() : "")
                 .putLong(KEY_FB_EXPIRY, expiryTime)
@@ -331,22 +333,64 @@ public class SecurePreferenceManager {
         return dbConnected && token != null && !token.trim().isEmpty() && !tokenExpired;
     }
 
-    public boolean isFacebookTokenExpired() {
-        String token = getFacebookToken();
-        if (token == null || token.trim().isEmpty()) {
-            token = getFacebookPageToken();
+    public static boolean hasDedicatedFacebookPageToken(String primaryOAuthToken, String effectivePageToken) {
+        String primary = primaryOAuthToken != null ? primaryOAuthToken.trim() : "";
+        String page = effectivePageToken != null ? effectivePageToken.trim() : "";
+        return !page.isEmpty() && !page.equals(primary);
+    }
+
+    public boolean hasDedicatedFacebookPageToken() {
+        return hasDedicatedFacebookPageToken(getFacebookToken(), getFacebookPageToken());
+    }
+
+    public static boolean isFacebookTokenExpiredState(
+            String primaryOAuthToken,
+            String effectivePageToken,
+            long oauthExpiryMillis,
+            long dedicatedPageExpiryMillis,
+            long nowMillis) {
+        if (hasDedicatedFacebookPageToken(primaryOAuthToken, effectivePageToken)) {
+            return isExpiryTimestampExpired(dedicatedPageExpiryMillis, nowMillis);
         }
-        if (token == null || token.trim().isEmpty()) {
+        String primary = primaryOAuthToken != null ? primaryOAuthToken.trim() : "";
+        if (primary.isEmpty()) {
             return true;
         }
-        long expiry = prefs.getLong(KEY_FB_EXPIRY, 0L);
-        return isExpiryTimestampExpired(expiry, System.currentTimeMillis());
+        return isExpiryTimestampExpired(oauthExpiryMillis, nowMillis);
+    }
+
+    public static boolean isFacebookChannelConnectedState(
+            boolean dbConnected,
+            String primaryOAuthToken,
+            String effectivePageToken,
+            long oauthExpiryMillis,
+            long dedicatedPageExpiryMillis,
+            long nowMillis) {
+        if (hasDedicatedFacebookPageToken(primaryOAuthToken, effectivePageToken)) {
+            return !isExpiryTimestampExpired(dedicatedPageExpiryMillis, nowMillis);
+        }
+        return isChannelConnectedState(
+                dbConnected,
+                primaryOAuthToken,
+                isFacebookTokenExpiredState(primaryOAuthToken, effectivePageToken, oauthExpiryMillis, dedicatedPageExpiryMillis, nowMillis)
+        );
+    }
+
+    public boolean isFacebookTokenExpired() {
+        return isFacebookTokenExpiredState(
+                getFacebookToken(),
+                getFacebookPageToken(),
+                prefs.getLong(KEY_FB_EXPIRY, 0L),
+                prefs.getLong(KEY_FB_PAGE_EXPIRY, 0L),
+                System.currentTimeMillis()
+        );
     }
 
     public void clearFacebookToken() {
         prefs.edit()
                 .remove(KEY_FB_TOKEN)
                 .remove(KEY_FB_PAGE_TOKEN)
+                .remove(KEY_FB_PAGE_EXPIRY)
                 .remove(KEY_FB_REFRESH)
                 .remove(KEY_FB_EXPIRY)
                 .remove(KEY_FB_PAGE_ID)
@@ -356,7 +400,11 @@ public class SecurePreferenceManager {
 
     public void markTokenExpired(SocialPlatform platform) {
         if (platform == SocialPlatform.FACEBOOK) {
-            prefs.edit().putLong(KEY_FB_EXPIRY, 1L).apply();
+            if (hasDedicatedFacebookPageToken()) {
+                prefs.edit().putLong(KEY_FB_PAGE_EXPIRY, 1L).apply();
+            } else {
+                prefs.edit().putLong(KEY_FB_EXPIRY, 1L).apply();
+            }
         } else if (platform == SocialPlatform.THREADS) {
             prefs.edit().putLong(KEY_THREADS_EXPIRY, 1L).apply();
         } else if (platform == SocialPlatform.LINKEDIN) {
@@ -367,15 +415,27 @@ public class SecurePreferenceManager {
     public void updateFacebookTokenExpiry(String newToken, long expiresInSeconds) {
         long safeExpiresIn = expiresInSeconds > 0 ? expiresInSeconds : 60L * 86400L;
         long expiryTime = System.currentTimeMillis() + (safeExpiresIn * 1000L);
-        SharedPreferences.Editor editor = prefs.edit().putLong(KEY_FB_EXPIRY, expiryTime);
+        SharedPreferences.Editor editor = prefs.edit();
         if (newToken != null && !newToken.trim().isEmpty()) {
             String cleanToken = newToken.trim();
             editor.putString(KEY_FB_TOKEN, encryptSecret(cleanToken));
+            editor.putLong(KEY_FB_EXPIRY, expiryTime);
             if (!prefs.getString(KEY_FB_PAGE_TOKEN, "").isEmpty()) {
                 editor.putString(KEY_FB_PAGE_TOKEN, encryptSecret(cleanToken));
+                editor.remove(KEY_FB_PAGE_EXPIRY);
             }
+        } else if (hasDedicatedFacebookPageToken()) {
+            editor.remove(KEY_FB_PAGE_EXPIRY);
+        } else {
+            editor.putLong(KEY_FB_EXPIRY, expiryTime);
         }
         editor.apply();
+    }
+
+    public void updateThreadsTokenExpiry(long expiresInSeconds) {
+        long safeExpiresIn = expiresInSeconds > 0 ? expiresInSeconds : 60L * 86400L;
+        long expiryTime = System.currentTimeMillis() + (safeExpiresIn * 1000L);
+        prefs.edit().putLong(KEY_THREADS_EXPIRY, expiryTime).apply();
     }
 
     /**
@@ -384,11 +444,14 @@ public class SecurePreferenceManager {
      */
     public boolean isChannelEffectivelyConnected(SocialPlatform platform, boolean dbConnected) {
         if (platform == SocialPlatform.FACEBOOK) {
-            String fbToken = getFacebookToken();
-            if (fbToken == null || fbToken.trim().isEmpty()) {
-                fbToken = getFacebookPageToken();
-            }
-            return isChannelConnectedState(dbConnected, fbToken, isFacebookTokenExpired());
+            return isFacebookChannelConnectedState(
+                    dbConnected,
+                    getFacebookToken(),
+                    getFacebookPageToken(),
+                    prefs.getLong(KEY_FB_EXPIRY, 0L),
+                    prefs.getLong(KEY_FB_PAGE_EXPIRY, 0L),
+                    System.currentTimeMillis()
+            );
         } else if (platform == SocialPlatform.THREADS) {
             return isChannelConnectedState(dbConnected, getThreadsToken(), isThreadsTokenExpired());
         }
@@ -531,6 +594,7 @@ public class SecurePreferenceManager {
         prefs.edit()
                 .putString(KEY_FB_PAGE_ID, cleanPageId)
                 .putString(KEY_FB_PAGE_TOKEN, encryptSecret(cleanToken))
+                .remove(KEY_FB_PAGE_EXPIRY)
                 .apply();
     }
 
@@ -546,6 +610,7 @@ public class SecurePreferenceManager {
         prefs.edit()
                 .remove(KEY_FB_PAGE_ID)
                 .remove(KEY_FB_PAGE_TOKEN)
+                .remove(KEY_FB_PAGE_EXPIRY)
                 .apply();
     }
 

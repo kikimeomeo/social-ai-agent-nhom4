@@ -81,10 +81,19 @@ public class ChannelDetailDialogFragment extends DialogFragment {
             }
         }
 
+        SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(requireContext());
+        boolean hasDedicatedFbPageToken = platform == SocialPlatform.FACEBOOK && prefs.hasDedicatedFacebookPageToken();
+
         if (platform == SocialPlatform.FACEBOOK) {
             binding.ivDetailPlatformIcon.setImageResource(R.drawable.ic_facebook);
-            binding.tvDetailAccountName.setText(target != null ? target.getAccountName() : "Facebook Page");
-            binding.tvDetailHandle.setText(target != null ? target.getHandle() : getString(com.tuankiet.myapplication.R.string.message_no_page_id_connected));
+            String pageName = (target != null && target.getAccountName() != null && !target.getAccountName().trim().isEmpty())
+                    ? target.getAccountName()
+                    : (!prefs.getFacebookPageName().isEmpty() ? prefs.getFacebookPageName() : "Facebook Page");
+            String pageHandle = hasDedicatedFbPageToken && !prefs.getFacebookPageId().isEmpty()
+                    ? "@" + prefs.getFacebookPageId()
+                    : (target != null ? target.getHandle() : getString(com.tuankiet.myapplication.R.string.message_no_page_id_connected));
+            binding.tvDetailAccountName.setText(pageName);
+            binding.tvDetailHandle.setText(pageHandle);
             binding.tvCapPublish.setText(getString(com.tuankiet.myapplication.R.string.message_publish_to_facebook_page));
             binding.tvCapComments.setText(getString(com.tuankiet.myapplication.R.string.message_read_page_comments_and_mentions));
             binding.tvCapReplies.setText(getString(com.tuankiet.myapplication.R.string.message_controlled_ai_replies));
@@ -100,17 +109,23 @@ public class ChannelDetailDialogFragment extends DialogFragment {
         }
 
         boolean dbConnected = target != null && target.isConnected();
-        boolean isConnected = SecurePreferenceManager.getInstance(requireContext())
-                .isChannelEffectivelyConnected(platform, dbConnected);
+        boolean isConnected = prefs.isChannelEffectivelyConnected(platform, dbConnected);
         binding.tvDetailStatusBadge.setText(isConnected ? getString(com.tuankiet.myapplication.R.string.ui_connected) : getString(com.tuankiet.myapplication.R.string.message_not_connected));
         binding.tvDetailStatusBadge.setTextColor(getResources().getColor(isConnected ? R.color.status_green : R.color.text_muted));
         binding.tvDetailStatusBadge.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
                 isConnected ? 0xFFE6F4EA : 0xFFF1F5F9
         ));
 
-        String statusMsg = (target != null && target.getStatusMessage() != null)
-                ? target.getStatusMessage()
-                : (isConnected ? getString(com.tuankiet.myapplication.R.string.message_account_connected) : getString(com.tuankiet.myapplication.R.string.message_connection_not_configured));
+        String statusMsg;
+        if (hasDedicatedFbPageToken && isConnected && (target == null || !target.isConnected() || target.getStatusMessage() == null)) {
+            statusMsg = getString(com.tuankiet.myapplication.R.string.message_account_connected);
+        } else if (target != null && target.getStatusMessage() != null) {
+            statusMsg = target.getStatusMessage();
+        } else {
+            statusMsg = isConnected
+                    ? getString(com.tuankiet.myapplication.R.string.message_account_connected)
+                    : getString(com.tuankiet.myapplication.R.string.message_connection_not_configured);
+        }
         binding.tvDetailStatusMessage.setText(statusMsg);
     }
 

@@ -76,6 +76,17 @@ public class OAuthManagerTest {
         prefManager.saveFacebookPageCredentials(testPageId, "EAAG_page_token");
         assertEquals("EAAG_page_token", prefManager.getFacebookPageToken());
 
+        // Dedicated Page Token stays valid & effectively connected even if prior OAuth token was marked expired / DB disconnected
+        prefManager.saveFacebookToken(testPageId, testPageName, testToken, 3600);
+        prefManager.markTokenExpired(SocialPlatform.FACEBOOK);
+        assertTrue(prefManager.isFacebookTokenExpired());
+        assertFalse(prefManager.isChannelEffectivelyConnected(SocialPlatform.FACEBOOK, false));
+
+        prefManager.saveFacebookPageCredentials(testPageId, "EAAG_dedicated_page_token");
+        assertTrue(prefManager.hasDedicatedFacebookPageToken());
+        assertFalse(prefManager.isFacebookTokenExpired());
+        assertTrue(prefManager.isChannelEffectivelyConnected(SocialPlatform.FACEBOOK, false));
+
         prefManager.clearFacebookToken();
         assertTrue(prefManager.getFacebookToken().isEmpty());
         assertTrue(prefManager.getFacebookPageToken().isEmpty());
@@ -93,6 +104,11 @@ public class OAuthManagerTest {
         assertEquals(testToken, prefManager.getThreadsToken());
         assertEquals(testUserId, prefManager.getThreadsUserId());
         assertEquals(testUsername, prefManager.getThreadsUsername());
+        assertFalse(prefManager.isThreadsTokenExpired());
+
+        prefManager.markTokenExpired(SocialPlatform.THREADS);
+        assertTrue(prefManager.isThreadsTokenExpired());
+        prefManager.updateThreadsTokenExpiry(7200);
         assertFalse(prefManager.isThreadsTokenExpired());
 
         prefManager.clearThreadsToken();

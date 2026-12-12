@@ -783,4 +783,8 @@
     <string name="f5_sync_fb_added">Đã đồng bộ %1$d bình luận mới trên Facebook Page.</string>
     <string name="f5_sync_fb_none">Đã quét Facebook Page: Chưa có bình luận mới.</string>
     <string name="f5_sync_fb_exception">⚠️ Lỗi đồng bộ Facebook: %1$s</string>
+    <string name="f5_sync_default_threads_post_title">Bài đăng Threads</string>
+    <string name="f5_sync_default_fb_post_title">Bài đăng Facebook Page</string>
+    <string name="f5_sync_just_synced">Vừa đồng bộ</string>
+    <string name="f5_sync_default_fb_author">Người dùng Facebook</string>
 </resources>

@@ -643,10 +643,7 @@ public class OAuthManager {
      */
     public void autoCheckAndRefreshTokensOnStartup(OAuthCallback callback) {
         SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(context);
-        String fbToken = prefs.getFacebookToken();
-        if (fbToken == null || fbToken.trim().isEmpty()) {
-            fbToken = prefs.getFacebookPageToken();
-        }
+        String fbToken = prefs.getFacebookPageToken();
         if (fbToken != null && !fbToken.trim().isEmpty()) {
             checkAndRefreshTokenIfNeeded(SocialPlatform.FACEBOOK, new OAuthCallback() {
                 @Override
@@ -752,10 +749,8 @@ public class OAuthManager {
             });
 
         } else if (platform == SocialPlatform.FACEBOOK) {
-            String token = prefs.getFacebookToken();
-            if (token == null || token.trim().isEmpty()) {
-                token = prefs.getFacebookPageToken();
-            }
+            boolean hasDedicatedPageToken = prefs.hasDedicatedFacebookPageToken();
+            String token = prefs.getFacebookPageToken();
             if (token == null || token.trim().isEmpty()) {
                 if (callback != null) callback.onError(str(R.string.f1_fb_token_not_configured));
                 return;
@@ -765,7 +760,7 @@ public class OAuthManager {
             String appId = getMetaAppId();
             String appSecret = getMetaAppSecret();
 
-            if (!appId.isEmpty() && !appSecret.isEmpty()) {
+            if (!hasDedicatedPageToken && !appId.isEmpty() && !appSecret.isEmpty()) {
                 String exchangeUrl = "https://graph.facebook.com/v19.0/oauth/access_token?"
                         + "grant_type=fb_exchange_token"
                         + "&client_id=" + Uri.encode(appId)
@@ -775,14 +770,12 @@ public class OAuthManager {
                 httpClient.newCall(exchangeReq).enqueue(new Callback() {
                     @Override
                     public void onFailure(Call call, IOException e) {
-                        updateAccountStatus(SocialPlatform.FACEBOOK, false, str(R.string.f1_status_unverified_network, timeStr));
-                        postUnverified(callback, SocialPlatform.FACEBOOK, str(R.string.f1_fb_unverified_network));
+                        verifyFacebookTokenWithMe(cleanToken, timeStr, callback);
                     }
 
                     @Override
                     public void onResponse(Call call, Response response) throws IOException {
                         try (Response resp = response) {
-                            int code = resp.code();
                             String rawBody = resp.body() != null ? resp.body().string() : "";
                             if (resp.isSuccessful() && !rawBody.isEmpty()) {
                                 try {
@@ -800,14 +793,8 @@ public class OAuthManager {
                                     }
                                 } catch (Exception ignored) {}
                             }
-                            TokenVerificationStatus status = classifyTokenCheckResponse(code, rawBody);
-                            if (status == TokenVerificationStatus.EXPIRED_AUTH) {
-                                prefs.markTokenExpired(SocialPlatform.FACEBOOK);
-                                updateAccountStatus(SocialPlatform.FACEBOOK, false, str(R.string.f1_status_token_expired));
-                                postError(callback, str(R.string.f1_fb_token_expired_msg));
-                            } else {
-                                verifyFacebookTokenWithMe(cleanToken, timeStr, callback);
-                            }
+                            // fb_exchange_token only supports User tokens; Page tokens return HTTP 400 -> verify via /me before concluding expiry
+                            verifyFacebookTokenWithMe(cleanToken, timeStr, callback);
                         }
                     }
                 });
@@ -873,6 +860,9 @@ public class OAuthManager {
                     String errBody = (!resp.isSuccessful() && resp.body() != null) ? resp.body().string() : "";
                     TokenVerificationStatus status = classifyTokenCheckResponse(code, errBody);
                     if (status == TokenVerificationStatus.VERIFIED) {
+                        if (prefs.isThreadsTokenExpired()) {
+                            prefs.updateThreadsTokenExpiry(LONG_LIVED_EXPIRES_IN_SECONDS);
+                        }
                         updateAccountStatus(SocialPlatform.THREADS, true, str(R.string.f1_status_token_valid, timeStr));
                         postSuccess(callback, SocialPlatform.THREADS, str(R.string.f1_threads_token_valid));
                     } else if (status == TokenVerificationStatus.EXPIRED_AUTH) {

@@ -2,6 +2,8 @@ package com.tuankiet.myapplication.worker;
 
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.os.Handler;
 import android.os.Looper;
@@ -30,6 +32,7 @@ import com.tuankiet.myapplication.model.WebImageOption;
 import com.tuankiet.myapplication.util.NotificationHelper;
 import com.tuankiet.myapplication.util.RealSocialPublisher;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -58,6 +61,13 @@ public class PostPublisherWorker extends Worker {
     public static final String OUTPUT_THREADS_WARNING = "output_threads_warning";
 
     private static final Object PUBLISH_LOCK = new Object();
+    private static final String LOCK_PREFS_NAME = "post_publisher_locks";
+    private static final String KEY_LOCK_SESSION_PREFIX = "lock_session_";
+    private static final String KEY_LOCK_TIME_PREFIX = "lock_time_";
+    public static final long STALE_PUBLISHING_TIMEOUT_MS = 3L * 60L * 1000L;
+    private static final String PROCESS_SESSION_ID = UUID.randomUUID().toString();
+
+    private volatile long activePostId = -1L;
 
     public PostPublisherWorker(@NonNull Context context, @NonNull WorkerParameters workerParams) {
         super(context, workerParams);
@@ -72,6 +82,144 @@ public class PostPublisherWorker extends Worker {
         return Post.STATUS_PUBLISHED.equals(status)
                 || Post.STATUS_HANDED_OFF.equals(status)
                 || Post.STATUS_PUBLISHING.equals(status);
+    }
+
+    public static boolean isPublishingLockStale(
+            String lockSessionId,
+            String currentSessionId,
+            long lockStartedAtMillis,
+            long nowMillis,
+            long staleTimeoutMillis) {
+        if (lockSessionId == null || lockSessionId.trim().isEmpty()) {
+            return true;
+        }
+        if (!lockSessionId.equals(currentSessionId)) {
+            return true;
+        }
+        if (lockStartedAtMillis <= 0L) {
+            return true;
+        }
+        return nowMillis - lockStartedAtMillis >= staleTimeoutMillis;
+    }
+
+    public static void applyFinalizedDuplicateState(Post duplicate, Post primary) {
+        if (duplicate == null || primary == null) return;
+        duplicate.setStatus(primary.getStatus());
+        duplicate.setPublishedFacebook(primary.isPublishedFacebook());
+        duplicate.setPublishedThreads(primary.isPublishedThreads());
+        duplicate.setFbChannelStatus(primary.getFbChannelStatus());
+        duplicate.setThreadsChannelStatus(primary.getThreadsChannelStatus());
+        duplicate.setFbPostUrl(primary.getFbPostUrl());
+        duplicate.setThreadsPostUrl(primary.getThreadsPostUrl());
+        duplicate.setFbPostId(primary.getFbPostId());
+        duplicate.setThreadsPostId(primary.getThreadsPostId());
+        duplicate.setFbError(primary.getFbError());
+        duplicate.setThreadsError(primary.getThreadsError());
+        duplicate.setPublishError(primary.getPublishError());
+    }
+
+    private static SharedPreferences getLockPrefs(Context context) {
+        return context.getApplicationContext().getSharedPreferences(LOCK_PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    private static void recordPublishingLock(Context context, long postId) {
+        getLockPrefs(context).edit()
+                .putString(KEY_LOCK_SESSION_PREFIX + postId, PROCESS_SESSION_ID)
+                .putLong(KEY_LOCK_TIME_PREFIX + postId, System.currentTimeMillis())
+                .commit();
+    }
+
+    private static void clearPublishingLock(Context context, long postId) {
+        getLockPrefs(context).edit()
+                .remove(KEY_LOCK_SESSION_PREFIX + postId)
+                .remove(KEY_LOCK_TIME_PREFIX + postId)
+                .commit();
+    }
+
+    private static boolean isPostPublishingLockStale(Context context, long postId) {
+        SharedPreferences lockPrefs = getLockPrefs(context);
+        String session = lockPrefs.getString(KEY_LOCK_SESSION_PREFIX + postId, "");
+        long startedAt = lockPrefs.getLong(KEY_LOCK_TIME_PREFIX + postId, 0L);
+        return isPublishingLockStale(
+                session,
+                PROCESS_SESSION_ID,
+                startedAt,
+                System.currentTimeMillis(),
+                STALE_PUBLISHING_TIMEOUT_MS
+        );
+    }
+
+    private static boolean resetPublishingPostToPending(Context context, DatabaseHelper dbHelper, long postId) {
+        Post current = dbHelper.getPostById(postId);
+        if (current == null || !Post.STATUS_PUBLISHING.equals(current.getStatus())) {
+            clearPublishingLock(context, postId);
+            return false;
+        }
+        SQLiteDatabase db = dbHelper.getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put("status", Post.STATUS_PENDING);
+        if (Post.STATUS_PUBLISHING.equals(current.getFbChannelStatus())) {
+            cv.put("fb_channel_status", Post.STATUS_PENDING);
+        }
+        if (Post.STATUS_PUBLISHING.equals(current.getThreadsChannelStatus())) {
+            cv.put("threads_channel_status", Post.STATUS_PENDING);
+        }
+        int updated = db.update(
+                "posts",
+                cv,
+                "id = ? AND status = ?",
+                new String[]{String.valueOf(postId), Post.STATUS_PUBLISHING}
+        );
+        clearPublishingLock(context, postId);
+        return updated == 1;
+    }
+
+    private static void recoverOrphanedPublishingPosts(Context context, DatabaseHelper dbHelper) {
+        List<Long> publishingIds = new ArrayList<>();
+        try (Cursor c = dbHelper.getReadableDatabase().rawQuery(
+                "SELECT id FROM posts WHERE status = ?",
+                new String[]{Post.STATUS_PUBLISHING})) {
+            while (c.moveToNext()) {
+                publishingIds.add(c.getLong(0));
+            }
+        }
+        for (Long postId : publishingIds) {
+            if (isPostPublishingLockStale(context, postId)) {
+                Log.w(TAG, "Recovering stale/orphaned STATUS_PUBLISHING post " + postId + " back to PENDING_QUEUE.");
+                resetPublishingPostToPending(context, dbHelper, postId);
+            }
+        }
+    }
+
+    private static Post findLockedOrFinalizedPostByKey(DatabaseHelper dbHelper, String effectiveKey) {
+        if (effectiveKey == null || effectiveKey.trim().isEmpty()) {
+            return null;
+        }
+        long matchedId = -1L;
+        try (Cursor c = dbHelper.getReadableDatabase().rawQuery(
+                "SELECT id FROM posts WHERE idempotency_key = ? AND status IN (?, ?, ?) "
+                        + "ORDER BY CASE status WHEN ? THEN 0 WHEN ? THEN 1 ELSE 2 END, id ASC LIMIT 1",
+                new String[]{
+                        effectiveKey.trim(),
+                        Post.STATUS_PUBLISHED,
+                        Post.STATUS_HANDED_OFF,
+                        Post.STATUS_PUBLISHING,
+                        Post.STATUS_PUBLISHED,
+                        Post.STATUS_HANDED_OFF
+                })) {
+            if (c.moveToFirst()) {
+                matchedId = c.getLong(0);
+            }
+        }
+        return matchedId > 0 ? dbHelper.getPostById(matchedId) : null;
+    }
+
+    private static void syncDuplicatePostFromPrimary(DatabaseHelper dbHelper, long duplicatePostId, Post primary) {
+        Post duplicate = dbHelper.getPostById(duplicatePostId);
+        if (duplicate != null && !isPostLockedOrFinalized(duplicate.getStatus())) {
+            applyFinalizedDuplicateState(duplicate, primary);
+            dbHelper.updatePost(duplicate);
+        }
     }
 
     public static boolean isAllTargetedChannelsPublished(Post post) {
@@ -125,12 +273,20 @@ public class PostPublisherWorker extends Worker {
             }
             return processPostPublishing(context, dbHelper, post, idempotencyKey).result;
         } else {
+            // Recover any orphaned STATUS_PUBLISHING posts from a killed process before querying PENDING_QUEUE
+            synchronized (PUBLISH_LOCK) {
+                recoverOrphanedPublishingPosts(context, dbHelper);
+            }
             // Process all pending posts in the queue
             List<Post> pendingPosts = dbHelper.getPendingPosts();
             Log.d(TAG, "Processing pending queue with " + pendingPosts.size() + " posts");
 
             boolean hasRetryable = false;
             for (Post p : pendingPosts) {
+                if (isStopped()) {
+                    hasRetryable = true;
+                    break;
+                }
                 PublishAttempt attempt = processPostPublishing(context, dbHelper, p, p.getIdempotencyKey());
                 if (attempt.retryable) {
                     hasRetryable = true;
@@ -141,6 +297,20 @@ public class PostPublisherWorker extends Worker {
                 return Result.retry();
             }
             return Result.success();
+        }
+    }
+
+    @Override
+    public void onStopped() {
+        super.onStopped();
+        long postIdToReset = activePostId;
+        if (postIdToReset > 0) {
+            synchronized (PUBLISH_LOCK) {
+                DatabaseHelper dbHelper = DatabaseHelper.getInstance(getApplicationContext());
+                if (resetPublishingPostToPending(getApplicationContext(), dbHelper, postIdToReset)) {
+                    Log.w(TAG, "Worker stopped mid-flight; reset post " + postIdToReset + " to PENDING_QUEUE.");
+                }
+            }
         }
     }
 
@@ -163,8 +333,20 @@ public class PostPublisherWorker extends Worker {
                     ? inputIdempotencyKey.trim()
                     : (initialPost.getIdempotencyKey() != null ? initialPost.getIdempotencyKey().trim() : "");
             if (!effectiveKey.isEmpty()) {
-                Post existingByKey = dbHelper.getPostByIdempotencyKey(effectiveKey);
-                if (existingByKey != null && isPostLockedOrFinalized(existingByKey.getStatus())) {
+                Post existingByKey = findLockedOrFinalizedPostByKey(dbHelper, effectiveKey);
+                if (existingByKey != null && Post.STATUS_PUBLISHING.equals(existingByKey.getStatus())) {
+                    if (isPostPublishingLockStale(context, existingByKey.getId())) {
+                        Log.w(TAG, "Recovering stale STATUS_PUBLISHING lock on post " + existingByKey.getId());
+                        resetPublishingPostToPending(context, dbHelper, existingByKey.getId());
+                    } else {
+                        Log.i(TAG, "Idempotency key check: key=" + effectiveKey + " is actively PUBLISHING on post "
+                                + existingByKey.getId() + ". Returning retry.");
+                        return new PublishAttempt(Result.retry(), true);
+                    }
+                } else if (existingByKey != null && isPostLockedOrFinalized(existingByKey.getStatus())) {
+                    if (existingByKey.getId() != initialPost.getId()) {
+                        syncDuplicatePostFromPrimary(dbHelper, initialPost.getId(), existingByKey);
+                    }
                     Log.i(TAG, "Idempotency key check: key=" + effectiveKey + " already handled on post "
                             + existingByKey.getId() + " (" + existingByKey.getStatus() + "). Skipping.");
                     return new PublishAttempt(Result.success(buildOutputData(existingByKey, null)), false);
@@ -178,7 +360,21 @@ public class PostPublisherWorker extends Worker {
                         .build()), false);
             }
 
-            if (isPostLockedOrFinalized(fresh.getStatus())) {
+            if (Post.STATUS_PUBLISHING.equals(fresh.getStatus())) {
+                if (isPostPublishingLockStale(context, fresh.getId())) {
+                    Log.w(TAG, "Recovering stale STATUS_PUBLISHING lock on post " + fresh.getId());
+                    resetPublishingPostToPending(context, dbHelper, fresh.getId());
+                    fresh = dbHelper.getPostById(fresh.getId());
+                    if (fresh == null) {
+                        return new PublishAttempt(Result.failure(new Data.Builder()
+                                .putString(OUTPUT_ERROR_MESSAGE, str(context, R.string.f5_post_not_found, initialPost.getId()))
+                                .build()), false);
+                    }
+                } else {
+                    Log.i(TAG, "Post " + fresh.getId() + " is actively PUBLISHING. Returning retry.");
+                    return new PublishAttempt(Result.retry(), true);
+                }
+            } else if (isPostLockedOrFinalized(fresh.getStatus())) {
                 Log.i(TAG, "Idempotency check: Post " + fresh.getId() + " is already " + fresh.getStatus() + ". Skipping.");
                 return new PublishAttempt(Result.success(buildOutputData(fresh, null)), false);
             }
@@ -240,10 +436,18 @@ public class PostPublisherWorker extends Worker {
                     }
             );
             if (updatedRows != 1) {
-                Log.i(TAG, "Atomic publishing lock missed for post " + fresh.getId() + ". Skipping duplicate worker.");
-                return new PublishAttempt(Result.success(buildOutputData(fresh, null)), false);
+                Post latest = dbHelper.getPostById(fresh.getId());
+                if (latest != null && (Post.STATUS_PUBLISHED.equals(latest.getStatus())
+                        || Post.STATUS_HANDED_OFF.equals(latest.getStatus()))) {
+                    Log.i(TAG, "Atomic publishing lock missed; post " + fresh.getId() + " already finalized (" + latest.getStatus() + ").");
+                    return new PublishAttempt(Result.success(buildOutputData(latest, null)), false);
+                }
+                Log.i(TAG, "Atomic publishing lock missed for post " + fresh.getId() + ". Returning retry.");
+                return new PublishAttempt(Result.retry(), true);
             }
 
+            recordPublishingLock(context, fresh.getId());
+            activePostId = fresh.getId();
             fresh.setRetryCount(nextRetryCount);
             fresh.setStatus(Post.STATUS_PUBLISHING);
             if (attemptFb) {
@@ -255,6 +459,7 @@ public class PostPublisherWorker extends Worker {
             post = fresh;
         }
 
+        try {
         SecurePreferenceManager secPrefs = SecurePreferenceManager.getInstance(context);
         boolean anyRetryable = false;
         boolean anyPermanentFailure = false;
@@ -263,10 +468,7 @@ public class PostPublisherWorker extends Worker {
 
         // --- 2. XUẤT BẢN ĐỘC LẬP LÊN FACEBOOK ---
         if (shouldAttemptChannel(post.isTargetFacebook(), post.isPublishedFacebook(), post.getFbChannelStatus())) {
-            String fbToken = secPrefs.getFacebookToken();
-            if (fbToken == null || fbToken.trim().isEmpty()) {
-                fbToken = secPrefs.getFacebookPageToken();
-            }
+            String fbToken = secPrefs.getFacebookPageToken();
             String fbPageId = secPrefs.getFacebookPageId();
 
             if (fbToken != null && !fbToken.trim().isEmpty() && fbPageId != null && !fbPageId.trim().isEmpty()) {
@@ -438,6 +640,10 @@ public class PostPublisherWorker extends Worker {
         );
 
         return new PublishAttempt(Result.success(buildOutputData(post, threadsWarning)), false);
+        } finally {
+            activePostId = -1L;
+            clearPublishingLock(context, post.getId());
+        }
     }
 
     private Data buildOutputData(Post post, String threadsWarning) {

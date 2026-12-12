@@ -107,7 +107,11 @@ public class RealSocialPublisher {
     }
 
     private static String str(@StringRes int resId, String fallback, Object... args) {
-        Context ctx = appContext;
+        return str(appContext, resId, fallback, args);
+    }
+
+    private static String str(Context context, @StringRes int resId, String fallback, Object... args) {
+        Context ctx = context != null ? context : appContext;
         if (ctx != null) {
             try {
                 Context localized = ContextCompat.getContextForLanguage(ctx);
@@ -569,6 +573,7 @@ public class RealSocialPublisher {
     }
 
     private static SyncResult syncThreadsCommentsInternal(Context appContext, String cleanToken, boolean allowAutoReply) {
+        captureContext(appContext);
         int addedCount = 0;
         int autoRepliedCount = 0;
         int blockedCount = 0;
@@ -614,7 +619,7 @@ public class RealSocialPublisher {
                     String postId = postObj.get("id").getAsString();
                     String fullPostText = (postObj.has("text") && !postObj.get("text").isJsonNull())
                             ? postObj.get("text").getAsString()
-                            : "Bài đăng Threads";
+                            : str(appContext, R.string.f5_sync_default_threads_post_title, "Threads Post");
                     String shortPostTitle = fullPostText.length() > 48
                             ? fullPostText.substring(0, 45) + "..."
                             : fullPostText;
@@ -664,7 +669,7 @@ public class RealSocialPublisher {
                                 comment.setAuthorName("@" + username);
                                 comment.setAuthorInitial(username.isEmpty() ? "T" : username.substring(0, 1).toUpperCase(Locale.ROOT));
                                 comment.setContent(replyText);
-                                comment.setTimeAgo("Vừa đồng bộ");
+                                comment.setTimeAgo(str(appContext, R.string.f5_sync_just_synced, "Just synced"));
                                 comment.setExternalCommentId(replyId);
                                 CommentSafetyPolicy.applyAnalysisToComment(comment, analysis);
 
@@ -727,6 +732,7 @@ public class RealSocialPublisher {
                                                            String pageId,
                                                            String pageAccessToken,
                                                            boolean allowAutoReply) {
+        captureContext(appContext);
         int addedCount = 0;
         int autoRepliedCount = 0;
         int blockedCount = 0;
@@ -755,7 +761,7 @@ public class RealSocialPublisher {
                     String postId = postObj.get("id").getAsString();
                     String fullPostMessage = (postObj.has("message") && !postObj.get("message").isJsonNull())
                             ? postObj.get("message").getAsString()
-                            : "Bài đăng Facebook Page";
+                            : str(appContext, R.string.f5_sync_default_fb_post_title, "Facebook Page Post");
                     String shortPostTitle = fullPostMessage.length() > 48
                             ? fullPostMessage.substring(0, 45) + "..."
                             : fullPostMessage;
@@ -775,7 +781,7 @@ public class RealSocialPublisher {
                                     ? cObj.get("message").getAsString().trim()
                                     : "";
 
-                            String authorName = "Người dùng Facebook";
+                            String authorName = str(appContext, R.string.f5_sync_default_fb_author, "Facebook User");
                             String authorId = "";
                             if (cObj.has("from") && cObj.get("from").isJsonObject()) {
                                 JsonObject fromObj = cObj.getAsJsonObject("from");
@@ -809,7 +815,7 @@ public class RealSocialPublisher {
                             comment.setAuthorName(authorName);
                             comment.setAuthorInitial(authorName.isEmpty() ? "F" : authorName.substring(0, 1).toUpperCase(Locale.ROOT));
                             comment.setContent(commentText);
-                            comment.setTimeAgo("Vừa đồng bộ");
+                            comment.setTimeAgo(str(appContext, R.string.f5_sync_just_synced, "Just synced"));
                             comment.setExternalCommentId(commentId);
                             CommentSafetyPolicy.applyAnalysisToComment(comment, analysis);
 

@@ -784,4 +784,8 @@
     <string name="f5_sync_fb_added">Synced %1$d new Facebook Page comments.</string>
     <string name="f5_sync_fb_none">Scanned Facebook Page: No new comments.</string>
     <string name="f5_sync_fb_exception">⚠️ Facebook sync error: %1$s</string>
+    <string name="f5_sync_default_threads_post_title">Threads Post</string>
+    <string name="f5_sync_default_fb_post_title">Facebook Page Post</string>
+    <string name="f5_sync_just_synced">Just synced</string>
+    <string name="f5_sync_default_fb_author">Facebook User</string>
 </resources>

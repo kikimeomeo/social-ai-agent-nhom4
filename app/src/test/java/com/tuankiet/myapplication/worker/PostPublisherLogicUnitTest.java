@@ -223,4 +223,49 @@ public class PostPublisherLogicUnitTest {
         linkedInOnly.setTargetLinkedIn(true);
         assertFalse(PostPublisherWorker.isAllTargetedChannelsPublished(linkedInOnly));
     }
+
+    @Test
+    public void testStalePublishingLockDetection() {
+        long now = 1_700_000_000_000L;
+        long timeout = PostPublisherWorker.STALE_PUBLISHING_TIMEOUT_MS;
+
+        // Missing or mismatched process session (e.g. OS killed previous process) -> stale immediately
+        assertTrue(PostPublisherWorker.isPublishingLockStale(null, "session-b", now, now + 1000L, timeout));
+        assertTrue(PostPublisherWorker.isPublishingLockStale("", "session-b", now, now + 1000L, timeout));
+        assertTrue(PostPublisherWorker.isPublishingLockStale("session-a", "session-b", now, now + 1000L, timeout));
+
+        // Same process within timeout -> active (not stale)
+        assertFalse(PostPublisherWorker.isPublishingLockStale("session-b", "session-b", now, now + 10_000L, timeout));
+
+        // Same process past timeout or invalid start time -> stale
+        assertTrue(PostPublisherWorker.isPublishingLockStale("session-b", "session-b", 0L, now, timeout));
+        assertTrue(PostPublisherWorker.isPublishingLockStale("session-b", "session-b", now, now + timeout, timeout));
+    }
+
+    @Test
+    public void testApplyFinalizedDuplicateState_ClearsPendingStatus() {
+        Post primary = new Post();
+        primary.setId(10L);
+        primary.setStatus(Post.STATUS_PUBLISHED);
+        primary.setPublishedFacebook(true);
+        primary.setFbChannelStatus(Post.STATUS_PUBLISHED);
+        primary.setFbPostUrl("https://www.facebook.com/123_456");
+        primary.setFbPostId("123_456");
+        primary.setPublishedThreads(true);
+        primary.setThreadsChannelStatus(Post.STATUS_PUBLISHED);
+        primary.setThreadsPostUrl("https://www.threads.net/@user/post/999");
+        primary.setThreadsPostId("999");
+
+        Post duplicate = new Post();
+        duplicate.setId(11L);
+        duplicate.setStatus(Post.STATUS_PENDING);
+
+        PostPublisherWorker.applyFinalizedDuplicateState(duplicate, primary);
+
+        assertEquals(Post.STATUS_PUBLISHED, duplicate.getStatus());
+        assertTrue(duplicate.isPublishedFacebook());
+        assertTrue(duplicate.isPublishedThreads());
+        assertEquals("https://www.facebook.com/123_456", duplicate.getFbPostUrl());
+        assertEquals("https://www.threads.net/@user/post/999", duplicate.getThreadsPostUrl());
+    }
 }
