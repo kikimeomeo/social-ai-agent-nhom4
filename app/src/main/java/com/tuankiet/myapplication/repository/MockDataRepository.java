@@ -81,7 +81,19 @@ public class MockDataRepository {
     }
 
     public List<SocialAccount> getAccounts() {
-        return dbHelper.getAllAccounts();
+        return withDisconnectedDefaults(dbHelper.getAllAccounts());
+    }
+
+    // Supply safe display rows without inserting fictional measurements or posts into SQLite.
+    static List<SocialAccount> withDisconnectedDefaults(List<SocialAccount> stored) {
+        List<SocialAccount> accounts = new ArrayList<>(stored);
+        for (SocialPlatform platform : new SocialPlatform[]{SocialPlatform.FACEBOOK, SocialPlatform.THREADS}) {
+            boolean found = false;
+            for (SocialAccount account : stored) if (account.getPlatform() == platform) found = true;
+            if (!found) accounts.add(new SocialAccount("unconnected-" + platform.name(), platform,
+                    platform == SocialPlatform.FACEBOOK ? "Facebook Page" : "Threads", "", false, 0, "", ""));
+        }
+        return accounts;
     }
 
     public void updateAccountStatus(SocialAccount account) {

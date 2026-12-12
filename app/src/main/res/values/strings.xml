@@ -674,4 +674,6 @@
     <string name="f78_report_loading">Đang tải báo cáo tuần…</string>
     <string name="f78_report_error">Chưa thể tạo báo cáo, giữ kết quả gần nhất.</string>
     <string name="f78_report_stale">Số liệu đã thay đổi. Bấm Phân tích lại để cập nhật báo cáo.</string>
+    <string name="f78_budget_saved">Đã lưu hạn mức ngân sách.</string>
+    <string name="f78_enable_demo">Bật Demo</string>
 </resources>

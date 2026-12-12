@@ -675,4 +675,6 @@
     <string name="f78_report_loading">Loading weekly report…</string>
     <string name="f78_report_error">Could not generate report. Previous results are retained.</string>
     <string name="f78_report_stale">Measurements changed. Analyze again to update the report.</string>
+    <string name="f78_budget_saved">Budget limits saved.</string>
+    <string name="f78_enable_demo">Enable Demo</string>
 </resources>

@@ -21,8 +21,12 @@ public final class WeeklyInsightsGenerator {
     private final ApiConnectionService service;
 
     public WeeklyInsightsGenerator(Context context) {
-        this.context = context.getApplicationContext();
-        service = new ApiConnectionService(this.context);
+        // AppCompat locales only wrap Activity resources on Android 24–32.
+        android.content.res.Configuration configuration = new android.content.res.Configuration(context.getResources().getConfiguration());
+        androidx.core.os.LocaleListCompat selected = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales();
+        if (!selected.isEmpty()) configuration.setLocales(android.os.LocaleList.forLanguageTags(selected.toLanguageTags()));
+        this.context = context.getApplicationContext().createConfigurationContext(configuration);
+        service = new ApiConnectionService(context.getApplicationContext());
     }
 
     public void cancel() { service.cancel(); }

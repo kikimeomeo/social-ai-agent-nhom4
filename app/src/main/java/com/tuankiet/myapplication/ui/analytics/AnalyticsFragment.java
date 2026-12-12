@@ -126,13 +126,7 @@ public class AnalyticsFragment extends Fragment {
         }
         binding.tvTopPost.setText(topPost);
         if (binding.tvWeeklySummary.getText().length() == 0) binding.tvWeeklySummary.setText(R.string.f78_report_loading);
-        String advice = data.getNextWeekAdvice() != null
-                ? data.getNextWeekAdvice().replace("LinkedIn", "Threads")
-                : "";
-        if (advice.trim().isEmpty() || advice.contains("Duy trì đăng bài đều đặn")) {
-            advice = getString(R.string.ui_default_weekly_advice);
-        }
-        binding.tvNextWeekAdvice.setText(advice);
+        binding.tvNextWeekAdvice.setVisibility(View.GONE);
     }
 
     @Override
@@ -194,13 +188,30 @@ public class AnalyticsFragment extends Fragment {
         final com.tuankiet.myapplication.util.WeeklyInsightsGenerator generator = reportGenerator;
         final int version = ++reportVersion;
         binding.btnWeeklyInsights.setEnabled(false);
+        binding.btnWeeklyInsights.setText(R.string.f78_report_loading);
+        binding.tvWeeklyBudgetNotice.setVisibility(View.GONE);
+        final Context appContext = requireContext().getApplicationContext();
         reportExecutor.execute(() -> {
             try {
+                if (!SecurePreferenceManager.getInstance(appContext).getConfig().isDemoMode()
+                        && NetworkUtils.isNetworkAvailable(appContext)) {
+                    com.tuankiet.myapplication.util.LlmBudgetManager.Status budget =
+                            com.tuankiet.myapplication.util.LlmBudgetManager.current(appContext);
+                    if (budget.level == com.tuankiet.myapplication.util.LlmBudgetManager.Level.WARNING) {
+                        mainHandler.post(() -> {
+                            if (binding != requested || version != reportVersion) return;
+                            binding.tvWeeklyBudgetNotice.setText(R.string.f78_budget_warning);
+                            binding.tvWeeklyBudgetNotice.setTextColor(androidx.core.content.ContextCompat.getColor(appContext, R.color.status_amber));
+                            binding.tvWeeklyBudgetNotice.setVisibility(View.VISIBLE);
+                        });
+                    }
+                }
                 String report = generator.generate(force);
                 mainHandler.post(() -> {
                     if (binding != requested || version != reportVersion) return;
                     reportLoading = false;
                     binding.btnWeeklyInsights.setEnabled(true);
+                    binding.btnWeeklyInsights.setText(R.string.f78_analyze_week);
                     binding.tvWeeklySummary.setText(report);
                 });
             } catch (java.io.IOException | RuntimeException error) {
@@ -208,13 +219,23 @@ public class AnalyticsFragment extends Fragment {
                     if (binding != requested || version != reportVersion) return;
                     reportLoading = false;
                     binding.btnWeeklyInsights.setEnabled(true);
+                    binding.btnWeeklyInsights.setText(R.string.f78_analyze_week);
                     if (error instanceof com.tuankiet.myapplication.util.LlmBudgetManager.ExceededException) {
                         if (binding.tvWeeklySummary.getText().toString().equals(getString(R.string.f78_report_loading)))
                             binding.tvWeeklySummary.setText(R.string.f78_budget_blocked);
+                        binding.tvWeeklyBudgetNotice.setText(R.string.f78_budget_blocked);
+                        binding.tvWeeklyBudgetNotice.setTextColor(androidx.core.content.ContextCompat.getColor(appContext, R.color.status_red));
+                        binding.tvWeeklyBudgetNotice.setVisibility(View.VISIBLE);
+                        if (!force || !isResumed() || !isVisible()) return;
                         new androidx.appcompat.app.AlertDialog.Builder(requireContext()).setMessage(R.string.f78_budget_blocked)
                                 .setPositiveButton(R.string.nav_settings, (dialog, which) ->
                                         ((com.tuankiet.myapplication.MainActivity) requireActivity()).navigateToTab(R.id.nav_settings))
-                                .setNegativeButton(android.R.string.cancel, null).show();
+                                .setNegativeButton(R.string.f78_enable_demo, (dialog, which) -> {
+                                    if (!isAdded() || binding != requested) return;
+                                    SecurePreferenceManager.getInstance(appContext).setDemoMode(true);
+                                    loadWeeklyReport(true);
+                                })
+                                .setNeutralButton(android.R.string.cancel, null).show();
                     } else {
                         Toast.makeText(requireContext(), R.string.f78_report_error, Toast.LENGTH_SHORT).show();
                         if (binding.tvWeeklySummary.getText().toString().equals(getString(R.string.f78_report_loading)))

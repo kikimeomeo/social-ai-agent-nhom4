@@ -61,11 +61,14 @@ public final class ApiConnectionService {
                     config.getPostGenerationModel() + ":generateContent").header("x-goog-api-key", config.getApiKey());
         } else {
             body.addProperty("model", config.getPostGenerationModel());
-            body.addProperty("max_tokens", 1200);
+            body.addProperty(LLMConfig.PROVIDER_GROQ.equals(config.getProvider()) ? "max_completion_tokens" : "max_tokens", 1200);
+            if (ApiProvider.supportsLowReasoning(config.getProvider(), config.getPostGenerationModel()))
+                body.addProperty("reasoning_effort", "low");
             JsonObject message = new JsonObject(); message.addProperty("role", "user"); message.addProperty("content", prompt);
             JsonArray messages = new JsonArray(); messages.add(message); body.add("messages", messages);
             request.url(ApiProvider.chatEndpoint(config.getProvider())).header("Authorization", "Bearer " + config.getApiKey());
         }
+        applyFreeRouting(body, config.getProvider());
         try (Response response = client.newCall(request.post(RequestBody.create(body.toString(), JSON)).build()).execute()) {
             if (!response.isSuccessful()) throw new Failure(response.code());
             if (response.body() == null) throw new Failure(-2);

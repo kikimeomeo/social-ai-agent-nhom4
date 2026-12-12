@@ -50,3 +50,7 @@ Chuẩn bị commit/push phần đã kiểm thử và mở draft PR theo yêu c�
 Sau khi PR của #69 merge: rebase nhánh này lên main mới; nối budget/failover vào đường gọi thường và SSE của orchestrator; kiểm tra đúng model từng tác vụ, cảnh báo 80% khi gọi Agent, chặn 100%, giữ kết quả dở dang, log failover, không retry 401/403/400/network/cancel, mỗi provider thử hữu hạn; kiểm thử pipeline song song và stream trước/sau khi đã nhận chunk. Cần chạy lại unit/build/instrumentation sau tích hợp.
 
 Bước này là phụ thuộc được ghi trực tiếp trong issue, không phải một yêu cầu xin duyệt thêm. Người dùng đã cho phép push và mở PR; giữ draft, chưa merge, không bàn giao APK.
+
+## Tiếp tục ngày 12/12/2026 — review PR74
+
+Đã cập nhật main (vẫn 6daab40) và sửa các mục review độc lập trên nhánh hiện tại. Chi tiết trạng thái từng mục/test tại [PR74_REVIEW_FIXES.md](PR74_REVIEW_FIXES.md). Phần orchestrator tiếp tục chờ PR73/#69 merge theo review. Người dùng đã yêu cầu push và đăng comment kết quả nghiệm thu cho lượt sửa này.

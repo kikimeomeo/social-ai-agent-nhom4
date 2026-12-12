@@ -85,11 +85,21 @@ final class ApiSettingsController {
             // Switching off demo does not activate an unverified draft.
             if (checked) { prefs.setDemoMode(true); status(R.string.api_demo_active); }
             else {
-                LLMConfig saved = prefs.getConfig();
-                if (prefs.isConnectionVerified(saved) && prefs.isFreeCatalogChecked(saved.getProvider())) {
-                    prefs.setDemoMode(false);
-                    status(prefs.isActiveConfig(draft()) ? R.string.api_connected : R.string.api_save_to_activate);
+                LLMConfig saved = prefs.getConfig(provider());
+                if (same(saved, draft()) && prefs.isConnectionVerified(saved) && prefs.isFreeCatalogChecked(provider())) {
+                    try {
+                        prefs.saveConfig(provider(), saved.getApiKey(), false, saved.getPostGenerationModel(),
+                                saved.getCommentClassificationModel(), saved.getImagePromptModel());
+                        status(R.string.api_connected);
+                    } catch (IllegalStateException error) {
+                        prefs.setDemoMode(true);
+                        loading = true;
+                        ui.switchDemoMode.setChecked(true);
+                        loading = false;
+                        status(R.string.api_storage_error);
+                    }
                 } else {
+                    prefs.setDemoMode(true);
                     loading = true;
                     ui.switchDemoMode.setChecked(true);
                     loading = false;
