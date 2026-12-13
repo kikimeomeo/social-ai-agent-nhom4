@@ -768,5 +768,5 @@
     <string name="f6_demo_author_pii">Ngọc Mai</string>
     <string name="f6_demo_comment_pii">Mình cần tư vấn gói triển khai riêng, liên hệ giúp mình qua số 0987654321 hoặc mai.le@company.vn nhé!</string>
     <string name="f6_demo_author_spam">@promo_fast99</string>
-    <string name="f6_demo_comment_spam">Bấm vào link bit.ly/spam-promo nhận ngay khóa học làm giàu cấp tốc miễn phí 100%!</string>
+    <string name="f6_demo_comment_spam" formatted="false">Bấm vào link bit.ly/spam-promo nhận ngay khóa học làm giàu cấp tốc miễn phí 100%!</string>
 </resources>

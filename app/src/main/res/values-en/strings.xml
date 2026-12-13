@@ -769,5 +769,5 @@
     <string name="f6_demo_author_pii">Ngoc Mai</string>
     <string name="f6_demo_comment_pii">I need a custom plan consultation, please contact me at 0987654321 or mai.le@company.vn!</string>
     <string name="f6_demo_author_spam">@promo_fast99</string>
-    <string name="f6_demo_comment_spam">Click link bit.ly/spam-promo to claim your 100% free get-rich-quick course now!</string>
+    <string name="f6_demo_comment_spam" formatted="false">Click link bit.ly/spam-promo to claim your 100% free get-rich-quick course now!</string>
 </resources>

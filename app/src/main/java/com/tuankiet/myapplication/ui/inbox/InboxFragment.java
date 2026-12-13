@@ -708,7 +708,7 @@ public class InboxFragment extends Fragment {
             }
         });
 
-        dialog.getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+        dialog.getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 requestCloseReplySheet.run();
