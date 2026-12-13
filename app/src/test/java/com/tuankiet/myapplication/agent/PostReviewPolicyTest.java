@@ -340,4 +340,80 @@ public class PostReviewPolicyTest {
         assertTrue(llmPrompt.contains("DIFFERENT"));
         assertTrue(llmPrompt.contains("1:1 square"));
     }
+
+    @Test
+    public void partialChannelFailure_unlocksFailedTabWhileKeepingPublishedTabReadOnly() {
+        Post partialFailed = new Post();
+        partialFailed.setId(42L);
+        partialFailed.setTargetFacebook(true);
+        partialFailed.setTargetThreads(true);
+        partialFailed.setContentFacebook("Bài đăng Facebook đã xuất bản thành công.");
+        partialFailed.setContentThreads(repeatChar('t', 530));
+        partialFailed.setPublishedFacebook(true);
+        partialFailed.setFbChannelStatus(Post.STATUS_PUBLISHED);
+        partialFailed.setPublishedThreads(false);
+        partialFailed.setThreadsChannelStatus(Post.STATUS_FAILED);
+        partialFailed.setStatus(Post.STATUS_FAILED);
+
+        assertFalse(PostReviewPolicy.areAllTargetChannelsPublished(partialFailed));
+        assertFalse("Whole post must NOT be locked when Threads failed", PostReviewPolicy.isPostReadOnly(partialFailed));
+        assertTrue("Published Facebook tab must stay Read-Only", PostReviewPolicy.isChannelReadOnly(partialFailed, SocialPlatform.FACEBOOK));
+        assertFalse("Failed Threads tab must be unlocked for editing & retry", PostReviewPolicy.isChannelReadOnly(partialFailed, SocialPlatform.THREADS));
+
+        // Publish gate blocks retry while failed Threads content still exceeds 500 chars
+        partialFailed.setUserApproved(true);
+        PostReviewPolicy.PublishGateResult blockedRetry = PostReviewPolicy.evaluatePublishGate(partialFailed, true);
+        assertFalse(blockedRetry.allowed);
+        assertEquals(PostReviewPolicy.CODE_THREADS_LIMIT_EXCEEDED, blockedRetry.code);
+
+        // Once user shortens Threads content <= 500 chars, publish gate allows retrying Threads
+        partialFailed.setContentThreads("Bản Threads đã rút gọn gọn gàng dưới 500 ký tự để đăng lại.");
+        PostReviewPolicy.PublishGateResult allowedRetry = PostReviewPolicy.evaluatePublishGate(partialFailed, true);
+        assertTrue(allowedRetry.allowed);
+        assertEquals(PostReviewPolicy.CODE_APPROVED_READY, allowedRetry.code);
+
+        // Once Threads also publishes, the entire post becomes Read-Only
+        partialFailed.setPublishedThreads(true);
+        partialFailed.setThreadsChannelStatus(Post.STATUS_PUBLISHED);
+        partialFailed.setStatus(Post.STATUS_PUBLISHED);
+        assertTrue(PostReviewPolicy.areAllTargetChannelsPublished(partialFailed));
+        assertTrue(PostReviewPolicy.isPostReadOnly(partialFailed));
+        assertTrue(PostReviewPolicy.isChannelReadOnly(partialFailed, SocialPlatform.THREADS));
+    }
+
+    @Test
+    public void canDeletePost_allowsOnlySavedDraftAndFailedPosts() {
+        Post unsavedDraft = new Post();
+        unsavedDraft.setId(0L);
+        unsavedDraft.setStatus(Post.STATUS_DRAFT);
+        assertFalse(PostReviewPolicy.canDeletePost(unsavedDraft));
+
+        Post savedDraft = new Post();
+        savedDraft.setId(10L);
+        savedDraft.setStatus(Post.STATUS_DRAFT);
+        savedDraft.setTargetFacebook(true);
+        assertTrue(PostReviewPolicy.canDeletePost(savedDraft));
+
+        Post savedFailed = new Post();
+        savedFailed.setId(11L);
+        savedFailed.setStatus(Post.STATUS_FAILED);
+        savedFailed.setTargetFacebook(true);
+        savedFailed.setTargetThreads(true);
+        savedFailed.setPublishedFacebook(true);
+        savedFailed.setPublishedThreads(false);
+        assertTrue(PostReviewPolicy.canDeletePost(savedFailed));
+
+        Post fullyPublished = new Post();
+        fullyPublished.setId(12L);
+        fullyPublished.setStatus(Post.STATUS_PUBLISHED);
+        fullyPublished.setTargetFacebook(true);
+        fullyPublished.setPublishedFacebook(true);
+        assertFalse(PostReviewPolicy.canDeletePost(fullyPublished));
+
+        Post pendingQueue = new Post();
+        pendingQueue.setId(13L);
+        pendingQueue.setStatus(Post.STATUS_PENDING);
+        pendingQueue.setTargetThreads(true);
+        assertFalse(PostReviewPolicy.canDeletePost(pendingQueue));
+    }
 }
