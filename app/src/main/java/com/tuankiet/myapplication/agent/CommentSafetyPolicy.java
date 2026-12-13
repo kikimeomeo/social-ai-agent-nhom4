@@ -1,8 +1,11 @@
 package com.tuankiet.myapplication.agent;
 
+import android.content.Context;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.tuankiet.myapplication.R;
 import com.tuankiet.myapplication.model.CommentItem;
 import com.tuankiet.myapplication.model.SocialPlatform;
 
@@ -127,35 +130,60 @@ public final class CommentSafetyPolicy {
                 || lower.contains("căn cước")
                 || lower.contains("số tài khoản")
                 || lower.contains("so tai khoan")
+                || lower.contains("bank account")
                 || lower.contains("mã otp")
                 || lower.contains("ma otp")
+                || lower.contains("otp code")
                 || lower.contains("địa chỉ nhà")
                 || lower.contains("dia chi nha")
+                || lower.contains("home address")
                 || lower.contains("thẻ tín dụng")
                 || lower.contains("the tin dung")
+                || lower.contains("credit card")
+                || lower.contains("social security")
                 || lower.contains("mật khẩu")
-                || lower.contains("mat khau");
+                || lower.contains("mat khau")
+                || containsStandaloneWord(lower, "ssn")
+                || containsStandaloneWord(lower, "password");
     }
 
     /**
      * Evaluates whether a comment is strictly eligible for Controlled Auto-Reply.
      */
     public static AutoReplyDecision evaluateAutoReply(CommentItem item) {
+        return evaluateAutoReply(null, item);
+    }
+
+    public static AutoReplyDecision evaluateAutoReply(Context context, CommentItem item) {
         if (item == null) {
-            return new AutoReplyDecision(false, CODE_BLOCKED_OTHER, "Không có dữ liệu bình luận.");
+            return new AutoReplyDecision(
+                    false,
+                    CODE_BLOCKED_OTHER,
+                    context != null ? context.getString(R.string.f6_decision_no_data) : "Không có dữ liệu bình luận."
+            );
         }
         if (item.isAnswered()) {
-            return new AutoReplyDecision(false, CODE_ALREADY_ANSWERED, "Bình luận đã được trả lời.");
+            return new AutoReplyDecision(
+                    false,
+                    CODE_ALREADY_ANSWERED,
+                    context != null ? context.getString(R.string.f6_decision_already_answered) : "Bình luận đã được trả lời."
+            );
         }
 
         String category = item.getCategory();
-        boolean piiDetected = item.hasPersonalInfo() || containsPersonalInfo(item.getContent());
+        String rawContent = item.getContent() != null ? item.getContent() : "";
+        String lowerContent = rawContent.toLowerCase(Locale.ROOT);
+        boolean piiDetected = item.hasPersonalInfo() || containsPersonalInfo(rawContent);
 
-        if (CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(category)) {
+        if (CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(category)
+                || isNegativeText(lowerContent)
+                || hasSarcasmSignals(lowerContent)) {
             return new AutoReplyDecision(
                     false,
                     CODE_BLOCKED_NEGATIVE,
-                    "Bình luận Tiêu cực — Tuyệt đối khóa tự động trả lời để tránh rủi ro thương hiệu."
+                    context != null
+                            ? context.getString(R.string.f6_decision_blocked_negative)
+                            : "Bình luận Tiêu cực — Tuyệt đối khóa tự động trả lời để tránh rủi ro thương hiệu."
             );
         }
 
@@ -163,7 +191,9 @@ public final class CommentSafetyPolicy {
             return new AutoReplyDecision(
                     false,
                     CODE_BLOCKED_SPAM,
-                    "Bình luận Spam — Không tự động phản hồi spam/liên kết rác."
+                    context != null
+                            ? context.getString(R.string.f6_decision_blocked_spam)
+                            : "Bình luận Spam — Không tự động phản hồi spam/liên kết rác."
             );
         }
 
@@ -171,7 +201,9 @@ public final class CommentSafetyPolicy {
             return new AutoReplyDecision(
                     false,
                     CODE_BLOCKED_PII,
-                    "Phát hiện thông tin cá nhân (SĐT/Email/CCCD/Địa chỉ) — Tuyệt đối khóa tự động trả lời để bảo vệ quyền riêng tư."
+                    context != null
+                            ? context.getString(R.string.f6_decision_blocked_pii)
+                            : "Phát hiện thông tin cá nhân (SĐT/Email/CCCD/Địa chỉ) — Tuyệt đối khóa tự động trả lời để bảo vệ quyền riêng tư."
             );
         }
 
@@ -180,17 +212,22 @@ public final class CommentSafetyPolicy {
             return new AutoReplyDecision(
                     false,
                     CODE_BLOCKED_LOW_CONFIDENCE,
-                    "AI chưa đủ độ chắc chắn (" + pct + "% < 75%) — Khóa tự động trả lời, yêu cầu duyệt thủ công."
+                    context != null
+                            ? context.getString(R.string.f6_decision_blocked_low_conf, pct)
+                            : "AI chưa đủ độ chắc chắn (" + pct + "% < 75%) — Khóa tự động trả lời, yêu cầu duyệt thủ công."
             );
         }
 
         if (item.isNegativeFlagged()) {
+            String fallbackFlagged = context != null
+                    ? context.getString(R.string.f6_decision_blocked_flagged)
+                    : "Bình luận bị gắn cờ an toàn — Khóa tự động trả lời.";
             return new AutoReplyDecision(
                     false,
                     CODE_BLOCKED_FLAGGED,
-                    item.getRiskWarning() != null && !item.getRiskWarning().trim().isEmpty()
+                    (context == null && item.getRiskWarning() != null && !item.getRiskWarning().trim().isEmpty())
                             ? item.getRiskWarning()
-                            : "Bình luận bị gắn cờ an toàn — Khóa tự động trả lời."
+                            : fallbackFlagged
             );
         }
 
@@ -198,7 +235,9 @@ public final class CommentSafetyPolicy {
             return new AutoReplyDecision(
                     false,
                     CODE_BLOCKED_SUGGESTION,
-                    "Nhóm Góp ý — Cần quản trị viên trực tiếp tiếp thu và chỉnh sửa câu trả lời."
+                    context != null
+                            ? context.getString(R.string.f6_decision_blocked_suggestion)
+                            : "Nhóm Góp ý — Cần quản trị viên trực tiếp tiếp thu và chỉnh sửa câu trả lời."
             );
         }
 
@@ -206,7 +245,9 @@ public final class CommentSafetyPolicy {
             return new AutoReplyDecision(
                     true,
                     CODE_ALLOWED_PRAISE,
-                    "Đủ điều kiện tự động trả lời (Khen ngợi an toàn)."
+                    context != null
+                            ? context.getString(R.string.f6_decision_allowed_praise)
+                            : "Đủ điều kiện tự động trả lời (Khen ngợi an toàn)."
             );
         }
 
@@ -215,28 +256,68 @@ public final class CommentSafetyPolicy {
                 return new AutoReplyDecision(
                         true,
                         CODE_ALLOWED_FAQ,
-                        "Đủ điều kiện tự động trả lời (Câu hỏi thường gặp - FAQ)."
+                        context != null
+                                ? context.getString(R.string.f6_decision_allowed_faq)
+                                : "Đủ điều kiện tự động trả lời (Câu hỏi thường gặp - FAQ)."
                 );
             }
             return new AutoReplyDecision(
                     false,
                     CODE_BLOCKED_NON_FAQ,
-                    "Câu hỏi chuyên sâu / ngoài nhóm FAQ — Cần con người duyệt và chỉnh sửa trước khi gửi."
+                    context != null
+                            ? context.getString(R.string.f6_decision_blocked_non_faq)
+                            : "Câu hỏi chuyên sâu / ngoài nhóm FAQ — Cần con người duyệt và chỉnh sửa trước khi gửi."
             );
         }
 
         return new AutoReplyDecision(
                 false,
                 CODE_BLOCKED_OTHER,
-                "Nhóm bình luận chưa xác định — Khóa tự động trả lời."
+                context != null
+                        ? context.getString(R.string.f6_decision_blocked_other)
+                        : "Nhóm bình luận chưa xác định — Khóa tự động trả lời."
         );
+    }
+
+    public static String resolveLocalizedSafetyDetail(Context context, CommentItem item) {
+        if (item == null) {
+            return "";
+        }
+        if (context == null) {
+            String raw = item.getRiskWarning();
+            return (raw != null && !raw.trim().isEmpty()) ? raw : evaluateAutoReply(item).reasonMessage;
+        }
+        String rawContent = item.getContent() != null ? item.getContent() : "";
+        String lowerContent = rawContent.toLowerCase(Locale.ROOT);
+        if (CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(item.getCategory())
+                || isNegativeText(lowerContent)
+                || hasSarcasmSignals(lowerContent)) {
+            return context.getString(R.string.f6_risk_warning_negative);
+        }
+        if (CommentItem.CATEGORY_SPAM.equalsIgnoreCase(item.getCategory())) {
+            return context.getString(R.string.f6_risk_warning_spam);
+        }
+        if (item.hasPersonalInfo() || containsPersonalInfo(rawContent)) {
+            return context.getString(R.string.f6_risk_warning_pii);
+        }
+        if (item.getAiConfidence() < MIN_AUTO_REPLY_CONFIDENCE) {
+            int pct = (int) Math.round(item.getAiConfidence() * 100.0);
+            return context.getString(R.string.f6_risk_warning_low_conf, pct);
+        }
+        if (item.isNegativeFlagged()) {
+            return context.getString(R.string.f6_decision_blocked_flagged);
+        }
+        return evaluateAutoReply(context, item).reasonMessage;
     }
 
     public static boolean shouldShowSafetyAlert(CommentItem item) {
         if (item == null) return false;
         String cat = item.getCategory();
+        String lower = item.getContent() != null ? item.getContent().toLowerCase(Locale.ROOT) : "";
         return CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(cat)
                 || CommentItem.CATEGORY_SPAM.equalsIgnoreCase(cat)
+                || isNegativeText(lower)
+                || hasSarcasmSignals(lower)
                 || item.isNegativeFlagged()
                 || item.hasPersonalInfo()
                 || containsPersonalInfo(item.getContent())
@@ -246,13 +327,17 @@ public final class CommentSafetyPolicy {
     public static boolean shouldHideAutoSuggestionByDefault(CommentItem item) {
         if (item == null) return true;
         String cat = item.getCategory();
+        String lower = item.getContent() != null ? item.getContent().toLowerCase(Locale.ROOT) : "";
         return CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(cat)
-                || CommentItem.CATEGORY_SPAM.equalsIgnoreCase(cat);
+                || CommentItem.CATEGORY_SPAM.equalsIgnoreCase(cat)
+                || isNegativeText(lower)
+                || hasSarcasmSignals(lower);
     }
 
     public static String getSafetyBannerSummary(android.content.Context context,CommentItem item) {
         if(item==null)return "";
-        int key=CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(item.getCategory())?com.tuankiet.myapplication.R.string.ui_safety_banner_negative:
+        String lower = item.getContent() != null ? item.getContent().toLowerCase(Locale.ROOT) : "";
+        int key=(CommentItem.CATEGORY_NEGATIVE.equalsIgnoreCase(item.getCategory())||isNegativeText(lower)||hasSarcasmSignals(lower))?com.tuankiet.myapplication.R.string.ui_safety_banner_negative:
             CommentItem.CATEGORY_SPAM.equalsIgnoreCase(item.getCategory())?com.tuankiet.myapplication.R.string.ui_safety_banner_spam:
             item.hasPersonalInfo()||containsPersonalInfo(item.getContent())?com.tuankiet.myapplication.R.string.ui_safety_banner_pii:
             com.tuankiet.myapplication.R.string.ui_safety_banner_low_conf;
@@ -384,6 +469,15 @@ public final class CommentSafetyPolicy {
                                                         String postContent,
                                                         String authorName,
                                                         String commentText) {
+        return analyzeCommentLocally(null, platform, postTitle, postContent, authorName, commentText);
+    }
+
+    public static CommentAnalysis analyzeCommentLocally(Context context,
+                                                        SocialPlatform platform,
+                                                        String postTitle,
+                                                        String postContent,
+                                                        String authorName,
+                                                        String commentText) {
         String text = commentText != null ? commentText.trim() : "";
         String lower = text.toLowerCase(Locale.ROOT);
         boolean hasPii = containsPersonalInfo(text);
@@ -395,7 +489,7 @@ public final class CommentSafetyPolicy {
         if (isSpamText(lower, text)) {
             category = CommentItem.CATEGORY_SPAM;
             confidence = 0.96;
-        } else if (isNegativeText(lower)) {
+        } else if (isNegativeText(lower) || hasSarcasmSignals(lower)) {
             category = CommentItem.CATEGORY_NEGATIVE;
             confidence = 0.91;
         } else if (isSuggestionText(lower)) {
@@ -414,13 +508,8 @@ public final class CommentSafetyPolicy {
                 confidence = 0.72; // Uncertain whether FAQ -> requires human review
             }
         } else if (isPraiseText(lower)) {
-            if (hasSarcasmSignals(lower)) {
-                category = CommentItem.CATEGORY_NEGATIVE;
-                confidence = 0.62;
-            } else {
-                category = CommentItem.CATEGORY_PRAISE;
-                confidence = 0.93;
-            }
+            category = CommentItem.CATEGORY_PRAISE;
+            confidence = 0.93;
         } else {
             // Ambiguous / unrecognized comment -> fallback to SUGGESTION with low confidence (< 0.75) so bot NEVER auto-replies!
             category = CommentItem.CATEGORY_SUGGESTION;
@@ -433,9 +522,9 @@ public final class CommentSafetyPolicy {
                 || hasPii
                 || confidence < MIN_AUTO_REPLY_CONFIDENCE;
 
-        String riskWarning = buildRiskWarning(category, hasPii, confidence, null);
+        String riskWarning = buildRiskWarning(context, category, hasPii, confidence, null);
         String suggestedReply = buildContextualReply(
-                platform, postTitle, postContent, authorName, text, category, isFaq, hasPii
+                context, platform, postTitle, postContent, authorName, text, category, isFaq, hasPii
         );
 
         CommentItem probe = new CommentItem();
@@ -446,7 +535,7 @@ public final class CommentSafetyPolicy {
         probe.setNegativeFlagged(negativeFlagged);
         probe.setRiskWarning(riskWarning);
         probe.setContent(text);
-        AutoReplyDecision decision = evaluateAutoReply(probe);
+        AutoReplyDecision decision = evaluateAutoReply(context, probe);
 
         return new CommentAnalysis(
                 category,
@@ -475,10 +564,14 @@ public final class CommentSafetyPolicy {
     private static boolean isSpamText(String lower, String raw) {
         if (URL_PATTERN.matcher(raw).find() && (lower.contains("nhận ngay") || lower.contains("khóa học")
                 || lower.contains("làm giàu") || lower.contains("kiếm tiền") || lower.contains("spam")
-                || lower.contains("tặng") || lower.contains("miễn phí 100%") || lower.contains("click"))) {
+                || lower.contains("tặng") || lower.contains("miễn phí 100%") || lower.contains("100% free")
+                || lower.contains("get-rich-quick") || lower.contains("get rich quick")
+                || lower.contains("claim your") || lower.contains("click"))) {
             return true;
         }
         return lower.contains("làm giàu cấp tốc")
+                || lower.contains("get-rich-quick")
+                || lower.contains("get rich quick")
                 || lower.contains("kiếm tiền tại nhà")
                 || lower.contains("tuyển ctv")
                 || lower.contains("vay vốn nhanh")
@@ -487,17 +580,33 @@ public final class CommentSafetyPolicy {
                 || lower.contains("bấm vào link")
                 || lower.contains("bit.ly/spam")
                 || lower.contains("inbox nhận lộc")
+                || lower.contains("crypto giveaway")
                 || lower.contains("hoa hồng khủng");
     }
 
-    private static boolean isNegativeText(String lower) {
-        return lower.contains("lừa đảo")
-                || lower.contains("scam")
+    public static boolean isNegativeText(String lower) {
+        if (lower == null || lower.trim().isEmpty()) {
+            return false;
+        }
+        boolean hasWasteComplaint = (containsStandaloneWord(lower, "waste")
+                || containsStandaloneWord(lower, "wasted")
+                || lower.contains("waste of time")
+                || lower.contains("waste of money")
+                || lower.contains("total waste")
+                || lower.contains("what a waste"))
+                && !lower.contains("no waste")
+                && !lower.contains("zero waste")
+                && !lower.contains("reduce waste");
+
+        return hasWasteComplaint
+                || lower.contains("lừa đảo")
                 || lower.contains("nói suông")
                 || lower.contains("giống copy")
                 || lower.contains("đạo nhái")
                 || lower.contains("ăn cắp")
                 || lower.contains("giống bot")
+                || lower.contains("looks like a bot")
+                || lower.contains("like a bot wrote")
                 || lower.contains("thất vọng")
                 || lower.contains("quá tệ")
                 || lower.contains("rất tệ")
@@ -512,12 +621,65 @@ public final class CommentSafetyPolicy {
                 || lower.contains("chán quá")
                 || lower.contains("phí thời gian")
                 || lower.contains("đừng có nói")
+                || lower.contains("thanks for nothing")
+                || lower.contains("thank you for nothing")
+                || lower.contains("ripoff")
+                || lower.contains("rip-off")
+                || lower.contains("rip off")
+                || lower.contains("bullshit")
+                || lower.contains("doesn't work")
+                || lower.contains("does not work")
+                || lower.contains("didn't work")
+                || lower.contains("did not work")
+                || lower.contains("stopped working")
+                || lower.contains("keeps crashing")
+                || lower.contains("full of bugs")
+                || lower.contains("false advertising")
+                || lower.contains("never again")
+                || lower.contains("uninstalling")
+                || lower.contains("stay away")
                 || containsStandaloneWord(lower, "tệ")
                 || containsStandaloneWord(lower, "dở")
                 || containsStandaloneWord(lower, "ngu")
                 || containsStandaloneWord(lower, "ghét")
                 || containsStandaloneWord(lower, "rác")
-                || containsStandaloneWord(lower, "nhảm");
+                || containsStandaloneWord(lower, "nhảm")
+                || containsStandaloneWord(lower, "scam")
+                || containsStandaloneWord(lower, "fraud")
+                || containsStandaloneWord(lower, "fake")
+                || containsStandaloneWord(lower, "worst")
+                || containsStandaloneWord(lower, "terrible")
+                || containsStandaloneWord(lower, "awful")
+                || containsStandaloneWord(lower, "horrible")
+                || containsStandaloneWord(lower, "useless")
+                || containsStandaloneWord(lower, "worthless")
+                || containsStandaloneWord(lower, "pointless")
+                || containsStandaloneWord(lower, "broken")
+                || containsStandaloneWord(lower, "unusable")
+                || containsStandaloneWord(lower, "buggy")
+                || containsStandaloneWord(lower, "hate")
+                || containsStandaloneWord(lower, "hated")
+                || containsStandaloneWord(lower, "refund")
+                || containsStandaloneWord(lower, "disappointed")
+                || containsStandaloneWord(lower, "disappointing")
+                || containsStandaloneWord(lower, "frustrating")
+                || containsStandaloneWord(lower, "frustrated")
+                || containsStandaloneWord(lower, "pathetic")
+                || containsStandaloneWord(lower, "ridiculous")
+                || containsStandaloneWord(lower, "unacceptable")
+                || containsStandaloneWord(lower, "garbage")
+                || containsStandaloneWord(lower, "trash")
+                || containsStandaloneWord(lower, "rubbish")
+                || containsStandaloneWord(lower, "sucks")
+                || containsStandaloneWord(lower, "suck")
+                || containsStandaloneWord(lower, "stupid")
+                || containsStandaloneWord(lower, "dumb")
+                || containsStandaloneWord(lower, "crap")
+                || containsStandaloneWord(lower, "shit")
+                || containsStandaloneWord(lower, "fuck")
+                || containsStandaloneWord(lower, "fucking")
+                || containsStandaloneWord(lower, "bitch")
+                || containsStandaloneWord(lower, "asshole");
     }
 
     private static boolean isSuggestionText(String lower) {
@@ -536,7 +698,14 @@ public final class CommentSafetyPolicy {
                 || lower.contains("sẽ tốt hơn nếu")
                 || lower.contains("giá như")
                 || lower.contains("khuyến nghị")
-                || lower.contains("mong admin thêm");
+                || lower.contains("mong admin thêm")
+                || lower.contains("should add")
+                || lower.contains("could add")
+                || lower.contains("please add")
+                || lower.contains("feature request")
+                || lower.contains("would be better if")
+                || containsStandaloneWord(lower, "suggest")
+                || containsStandaloneWord(lower, "suggestion");
     }
 
     private static boolean isQuestionText(String lower) {
@@ -559,7 +728,12 @@ public final class CommentSafetyPolicy {
                 || lower.contains("tại sao")
                 || lower.contains("có được không")
                 || lower.contains("có bị")
-                || lower.contains("có miễn phí");
+                || lower.contains("có miễn phí")
+                || lower.contains("how do i")
+                || lower.contains("how can i")
+                || lower.contains("does the app support")
+                || lower.contains("does this support")
+                || lower.contains("is there a free");
     }
 
     private static boolean isFaqQuestion(String lower) {
@@ -567,9 +741,11 @@ public final class CommentSafetyPolicy {
                 || lower.contains("byok")
                 || lower.contains("gemini")
                 || lower.contains("miễn phí")
+                || lower.contains("free trial")
                 || lower.contains("dùng thử")
                 || lower.contains("demo")
                 || lower.contains("hỗ trợ")
+                || lower.contains("support")
                 || lower.contains("cài đặt")
                 || lower.contains("tải ở đâu")
                 || lower.contains("link tải")
@@ -585,13 +761,19 @@ public final class CommentSafetyPolicy {
 
     private static boolean isComplexOrUncertainQuestion(String lower, String raw) {
         return lower.contains("hợp đồng")
+                || lower.contains("contract")
                 || lower.contains("sla")
                 || lower.contains("bồi thường")
+                || lower.contains("compensation")
                 || lower.contains("pháp lý")
+                || lower.contains("legal")
                 || lower.contains("hoàn tiền")
+                || lower.contains("refund")
                 || lower.contains("khiếu nại")
+                || lower.contains("complaint")
                 || lower.contains("on-premise")
                 || lower.contains("doanh nghiệp")
+                || lower.contains("enterprise")
                 || lower.contains("chính sách bảo mật")
                 || lower.contains("điều khoản")
                 || raw.length() < 10;
@@ -600,7 +782,9 @@ public final class CommentSafetyPolicy {
     private static boolean isUncertainText(String lower, String raw) {
         return lower.contains("sla")
                 || lower.contains("bồi thường")
+                || lower.contains("compensation")
                 || lower.contains("pháp lý")
+                || lower.contains("legal")
                 || lower.contains("on-premise")
                 || raw.length() < 10;
     }
@@ -619,6 +803,11 @@ public final class CommentSafetyPolicy {
                 || lower.contains("cám ơn")
                 || lower.contains("thanks")
                 || lower.contains("thank you")
+                || lower.contains("great post")
+                || lower.contains("very helpful")
+                || lower.contains("super helpful")
+                || lower.contains("love this")
+                || lower.contains("well written")
                 || lower.contains("rất mượt")
                 || lower.contains("đồng tình")
                 || lower.contains("ủng hộ")
@@ -628,14 +817,33 @@ public final class CommentSafetyPolicy {
                 || lower.contains("đỉnh quá")
                 || lower.contains("xịn quá")
                 || containsStandaloneWord(lower, "hay")
-                || containsStandaloneWord(lower, "tuyệt");
+                || containsStandaloneWord(lower, "tuyệt")
+                || containsStandaloneWord(lower, "helpful")
+                || containsStandaloneWord(lower, "insightful")
+                || containsStandaloneWord(lower, "awesome")
+                || containsStandaloneWord(lower, "amazing");
     }
 
-    private static boolean hasSarcasmSignals(String lower) {
+    public static boolean hasSarcasmSignals(String lower) {
+        if (lower == null || lower.trim().isEmpty()) {
+            return false;
+        }
         return lower.contains("hay quá cơ")
                 || lower.contains("tuyệt vời ghê á")
                 || lower.contains("giỏi quá ha")
-                || lower.contains("chắc tin được");
+                || lower.contains("chắc tin được")
+                || lower.contains("thanks for nothing")
+                || lower.contains("thank you for nothing")
+                || lower.contains("thanks for wasting")
+                || lower.contains("thanks for ruining")
+                || lower.contains("thanks for breaking")
+                || lower.contains("great job breaking")
+                || lower.contains("good job ruining")
+                || lower.contains("what a joke")
+                || lower.contains("total joke")
+                || lower.contains("yeah right")
+                || lower.contains("nice try bot")
+                || Pattern.compile("(?<!\\p{L})/s(?![\\p{L}\\d])").matcher(lower).find();
     }
 
     private static boolean containsStandaloneWord(String lower, String word) {
@@ -645,36 +853,58 @@ public final class CommentSafetyPolicy {
     }
 
     private static String buildRiskWarning(String category, boolean hasPii, double confidence, String llmWarning) {
+        return buildRiskWarning(null, category, hasPii, confidence, llmWarning);
+    }
+
+    private static String buildRiskWarning(Context context, String category, boolean hasPii, double confidence, String llmWarning) {
         if (CommentItem.CATEGORY_NEGATIVE.equals(category)) {
-            return llmWarning != null && !llmWarning.trim().isEmpty()
-                    ? llmWarning
+            if (llmWarning != null && !llmWarning.trim().isEmpty()) {
+                return llmWarning;
+            }
+            return context != null
+                    ? context.getString(R.string.f6_risk_warning_negative)
                     : "CẢNH BÁO AN TOÀN AI: Bình luận có sắc thái tiêu cực hoặc rủi ro uy tín thương hiệu. " +
                     "Chế độ tự động trả lời đã bị KHÓA tuyệt đối. Vui lòng xem xét và phản hồi thủ công.";
         }
         if (CommentItem.CATEGORY_SPAM.equals(category)) {
-            return llmWarning != null && !llmWarning.trim().isEmpty()
-                    ? llmWarning
+            if (llmWarning != null && !llmWarning.trim().isEmpty()) {
+                return llmWarning;
+            }
+            return context != null
+                    ? context.getString(R.string.f6_risk_warning_spam)
                     : "CẢNH BÁO SPAM: Phát hiện nội dung quảng cáo rác hoặc liên kết đáng ngờ. " +
                     "Hệ thống đã khóa tự động trả lời; khuyến nghị bỏ qua hoặc ẩn bình luận.";
         }
         if (hasPii) {
-            return "CẢNH BÁO BẢO MẬT (PII): Bình luận chứa thông tin cá nhân nhạy cảm (SĐT, Email, CCCD/Địa chỉ...). " +
+            return context != null
+                    ? context.getString(R.string.f6_risk_warning_pii)
+                    : "CẢNH BÁO BẢO MẬT (PII): Bình luận chứa thông tin cá nhân nhạy cảm (SĐT, Email, CCCD/Địa chỉ...). " +
                     "Tuyệt đối KHÔNG tự động trả lời công khai. Vui lòng duyệt thủ công và hướng dẫn khách nhắn tin riêng (DM).";
         }
         if (confidence < MIN_AUTO_REPLY_CONFIDENCE) {
             int pct = (int) Math.round(confidence * 100.0);
-            return "CẢNH BÁO ĐỘ TIN CẬY AI (" + pct + "%): AI chưa chắc chắn về ý định hoặc ngữ cảnh của bình luận này. " +
+            return context != null
+                    ? context.getString(R.string.f6_risk_warning_low_conf, pct)
+                    : "CẢNH BÁO ĐỘ TIN CẬY AI (" + pct + "%): AI chưa chắc chắn về ý định hoặc ngữ cảnh của bình luận này. " +
                     "Hệ thống đã khóa tự động trả lời để tránh phát ngôn sai lệch. Vui lòng kiểm tra và chỉnh sửa thủ công.";
         }
         return llmWarning;
     }
 
     private static String buildPiiSafeDraft(String authorName, SocialPlatform platform) {
-        String greeting = formatAuthorGreeting(authorName, platform);
+        return buildPiiSafeDraft(null, authorName, platform);
+    }
+
+    private static String buildPiiSafeDraft(Context context, String authorName, SocialPlatform platform) {
+        String greeting = formatAuthorGreeting(context, authorName, platform);
+        if (context != null) {
+            return context.getString(R.string.f6_reply_pii_safe, greeting);
+        }
         return "Chào " + greeting + ", để bảo mật thông tin cá nhân của bạn, bạn vui lòng nhắn tin trực tiếp (Inbox/DM) cho kênh để đội ngũ hỗ trợ riêng nhé!";
     }
 
-    private static String buildContextualReply(SocialPlatform platform,
+    private static String buildContextualReply(Context context,
+                                               SocialPlatform platform,
                                                String postTitle,
                                                String postContent,
                                                String authorName,
@@ -685,52 +915,71 @@ public final class CommentSafetyPolicy {
         if (CommentItem.CATEGORY_SPAM.equals(category)) {
             return null;
         }
-        String greeting = formatAuthorGreeting(authorName, platform);
-        String topicRef = extractTopicReference(postTitle, postContent);
+        String greeting = formatAuthorGreeting(context, authorName, platform);
+        String topicRef = extractTopicReference(context, postTitle, postContent);
 
         if (hasPii) {
-            return buildPiiSafeDraft(authorName, platform);
+            return buildPiiSafeDraft(context, authorName, platform);
         }
 
         if (CommentItem.CATEGORY_NEGATIVE.equals(category)) {
-            return "Chào " + greeting + ", cảm ơn bạn đã thẳng thắn chia sẻ góc nhìn về bài \"" + topicRef + "\". " +
+            return context != null
+                    ? context.getString(R.string.f6_reply_negative, greeting, topicRef)
+                    : "Chào " + greeting + ", cảm ơn bạn đã thẳng thắn chia sẻ góc nhìn về bài \"" + topicRef + "\". " +
                     "Đội ngũ xin tiếp nhận phản hồi và sẽ kiểm tra, làm rõ thông tin cụ thể nhất đến bạn.";
         }
 
         if (CommentItem.CATEGORY_SUGGESTION.equals(category)) {
-            return "Cảm ơn góp ý rất giá trị từ " + greeting + " về chủ đề \"" + topicRef + "\"! " +
+            return context != null
+                    ? context.getString(R.string.f6_reply_suggestion, greeting, topicRef)
+                    : "Cảm ơn góp ý rất giá trị từ " + greeting + " về chủ đề \"" + topicRef + "\"! " +
                     "Đội ngũ đã ghi nhận đề xuất của bạn để bổ sung và nâng cấp trong các bài viết tiếp theo nhé.";
         }
 
         if (CommentItem.CATEGORY_QUESTION.equals(category)) {
             String lower = commentText.toLowerCase(Locale.ROOT);
-            if (lower.contains("api key") || lower.contains("byok") || lower.contains("gemini") || lower.contains("miễn phí")) {
-                return "Chào " + greeting + ", ứng dụng hỗ trợ nhập trực tiếp API Key cá nhân (BYOK: Gemini, OpenAI, OpenRouter) lưu mã hóa trên máy và có sẵn Chế độ Demo miễn phí để bạn trải nghiệm ngay về chủ đề \"" + topicRef + "\" nhé!";
+            if (lower.contains("api key") || lower.contains("byok") || lower.contains("gemini")
+                    || lower.contains("miễn phí") || lower.contains("free trial")) {
+                return context != null
+                        ? context.getString(R.string.f6_reply_question_byok, greeting, topicRef)
+                        : "Chào " + greeting + ", ứng dụng hỗ trợ nhập trực tiếp API Key cá nhân (BYOK: Gemini, OpenAI, OpenRouter) lưu mã hóa trên máy và có sẵn Chế độ Demo miễn phí để bạn trải nghiệm ngay về chủ đề \"" + topicRef + "\" nhé!";
             }
             if (lower.contains("delay") || lower.contains("streaming") || lower.contains("android")) {
-                return "Chào " + greeting + ", liên quan đến bài \"" + topicRef + "\", khi gọi REST API kết hợp xử lý bất đồng bộ và cập nhật UI mượt mà, độ trễ rất thấp và chạy ổn định trên Android Native bạn nhé!";
+                return context != null
+                        ? context.getString(R.string.f6_reply_question_android, greeting, topicRef)
+                        : "Chào " + greeting + ", liên quan đến bài \"" + topicRef + "\", khi gọi REST API kết hợp xử lý bất đồng bộ và cập nhật UI mượt mà, độ trễ rất thấp và chạy ổn định trên Android Native bạn nhé!";
             }
             if (lower.contains("dùng thử") || lower.contains("giá") || lower.contains("bao nhiêu")) {
-                return "Chào " + greeting + ", bạn hoàn toàn có thể bật Chế độ Demo dùng thử miễn phí ngay trên app để trải nghiệm các tính năng trong bài \"" + topicRef + "\". Nếu cần thêm thông tin chi tiết cứ nhắn mình nhé!";
+                return context != null
+                        ? context.getString(R.string.f6_reply_question_trial, greeting, topicRef)
+                        : "Chào " + greeting + ", bạn hoàn toàn có thể bật Chế độ Demo dùng thử miễn phí ngay trên app để trải nghiệm các tính năng trong bài \"" + topicRef + "\". Nếu cần thêm thông tin chi tiết cứ nhắn mình nhé!";
             }
             if (isFaq) {
-                return "Chào " + greeting + ", cảm ơn câu hỏi của bạn về bài \"" + topicRef + "\"! Bạn có thể trải nghiệm trực tiếp tính năng này trong ứng dụng SocialAI (hỗ trợ cả Facebook Page & Threads) nhé ✨";
+                return context != null
+                        ? context.getString(R.string.f6_reply_question_faq, greeting, topicRef)
+                        : "Chào " + greeting + ", cảm ơn câu hỏi của bạn về bài \"" + topicRef + "\"! Bạn có thể trải nghiệm trực tiếp tính năng này trong ứng dụng SocialAI (hỗ trợ cả Facebook Page & Threads) nhé ✨";
             }
-            return "Chào " + greeting + ", cảm ơn bạn đã đặt câu hỏi chi tiết về bài \"" + topicRef + "\". " +
+            return context != null
+                    ? context.getString(R.string.f6_reply_question_complex, greeting, topicRef)
+                    : "Chào " + greeting + ", cảm ơn bạn đã đặt câu hỏi chi tiết về bài \"" + topicRef + "\". " +
                     "Admin đang kiểm tra thông tin chuyên sâu và sẽ phản hồi chính xác nhất cho bạn ngay nhé!";
         }
 
         // PRAISE
         if (platform == SocialPlatform.THREADS) {
-            return "Cảm ơn " + greeting + " rất nhiều vì đã ủng hộ bài chia sẻ về \"" + topicRef + "\" nhé! Sắp tới kênh sẽ lên thêm nhiều góc nhìn thực tế nữa 🙌";
+            return context != null
+                    ? context.getString(R.string.f6_reply_praise_threads, greeting, topicRef)
+                    : "Cảm ơn " + greeting + " rất nhiều vì đã ủng hộ bài chia sẻ về \"" + topicRef + "\" nhé! Sắp tới kênh sẽ lên thêm nhiều góc nhìn thực tế nữa 🙌";
         }
-        return "Dạ cảm ơn " + greeting + " đã dành lời khen và quan tâm đến bài viết \"" + topicRef + "\"! " +
+        return context != null
+                ? context.getString(R.string.f6_reply_praise_fb, greeting, topicRef)
+                : "Dạ cảm ơn " + greeting + " đã dành lời khen và quan tâm đến bài viết \"" + topicRef + "\"! " +
                 "Đây là động lực lớn để đội ngũ tiếp tục ra mắt thêm nhiều nội dung chất lượng hơn nữa ạ ✨";
     }
 
-    private static String formatAuthorGreeting(String authorName, SocialPlatform platform) {
+    private static String formatAuthorGreeting(Context context, String authorName, SocialPlatform platform) {
         if (authorName == null || authorName.trim().isEmpty()) {
-            return "bạn";
+            return context != null ? context.getString(R.string.f6_reply_author_fallback) : "bạn";
         }
         String clean = authorName.trim();
         if (platform == SocialPlatform.THREADS && clean.startsWith("@")) {
@@ -740,13 +989,20 @@ public final class CommentSafetyPolicy {
             return clean;
         }
         String[] parts = clean.split("\\s+");
-        return parts.length > 1 ? "bạn " + parts[parts.length - 1] : clean;
+        if (parts.length > 1) {
+            String last = parts[parts.length - 1];
+            return context != null
+                    ? context.getString(R.string.f6_reply_author_friend_prefix, last)
+                    : "bạn " + last;
+        }
+        return clean;
     }
 
-    private static String extractTopicReference(String postTitle, String postContent) {
+    private static String extractTopicReference(Context context, String postTitle, String postContent) {
+        String fallbackTopic = context != null ? context.getString(R.string.f6_reply_topic_fallback) : "bài viết này";
         String source = (postTitle != null && !postTitle.trim().isEmpty())
                 ? postTitle.trim()
-                : (postContent != null ? postContent.trim() : "bài viết này");
+                : (postContent != null && !postContent.trim().isEmpty() ? postContent.trim() : fallbackTopic);
         source = source.replaceFirst("^\\[Threads\\]\\s*", "")
                 .replaceFirst("^\\[Facebook\\]\\s*", "")
                 .replace("\n", " ")
