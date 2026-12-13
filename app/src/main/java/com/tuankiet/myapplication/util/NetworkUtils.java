@@ -17,14 +17,25 @@ public class NetworkUtils {
             Network network = cm.getActiveNetwork();
             if (network == null) return false;
             NetworkCapabilities capabilities = cm.getNetworkCapabilities(network);
-            return capabilities != null && (
-                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
-                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
+            if (capabilities == null) return false;
+            return isNetworkCapabilitiesOnline(
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN));
         } else {
             android.net.NetworkInfo activeNetwork = cm.getActiveNetworkInfo();
             return activeNetwork != null && activeNetwork.isConnectedOrConnecting();
         }
+    }
+
+    public static boolean isNetworkCapabilitiesOnline(boolean hasInternetCapability,
+                                                      boolean hasWifi,
+                                                      boolean hasCellular,
+                                                      boolean hasEthernet,
+                                                      boolean hasVpn) {
+        return hasInternetCapability && (hasWifi || hasCellular || hasEthernet || hasVpn);
     }
 }
 

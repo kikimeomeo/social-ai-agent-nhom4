@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -12,6 +13,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
+import androidx.lifecycle.Lifecycle;
 
 import com.tuankiet.myapplication.data.OAuthManager;
 import com.tuankiet.myapplication.databinding.ActivityMainBinding;
@@ -25,11 +27,30 @@ import com.tuankiet.myapplication.ui.settings.SettingsFragment;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String TAG_HOME = "tab_home";
-    private static final String TAG_CREATE = "tab_create";
-    private static final String TAG_INBOX = "tab_inbox";
-    private static final String TAG_ANALYTICS = "tab_analytics";
-    private static final String TAG_SETTINGS = "tab_settings";
+    public static final String TAG_HOME = "tab_home";
+    public static final String TAG_CREATE = "tab_create";
+    public static final String TAG_INBOX = "tab_inbox";
+    public static final String TAG_ANALYTICS = "tab_analytics";
+    public static final String TAG_SETTINGS = "tab_settings";
+
+    public enum BackAction {
+        EXIT_APP,
+        NAVIGATE_HOME,
+        CONFIRM_CANCEL_AI,
+        CONFIRM_LEAVE_REVIEW
+    }
+
+    public static BackAction resolveBackAction(String activeTag, int createStep) {
+        if (activeTag == null || TAG_HOME.equals(activeTag)) {
+            return BackAction.EXIT_APP;
+        }
+        if (TAG_CREATE.equals(activeTag)) {
+            if (createStep == 2) return BackAction.CONFIRM_CANCEL_AI;
+            if (createStep == 3) return BackAction.CONFIRM_LEAVE_REVIEW;
+            return BackAction.NAVIGATE_HOME;
+        }
+        return BackAction.NAVIGATE_HOME;
+    }
 
     private ActivityMainBinding binding;
     private HomeFragment homeFragment;
@@ -80,36 +101,52 @@ public class MainActivity extends AppCompatActivity {
         OAuthManager.getInstance(this).autoCheckAndRefreshTokensOnStartup(new OAuthManager.OAuthCallback() {
             @Override
             public void onSuccess(SocialPlatform platform, String message) {
-                if (homeFragment.isAdded()) homeFragment.loadData();
-                if (settingsFragment.isAdded()) settingsFragment.loadSettings();
+                if (isFinishing() || isDestroyed()) return;
+                if (homeFragment != null && homeFragment.isAdded()) homeFragment.loadData();
+                if (settingsFragment != null && settingsFragment.isAdded()) settingsFragment.loadSettings();
             }
 
             @Override
             public void onUnverified(SocialPlatform platform, String message) {
-                if (homeFragment.isAdded()) homeFragment.loadData();
-                if (settingsFragment.isAdded()) settingsFragment.loadSettings();
+                if (isFinishing() || isDestroyed()) return;
+                if (homeFragment != null && homeFragment.isAdded()) homeFragment.loadData();
+                if (settingsFragment != null && settingsFragment.isAdded()) settingsFragment.loadSettings();
             }
 
             @Override
             public void onError(String errorMessage) {
+                if (isFinishing() || isDestroyed()) return;
                 Toast.makeText(MainActivity.this, getString(R.string.social_connection_error), Toast.LENGTH_LONG).show();
-                if (homeFragment.isAdded()) homeFragment.loadData();
-                if (settingsFragment.isAdded()) settingsFragment.loadSettings();
+                if (homeFragment != null && homeFragment.isAdded()) homeFragment.loadData();
+                if (settingsFragment != null && settingsFragment.isAdded()) settingsFragment.loadSettings();
             }
         });
 
         setupBottomNavigation();
+        setupBackNavigation();
 
         // Default to Home Fragment
         if (savedInstanceState == null) {
             switchFragment(homeFragment, TAG_HOME);
+            fm.executePendingTransactions();
         } else {
             Fragment[] all = {homeFragment, createPostFragment, inboxFragment, analyticsFragment, settingsFragment};
+            FragmentTransaction restoreTx = fm.beginTransaction();
+            boolean needsCommit = false;
             for (Fragment f : all) {
-                if (f != null && f.isAdded() && !f.isHidden()) {
-                    activeFragment = f;
-                    break;
+                if (f != null && f.isAdded()) {
+                    if (!f.isHidden() && activeFragment == null) {
+                        activeFragment = f;
+                        restoreTx.setMaxLifecycle(f, Lifecycle.State.RESUMED);
+                        needsCommit = true;
+                    } else {
+                        restoreTx.setMaxLifecycle(f, Lifecycle.State.STARTED);
+                        needsCommit = true;
+                    }
                 }
+            }
+            if (needsCommit) {
+                restoreTx.commitNowAllowingStateLoss();
             }
             if (activeFragment == null) {
                 switchFragment(homeFragment, TAG_HOME);
@@ -117,6 +154,48 @@ public class MainActivity extends AppCompatActivity {
         }
 
         handleIncomingIntent(getIntent());
+    }
+
+    private void setupBackNavigation() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                String currentTag = getActiveTabTag();
+                int createStep = (createPostFragment != null && createPostFragment.isAdded())
+                        ? createPostFragment.getCurrentStep() : 1;
+                BackAction action = resolveBackAction(currentTag, createStep);
+                switch (action) {
+                    case CONFIRM_CANCEL_AI:
+                        if (createPostFragment != null && createPostFragment.isAdded()) {
+                            createPostFragment.requestCancelAiGeneration();
+                        }
+                        break;
+                    case CONFIRM_LEAVE_REVIEW:
+                        if (createPostFragment != null && createPostFragment.isAdded()) {
+                            createPostFragment.requestLeaveReviewStep();
+                        }
+                        break;
+                    case NAVIGATE_HOME:
+                        navigateToTab(R.id.nav_home);
+                        break;
+                    case EXIT_APP:
+                    default:
+                        setEnabled(false);
+                        getOnBackPressedDispatcher().onBackPressed();
+                        setEnabled(true);
+                        break;
+                }
+            }
+        });
+    }
+
+    private String getActiveTabTag() {
+        if (activeFragment == homeFragment) return TAG_HOME;
+        if (activeFragment == createPostFragment) return TAG_CREATE;
+        if (activeFragment == inboxFragment) return TAG_INBOX;
+        if (activeFragment == analyticsFragment) return TAG_ANALYTICS;
+        if (activeFragment == settingsFragment) return TAG_SETTINGS;
+        return TAG_HOME;
     }
 
     @Override
@@ -154,18 +233,23 @@ public class MainActivity extends AppCompatActivity {
 
         if (intent.getData() != null) {
             Uri data = intent.getData();
+            intent.setData(null);
             OAuthManager.getInstance(this).handleDeepLinkCallback(data, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
+                    if (isFinishing() || isDestroyed()) return;
                     Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
-                    homeFragment.loadData();
-                    if (settingsFragment.isAdded()) {
+                    if (homeFragment != null && homeFragment.isAdded()) {
+                        homeFragment.loadData();
+                    }
+                    if (settingsFragment != null && settingsFragment.isAdded()) {
                         settingsFragment.loadSettings();
                     }
                 }
 
                 @Override
                 public void onError(String errorMessage) {
+                    if (isFinishing() || isDestroyed()) return;
                     Toast.makeText(MainActivity.this, getString(R.string.social_connection_error), Toast.LENGTH_SHORT).show();
                 }
             });
@@ -209,18 +293,18 @@ public class MainActivity extends AppCompatActivity {
         FragmentTransaction transaction = fm.beginTransaction();
         if (activeFragment != null && activeFragment.isAdded()) {
             transaction.hide(activeFragment);
+            transaction.setMaxLifecycle(activeFragment, Lifecycle.State.STARTED);
         }
         if (fragment.isAdded()) {
             transaction.show(fragment);
         } else {
             transaction.add(R.id.fragmentContainer, fragment, tag);
         }
+        transaction.setMaxLifecycle(fragment, Lifecycle.State.RESUMED);
         transaction.commit();
         activeFragment = fragment;
 
-        if (fragment == homeFragment && homeFragment.isAdded()) {
-            homeFragment.loadData();
-        } else if (fragment == settingsFragment && settingsFragment.isAdded()) {
+        if (fragment == settingsFragment && settingsFragment.isAdded()) {
             settingsFragment.loadSettings();
         }
     }

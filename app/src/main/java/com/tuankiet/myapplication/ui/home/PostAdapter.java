@@ -16,8 +16,11 @@ import com.tuankiet.myapplication.databinding.ItemPostCardBinding;
 import com.tuankiet.myapplication.model.Post;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder> {
 
@@ -26,12 +29,22 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
     }
 
     private final List<Post> posts = new ArrayList<>();
+    private final Map<Long, List<com.tuankiet.myapplication.data.DatabaseHelper.ChannelMetricSnapshot>> metricsByPostId = new HashMap<>();
     private OnPostClickListener listener;
 
     public void setPosts(List<Post> newPosts) {
+        setPosts(newPosts, null);
+    }
+
+    public void setPosts(List<Post> newPosts,
+                         Map<Long, List<com.tuankiet.myapplication.data.DatabaseHelper.ChannelMetricSnapshot>> metricsMap) {
         posts.clear();
         if (newPosts != null) {
             posts.addAll(newPosts);
+        }
+        metricsByPostId.clear();
+        if (metricsMap != null) {
+            metricsByPostId.putAll(metricsMap);
         }
         notifyDataSetChanged();
     }
@@ -146,7 +159,10 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
 
             android.content.Context ctx = binding.getRoot().getContext();
             List<com.tuankiet.myapplication.data.DatabaseHelper.ChannelMetricSnapshot> channelMetrics =
-                    com.tuankiet.myapplication.data.DatabaseHelper.getInstance(ctx).getPostChannelMetrics(post.getId());
+                    metricsByPostId.get(post.getId());
+            if (channelMetrics == null) {
+                channelMetrics = Collections.emptyList();
+            }
             if (!channelMetrics.isEmpty()) {
                 String likesLabel = ctx.getString(com.tuankiet.myapplication.R.string.ui_metric_likes);
                 String commentsLabel = ctx.getString(com.tuankiet.myapplication.R.string.ui_metric_comments);
