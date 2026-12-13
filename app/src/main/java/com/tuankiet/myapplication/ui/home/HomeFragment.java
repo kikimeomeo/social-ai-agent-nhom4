@@ -174,6 +174,12 @@ public class HomeFragment extends Fragment {
                 if (!isAdded() || approvedPost == null) return;
                 publishApprovedPostFromHome(approvedPost, activePlatform);
             }
+
+            @Override
+            public void onPostDeleted(Post deletedPost) {
+                if (!isAdded()) return;
+                loadData();
+            }
         };
     }
 

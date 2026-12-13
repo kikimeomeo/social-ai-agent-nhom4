@@ -1,8 +1,11 @@
 package com.tuankiet.myapplication.agent;
 
+import android.content.Context;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.tuankiet.myapplication.R;
 import com.tuankiet.myapplication.model.Post;
 import com.tuankiet.myapplication.model.SocialPlatform;
 
@@ -103,6 +106,103 @@ public final class PostReviewPolicy {
     };
 
     private PostReviewPolicy() {
+    }
+
+    /**
+     * Returns true only when ALL targeted channels of the post have already been published.
+     */
+    public static boolean areAllTargetChannelsPublished(Post post) {
+        if (post == null) {
+            return false;
+        }
+        boolean hasFb = post.isTargetFacebook();
+        boolean hasTh = post.isTargetThreads();
+        boolean hasLi = post.isTargetLinkedIn();
+        if (!hasFb && !hasTh && !hasLi) {
+            String st = post.getStatus();
+            return Post.STATUS_PUBLISHED.equalsIgnoreCase(st)
+                    || Post.STATUS_HANDED_OFF.equalsIgnoreCase(st);
+        }
+        if (hasFb && !post.isPublishedFacebook()) {
+            return false;
+        }
+        if (hasTh && !post.isPublishedThreads()) {
+            return false;
+        }
+        if (hasLi && !post.isPublishedLinkedIn()) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Returns true when the entire post must be locked as Read-Only in Preview
+     * (either currently publishing/handed-off, or all targeted channels are already published).
+     */
+    public static boolean isPostReadOnly(Post post) {
+        if (post == null) {
+            return false;
+        }
+        String st = post.getStatus();
+        if (Post.STATUS_PUBLISHING.equalsIgnoreCase(st)
+                || Post.STATUS_HANDED_OFF.equalsIgnoreCase(st)) {
+            return true;
+        }
+        return areAllTargetChannelsPublished(post);
+    }
+
+    /**
+     * Returns true if the given platform channel has already been published for this post.
+     */
+    public static boolean isChannelPublished(Post post, SocialPlatform platform) {
+        if (post == null) {
+            return false;
+        }
+        if (platform == SocialPlatform.THREADS) {
+            return post.isPublishedThreads()
+                    || (!post.isTargetFacebook() && !post.isTargetThreads()
+                    && Post.STATUS_PUBLISHED.equalsIgnoreCase(post.getStatus()));
+        }
+        if (platform == SocialPlatform.LINKEDIN) {
+            return post.isPublishedLinkedIn();
+        }
+        return post.isPublishedFacebook()
+                || (!post.isTargetFacebook() && !post.isTargetThreads()
+                && Post.STATUS_PUBLISHED.equalsIgnoreCase(post.getStatus()));
+    }
+
+    /**
+     * Returns true when a specific platform tab in Preview should be Read-Only
+     * (whole post is read-only, or this specific channel has already been published / is publishing).
+     */
+    public static boolean isChannelReadOnly(Post post, SocialPlatform platform) {
+        if (isPostReadOnly(post)) {
+            return true;
+        }
+        if (post == null) {
+            return false;
+        }
+        if (platform == SocialPlatform.THREADS) {
+            return post.isPublishedThreads()
+                    || Post.STATUS_PUBLISHING.equalsIgnoreCase(post.getThreadsChannelStatus());
+        }
+        if (platform == SocialPlatform.LINKEDIN) {
+            return post.isPublishedLinkedIn();
+        }
+        return post.isPublishedFacebook()
+                || Post.STATUS_PUBLISHING.equalsIgnoreCase(post.getFbChannelStatus());
+    }
+
+    /**
+     * Returns true when a saved post in Preview is eligible for deletion (DRAFT or FAILED).
+     */
+    public static boolean canDeletePost(Post post) {
+        if (post == null || post.getId() <= 0 || isPostReadOnly(post)) {
+            return false;
+        }
+        String st = post.getStatus();
+        return Post.STATUS_DRAFT.equalsIgnoreCase(st)
+                || Post.STATUS_FAILED.equalsIgnoreCase(st);
     }
 
     public static class CharCountResult {
@@ -218,6 +318,10 @@ public final class PostReviewPolicy {
      * Evaluates character count, warning/error thresholds, and display label for a platform.
      */
     public static CharCountResult evaluateCharCount(String text, SocialPlatform platform) {
+        return evaluateCharCount(null, text, platform);
+    }
+
+    public static CharCountResult evaluateCharCount(Context context, String text, SocialPlatform platform) {
         SocialPlatform safePlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
         int limit = getCharacterLimit(safePlatform);
         int count = countCharacters(text);
@@ -233,12 +337,18 @@ public final class PostReviewPolicy {
         String label;
         if (isOverLimit) {
             int over = count - limit;
-            label = "⚠️ " + formattedCount + " / " + formattedLimit + " ký tự (Vượt " + channelName + " " + over + " ký tự!)";
+            label = context != null
+                    ? context.getString(R.string.f4_char_counter_over, formattedCount, formattedLimit, channelName, over)
+                    : "⚠️ " + formattedCount + " / " + formattedLimit + " ký tự (Vượt " + channelName + " " + over + " ký tự!)";
         } else if (isNearLimit) {
             int left = limit - count;
-            label = formattedCount + " / " + formattedLimit + " ký tự (" + channelName + " • còn " + left + ")";
+            label = context != null
+                    ? context.getString(R.string.f4_char_counter_near, formattedCount, formattedLimit, channelName, left)
+                    : formattedCount + " / " + formattedLimit + " ký tự (" + channelName + " • còn " + left + ")";
         } else {
-            label = formattedCount + " / " + formattedLimit + " ký tự (" + channelName + ")";
+            label = context != null
+                    ? context.getString(R.string.f4_char_counter_normal, formattedCount, formattedLimit, channelName)
+                    : formattedCount + " / " + formattedLimit + " ký tự (" + channelName + ")";
         }
 
         return new CharCountResult(count, limit, isEmpty, isNearLimit, isOverLimit, safePlatform, label);
@@ -249,6 +359,10 @@ public final class PostReviewPolicy {
      * leaked personal info (PII), and unsourced statistics, returning Yellow (WARNING) or Red (DANGER).
      */
     public static SafetyCheckResult checkPostSafety(String content) {
+        return checkPostSafety(null, content);
+    }
+
+    public static SafetyCheckResult checkPostSafety(Context context, String content) {
         if (content == null || content.trim().isEmpty()) {
             return new SafetyCheckResult(false, SEVERITY_NONE, null);
         }
@@ -259,21 +373,29 @@ public final class PostReviewPolicy {
 
         if (containsProfanity(lower)) {
             highRisk = true;
-            findings.add("CẢNH BÁO ĐỎ (TỪ NGỮ PHẢN CẢM): Phát hiện từ ngữ thô tục/công kích không phù hợp tiêu chuẩn cộng đồng.");
+            findings.add(context != null
+                    ? context.getString(R.string.f4_safety_profanity)
+                    : "CẢNH BÁO ĐỎ (TỪ NGỮ PHẢN CẢM): Phát hiện từ ngữ thô tục/công kích không phù hợp tiêu chuẩn cộng đồng.");
         }
 
         if (containsCommunityViolation(lower)) {
             highRisk = true;
-            findings.add("CẢNH BÁO NỘI DUNG: Phát hiện cụm từ cam kết quá mức hoặc vi phạm tiêu chuẩn cộng đồng của Facebook & Threads.");
+            findings.add(context != null
+                    ? context.getString(R.string.f4_safety_community)
+                    : "CẢNH BÁO NỘI DUNG: Phát hiện cụm từ cam kết quá mức hoặc vi phạm tiêu chuẩn cộng đồng của Facebook & Threads.");
         }
 
         if (containsPersonalInfo(content)) {
             highRisk = true;
-            findings.add("CẢNH BÁO BẢO MẬT (PII): Bài viết có chứa thông tin cá nhân nhạy cảm (SĐT, Email, CCCD/Địa chỉ...). Hãy kiểm tra kỹ trước khi công khai.");
+            findings.add(context != null
+                    ? context.getString(R.string.f4_safety_pii)
+                    : "CẢNH BÁO BẢO MẬT (PII): Bài viết có chứa thông tin cá nhân nhạy cảm (SĐT, Email, CCCD/Địa chỉ...). Hãy kiểm tra kỹ trước khi công khai.");
         }
 
         if (hasUnsourcedStatistics(content, lower)) {
-            findings.add("LƯU Ý (THIẾU NGUỒN SỐ LIỆU): Bài viết có đề cập đến số liệu/thống kê nhưng chưa dẫn nguồn tham chiếu cụ thể.");
+            findings.add(context != null
+                    ? context.getString(R.string.f4_safety_unsourced_stats)
+                    : "LƯU Ý (THIẾU NGUỒN SỐ LIỆU): Bài viết có đề cập đến số liệu/thống kê nhưng chưa dẫn nguồn tham chiếu cụ thể.");
         }
 
         if (findings.isEmpty()) {
@@ -410,39 +532,57 @@ public final class PostReviewPolicy {
      * AND all target channels satisfy platform rules (Threads <= 500, Facebook <= 63,206).
      */
     public static PublishGateResult evaluatePublishGate(Post post, boolean explicitHumanApproval) {
+        return evaluatePublishGate(null, post, explicitHumanApproval);
+    }
+
+    public static PublishGateResult evaluatePublishGate(Context context, Post post, boolean explicitHumanApproval) {
         if (post == null || !explicitHumanApproval || !post.isUserApproved()) {
             return new PublishGateResult(
                     false,
                     CODE_MISSING_HUMAN_APPROVAL,
-                    "CHỐT CHẶN AN TOÀN: AI Agent tuyệt đối không được tự ý đăng bài khi người dùng chưa bấm xác nhận duyệt!",
+                    context != null
+                            ? context.getString(R.string.f4_gate_missing_approval)
+                            : "CHỐT CHẶN AN TOÀN: AI Agent tuyệt đối không được tự ý đăng bài khi người dùng chưa bấm xác nhận duyệt!",
                     false,
                     null
             );
         }
 
-        boolean targetFb = post.isTargetFacebook();
-        boolean targetThreads = post.isTargetThreads();
-        boolean targetLi = post.isTargetLinkedIn();
+        boolean targetFb = post.isTargetFacebook() && !post.isPublishedFacebook();
+        boolean targetThreads = post.isTargetThreads() && !post.isPublishedThreads();
+        boolean targetLi = post.isTargetLinkedIn() && !post.isPublishedLinkedIn();
 
-        if (!targetFb && !targetThreads && !targetLi) {
+        boolean anyConfiguredTarget = post.isTargetFacebook() || post.isTargetThreads() || post.isTargetLinkedIn();
+        if (!anyConfiguredTarget) {
             return new PublishGateResult(
                     false,
                     CODE_NO_TARGET_CHANNEL,
-                    "Vui lòng chọn ít nhất 1 kênh phát hành (Facebook Page hoặc Threads) trước khi đăng.",
+                    context != null
+                            ? context.getString(R.string.f4_gate_no_channel)
+                            : "Vui lòng chọn ít nhất 1 kênh phát hành (Facebook Page hoặc Threads) trước khi đăng.",
                     false,
                     null
             );
+        }
+
+        // If all targeted channels were already published, validate all configured targets for idempotent checks
+        if (!targetFb && !targetThreads && !targetLi) {
+            targetFb = post.isTargetFacebook();
+            targetThreads = post.isTargetThreads();
+            targetLi = post.isTargetLinkedIn();
         }
 
         StringBuilder warnings = new StringBuilder();
 
         if (targetFb) {
-            CharCountResult fbCount = evaluateCharCount(post.getContentFacebook(), SocialPlatform.FACEBOOK);
+            CharCountResult fbCount = evaluateCharCount(context, post.getContentFacebook(), SocialPlatform.FACEBOOK);
             if (fbCount.isEmpty) {
                 return new PublishGateResult(
                         false,
                         CODE_EMPTY_CONTENT,
-                        "Nội dung bài viết cho Facebook Page đang trống. Vui lòng kiểm tra trước khi đăng.",
+                        context != null
+                                ? context.getString(R.string.f4_gate_empty_fb)
+                                : "Nội dung bài viết cho Facebook Page đang trống. Vui lòng kiểm tra trước khi đăng.",
                         false,
                         null
                 );
@@ -451,24 +591,28 @@ public final class PostReviewPolicy {
                 return new PublishGateResult(
                         false,
                         CODE_FACEBOOK_LIMIT_EXCEEDED,
-                        "Nội dung Facebook vượt giới hạn " + FACEBOOK_CHAR_LIMIT + " ký tự (hiện có " + fbCount.count + " ký tự).",
+                        context != null
+                                ? context.getString(R.string.f4_gate_fb_over_limit, FACEBOOK_CHAR_LIMIT, fbCount.count)
+                                : "Nội dung Facebook vượt giới hạn " + FACEBOOK_CHAR_LIMIT + " ký tự (hiện có " + fbCount.count + " ký tự).",
                         false,
                         null
                 );
             }
-            SafetyCheckResult fbSafety = checkPostSafety(post.getContentFacebook());
+            SafetyCheckResult fbSafety = checkPostSafety(context, post.getContentFacebook());
             if (fbSafety.hasWarning && fbSafety.warningMessage != null) {
                 warnings.append("• [Facebook] ").append(fbSafety.warningMessage).append("\n");
             }
         }
 
         if (targetThreads) {
-            CharCountResult threadsCount = evaluateCharCount(post.getContentThreads(), SocialPlatform.THREADS);
+            CharCountResult threadsCount = evaluateCharCount(context, post.getContentThreads(), SocialPlatform.THREADS);
             if (threadsCount.isEmpty) {
                 return new PublishGateResult(
                         false,
                         CODE_EMPTY_CONTENT,
-                        "Nội dung bài viết cho Threads đang trống. Vui lòng kiểm tra trước khi đăng.",
+                        context != null
+                                ? context.getString(R.string.f4_gate_empty_threads)
+                                : "Nội dung bài viết cho Threads đang trống. Vui lòng kiểm tra trước khi đăng.",
                         false,
                         null
                 );
@@ -477,25 +621,29 @@ public final class PostReviewPolicy {
                 return new PublishGateResult(
                         false,
                         CODE_THREADS_LIMIT_EXCEEDED,
-                        "Nội dung Threads đang dài " + threadsCount.count + " / " + THREADS_CHAR_LIMIT
+                        context != null
+                                ? context.getString(R.string.f4_gate_threads_over_limit, threadsCount.count, THREADS_CHAR_LIMIT, threadsCount.overflow)
+                                : "Nội dung Threads đang dài " + threadsCount.count + " / " + THREADS_CHAR_LIMIT
                                 + " ký tự (vượt " + threadsCount.overflow + " ký tự). Vui lòng rút gọn hoặc bấm 'Ngắn hơn' trước khi đăng!",
                         false,
                         null
                 );
             }
-            SafetyCheckResult threadsSafety = checkPostSafety(post.getContentThreads());
+            SafetyCheckResult threadsSafety = checkPostSafety(context, post.getContentThreads());
             if (threadsSafety.hasWarning && threadsSafety.warningMessage != null) {
                 warnings.append("• [Threads] ").append(threadsSafety.warningMessage).append("\n");
             }
         }
 
         if (targetLi) {
-            CharCountResult liCount = evaluateCharCount(post.getContentLinkedIn(), SocialPlatform.LINKEDIN);
+            CharCountResult liCount = evaluateCharCount(context, post.getContentLinkedIn(), SocialPlatform.LINKEDIN);
             if (liCount.isEmpty) {
                 return new PublishGateResult(
                         false,
                         CODE_EMPTY_CONTENT,
-                        "Nội dung bài viết cho LinkedIn đang trống.",
+                        context != null
+                                ? context.getString(R.string.f4_gate_empty_linkedin)
+                                : "Nội dung bài viết cho LinkedIn đang trống.",
                         false,
                         null
                 );
@@ -504,7 +652,9 @@ public final class PostReviewPolicy {
                 return new PublishGateResult(
                         false,
                         CODE_LINKEDIN_LIMIT_EXCEEDED,
-                        "Nội dung LinkedIn vượt giới hạn " + LINKEDIN_CHAR_LIMIT + " ký tự.",
+                        context != null
+                                ? context.getString(R.string.f4_gate_linkedin_over_limit, LINKEDIN_CHAR_LIMIT)
+                                : "Nội dung LinkedIn vượt giới hạn " + LINKEDIN_CHAR_LIMIT + " ký tự.",
                         false,
                         null
                 );
@@ -527,24 +677,35 @@ public final class PostReviewPolicy {
     public static PublishGateResult evaluateSingleChannelPublishGate(String content,
                                                                      SocialPlatform platform,
                                                                      boolean explicitHumanApproval) {
+        return evaluateSingleChannelPublishGate(null, content, platform, explicitHumanApproval);
+    }
+
+    public static PublishGateResult evaluateSingleChannelPublishGate(Context context,
+                                                                     String content,
+                                                                     SocialPlatform platform,
+                                                                     boolean explicitHumanApproval) {
         if (!explicitHumanApproval) {
             return new PublishGateResult(
                     false,
                     CODE_MISSING_HUMAN_APPROVAL,
-                    "CHỐT CHẶN AN TOÀN: AI Agent tuyệt đối không được tự ý đăng bài khi người dùng chưa bấm xác nhận duyệt!",
+                    context != null
+                            ? context.getString(R.string.f4_gate_missing_approval)
+                            : "CHỐT CHẶN AN TOÀN: AI Agent tuyệt đối không được tự ý đăng bài khi người dùng chưa bấm xác nhận duyệt!",
                     false,
                     null
             );
         }
 
         SocialPlatform safePlatform = platform != null ? platform : SocialPlatform.FACEBOOK;
-        CharCountResult countResult = evaluateCharCount(content, safePlatform);
+        CharCountResult countResult = evaluateCharCount(context, content, safePlatform);
 
         if (countResult.isEmpty) {
             return new PublishGateResult(
                     false,
                     CODE_EMPTY_CONTENT,
-                    "Nội dung bài viết đang trống, không thể xuất bản!",
+                    context != null
+                            ? context.getString(R.string.f4_gate_empty_generic)
+                            : "Nội dung bài viết đang trống, không thể xuất bản!",
                     false,
                     null
             );
@@ -557,14 +718,16 @@ public final class PostReviewPolicy {
             return new PublishGateResult(
                     false,
                     code,
-                    "Nội dung " + safePlatform.getShortName() + " dài " + countResult.count + " / " + countResult.limit
+                    context != null
+                            ? context.getString(R.string.f4_gate_single_over_limit, safePlatform.getShortName(), countResult.count, countResult.limit, countResult.overflow)
+                            : "Nội dung " + safePlatform.getShortName() + " dài " + countResult.count + " / " + countResult.limit
                             + " ký tự (vượt " + countResult.overflow + " ký tự). Hãy chỉnh sửa hoặc dùng nút 'Ngắn hơn' trước khi đăng!",
                     false,
                     null
             );
         }
 
-        SafetyCheckResult safety = checkPostSafety(content);
+        SafetyCheckResult safety = checkPostSafety(context, content);
         return new PublishGateResult(
                 true,
                 CODE_APPROVED_READY,
@@ -858,10 +1021,33 @@ public final class PostReviewPolicy {
     }
 
     public static String getInstructionDisplayName(String instructionType) {
-        if (REWRITE_SHORTER.equalsIgnoreCase(instructionType)) return "Ngắn hơn";
-        if (REWRITE_FORMAL.equalsIgnoreCase(instructionType)) return "Trang trọng hơn";
-        if (REWRITE_HOOK.equalsIgnoreCase(instructionType)) return "Đổi Hook mở đầu";
-        return "Viết lại";
+        return getInstructionDisplayName(null, instructionType);
+    }
+
+    public static String getInstructionDisplayName(Context context, String instructionType) {
+        if (REWRITE_SHORTER.equalsIgnoreCase(instructionType)) {
+            return context != null ? context.getString(R.string.ui_shorter) : "Ngắn hơn";
+        }
+        if (REWRITE_FORMAL.equalsIgnoreCase(instructionType)) {
+            return context != null ? context.getString(R.string.ui_more_formal) : "Trang trọng hơn";
+        }
+        if (REWRITE_HOOK.equalsIgnoreCase(instructionType)) {
+            return context != null ? context.getString(R.string.f4_rewrite_hook_label) : "Đổi Hook mở đầu";
+        }
+        return context != null ? context.getString(R.string.f4_rewrite_generic_label) : "Viết lại";
+    }
+
+    public static String getHookStyleLabel(Context context, String styleCode) {
+        if (HOOK_STYLE_SHOCK.equalsIgnoreCase(styleCode)) {
+            return context != null ? context.getString(R.string.f4_hook_style_shock) : "⚡ Gây sốc";
+        }
+        if (HOOK_STYLE_QUESTION.equalsIgnoreCase(styleCode)) {
+            return context != null ? context.getString(R.string.f4_hook_style_question) : "❓ Đặt câu hỏi";
+        }
+        if (HOOK_STYLE_DATA.equalsIgnoreCase(styleCode)) {
+            return context != null ? context.getString(R.string.f4_hook_style_data) : "📊 Trích dẫn số liệu";
+        }
+        return context != null ? context.getString(R.string.f4_hook_style_generic) : "Phương án Hook";
     }
 
     // --- 3 HOOK OPTIONS GENERATOR & PARSER (F4 Advanced - Issue #49) ---

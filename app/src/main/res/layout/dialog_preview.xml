@@ -80,12 +80,12 @@
                 <com.google.android.material.tabs.TabItem
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Facebook Page" />
+                    android:text="@string/channel_facebook" />
 
                 <com.google.android.material.tabs.TabItem
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Threads (≤ 500)" />
+                    android:text="@string/f4_tab_threads_limit" />
             </com.google.android.material.tabs.TabLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -669,5 +669,24 @@
                 app:backgroundTint="@color/primary"
                 app:cornerRadius="20dp" />
         </LinearLayout>
+
+        <!-- Nút Xóa bài nháp / bài lỗi (chỉ hiển thị cho bài đã lưu ở trạng thái DRAFT hoặc FAILED) -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDeleteDraft"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_marginTop="8dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="0dp"
+            android:text="@string/f4_btn_delete_draft"
+            android:textColor="@color/status_red"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:backgroundTint="@color/status_red_bg"
+            app:cornerRadius="19dp"
+            app:strokeColor="@color/status_red" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

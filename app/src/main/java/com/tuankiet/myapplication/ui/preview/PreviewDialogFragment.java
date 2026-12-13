@@ -1,6 +1,7 @@
 package com.tuankiet.myapplication.ui.preview;
 
 import android.app.Dialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -21,9 +22,11 @@ import com.google.android.material.tabs.TabLayout;
 import com.tuankiet.myapplication.R;
 import com.tuankiet.myapplication.agent.AIAgentOrchestrator;
 import com.tuankiet.myapplication.agent.PostReviewPolicy;
+import com.tuankiet.myapplication.data.DatabaseHelper;
 import com.tuankiet.myapplication.databinding.DialogPreviewBinding;
 import com.tuankiet.myapplication.model.Post;
 import com.tuankiet.myapplication.model.SocialPlatform;
+import com.tuankiet.myapplication.model.WebImageOption;
 import com.tuankiet.myapplication.util.AppDialogHelper;
 import com.tuankiet.myapplication.util.PostIllustrationGenerator;
 
@@ -36,6 +39,7 @@ public class PreviewDialogFragment extends DialogFragment {
     public interface OnPreviewActionListener {
         default void onPostUpdated(Post updatedPost) {}
         default void onApprovedForPublish(Post approvedPost, SocialPlatform activePlatform) {}
+        default void onPostDeleted(Post deletedPost) {}
     }
 
     private DialogPreviewBinding binding;
@@ -48,6 +52,7 @@ public class PreviewDialogFragment extends DialogFragment {
     private boolean isSyncingText = false;
     private boolean isAiRewriteBusy = false;
     private boolean isImageBusy = false;
+    private boolean closeHandled = false;
     private String previousTextBeforeRewrite = null;
     private String baseContentForHookOptions = null;
 
@@ -127,21 +132,27 @@ public class PreviewDialogFragment extends DialogFragment {
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         if (workingPost != null) {
-            if (binding != null && !isReadOnlyMode) saveActiveEditorTextToPost();
+            if (binding != null && !isChannelReadOnly(workingPost, activePlatform)) {
+                saveActiveEditorTextToPost();
+            }
             outState.putSerializable("preview_working_post", workingPost);
             outState.putString("preview_platform", activePlatform.name());
         }
         super.onSaveInstanceState(outState);
     }
 
+    @Override
+    public void onCancel(@NonNull DialogInterface dialog) {
+        persistWorkingChangesOnClose();
+        super.onCancel(dialog);
+    }
+
     private boolean isPostReadOnly(@Nullable Post post) {
-        if (post == null) return false;
-        String st = post.getStatus();
-        return Post.STATUS_PUBLISHED.equalsIgnoreCase(st)
-                || Post.STATUS_HANDED_OFF.equalsIgnoreCase(st)
-                || Post.STATUS_PUBLISHING.equalsIgnoreCase(st)
-                || post.isPublishedFacebook()
-                || post.isPublishedThreads();
+        return PostReviewPolicy.isPostReadOnly(post);
+    }
+
+    private boolean isChannelReadOnly(@Nullable Post post, @NonNull SocialPlatform platform) {
+        return PostReviewPolicy.isChannelReadOnly(post, platform);
     }
 
     private void applyReadOnlyUi() {
@@ -159,19 +170,43 @@ public class PreviewDialogFragment extends DialogFragment {
         binding.btnRegenerateImage.setVisibility(View.GONE);
         binding.tvPreviewImagePrompt.setVisibility(View.GONE);
         binding.btnUndoRewrite.setVisibility(View.GONE);
+        binding.btnDeleteDraft.setVisibility(View.GONE);
 
         binding.btnDismiss.setText(getString(R.string.ui_close));
-        updateReadOnlyPrimaryAction();
+        updateActionButtonsForActiveTab();
     }
 
-    private void updateReadOnlyPrimaryAction() {
-        if (binding == null || !isReadOnlyMode) return;
-        String url = resolveOriginalUrlForActivePlatform();
-        if (url != null && !url.isEmpty()) {
-            binding.btnSave.setVisibility(View.VISIBLE);
-            binding.btnSave.setText(getString(R.string.ui_open_original_post));
+    private void updateActionButtonsForActiveTab() {
+        if (binding == null) return;
+        boolean tabReadOnly = isChannelReadOnly(workingPost, activePlatform);
+        binding.btnDismiss.setText(isReadOnlyMode
+                ? getString(R.string.ui_close)
+                : getString(R.string.ui_close_keep_draft));
+        binding.btnDeleteDraft.setVisibility(
+                PostReviewPolicy.canDeletePost(workingPost) ? View.VISIBLE : View.GONE
+        );
+
+        if (tabReadOnly) {
+            String url = resolveOriginalUrlForActivePlatform();
+            if (url != null && !url.isEmpty()) {
+                binding.btnSave.setVisibility(View.VISIBLE);
+                binding.btnSave.setEnabled(true);
+                binding.btnSave.setText(getString(R.string.ui_open_original_post));
+            } else {
+                binding.btnSave.setVisibility(View.GONE);
+            }
         } else {
-            binding.btnSave.setVisibility(View.GONE);
+            binding.btnSave.setVisibility(View.VISIBLE);
+            binding.btnSave.setEnabled(!isAiRewriteBusy && !isImageBusy);
+            String chStatus = activePlatform == SocialPlatform.THREADS
+                    ? (workingPost != null ? workingPost.getThreadsChannelStatus() : null)
+                    : (workingPost != null ? workingPost.getFbChannelStatus() : null);
+            boolean isRetry = workingPost != null
+                    && (Post.STATUS_FAILED.equalsIgnoreCase(workingPost.getStatus())
+                    || Post.STATUS_FAILED.equalsIgnoreCase(chStatus));
+            binding.btnSave.setText(isRetry
+                    ? getString(R.string.f4_btn_approve_and_retry)
+                    : getString(R.string.ui_confirm_approval));
         }
     }
 
@@ -182,8 +217,10 @@ public class PreviewDialogFragment extends DialogFragment {
                 ? workingPost.getThreadsPostUrl()
                 : workingPost.getFbPostUrl();
         if (isValidHttpUrl(preferred)) return preferred.trim();
-        if (isValidHttpUrl(workingPost.getFbPostUrl())) return workingPost.getFbPostUrl().trim();
-        if (isValidHttpUrl(workingPost.getThreadsPostUrl())) return workingPost.getThreadsPostUrl().trim();
+        if (isReadOnlyMode) {
+            if (isValidHttpUrl(workingPost.getFbPostUrl())) return workingPost.getFbPostUrl().trim();
+            if (isValidHttpUrl(workingPost.getThreadsPostUrl())) return workingPost.getThreadsPostUrl().trim();
+        }
         return null;
     }
 
@@ -209,13 +246,24 @@ public class PreviewDialogFragment extends DialogFragment {
         if (argPost != null) {
             isReadOnlyMode = isPostReadOnly(argPost);
             workingPost = clonePost(argPost);
+            if (!isReadOnlyMode && isChannelReadOnly(workingPost, activePlatform)) {
+                if (activePlatform == SocialPlatform.FACEBOOK
+                        && workingPost.isTargetThreads()
+                        && !isChannelReadOnly(workingPost, SocialPlatform.THREADS)) {
+                    activePlatform = SocialPlatform.THREADS;
+                } else if (activePlatform == SocialPlatform.THREADS
+                        && workingPost.isTargetFacebook()
+                        && !isChannelReadOnly(workingPost, SocialPlatform.FACEBOOK)) {
+                    activePlatform = SocialPlatform.FACEBOOK;
+                }
+            }
         } else {
             isReadOnlyMode = false;
             workingPost = new Post();
             String initialContent = args != null ? args.getString(ARG_CONTENT, "") : "";
-            workingPost.setTopic(getString(com.tuankiet.myapplication.R.string.message_post_preview));
-            workingPost.setTone("Chuyên gia");
-            workingPost.setLanguage("Tiếng Việt");
+            workingPost.setTopic(getString(R.string.message_post_preview));
+            workingPost.setTone(getString(R.string.tone_expert));
+            workingPost.setLanguage(getString(R.string.lang_vi));
             workingPost.setStatus(Post.STATUS_DRAFT);
             workingPost.setUserApproved(false);
             if (activePlatform == SocialPlatform.THREADS) {
@@ -259,6 +307,13 @@ public class PreviewDialogFragment extends DialogFragment {
         copy.setThreadsPostId(src.getThreadsPostId());
         copy.setFbPostUrl(src.getFbPostUrl());
         copy.setThreadsPostUrl(src.getThreadsPostUrl());
+        copy.setIdempotencyKey(src.getIdempotencyKey());
+        copy.setPublishError(src.getPublishError());
+        copy.setRetryCount(src.getRetryCount());
+        copy.setFbChannelStatus(src.getFbChannelStatus());
+        copy.setThreadsChannelStatus(src.getThreadsChannelStatus());
+        copy.setFbError(src.getFbError());
+        copy.setThreadsError(src.getThreadsError());
         copy.setUserApproved(isReadOnlyMode ? src.isUserApproved() : false);
         return copy;
     }
@@ -274,12 +329,12 @@ public class PreviewDialogFragment extends DialogFragment {
 
         binding.tabPreviewPlatform.removeAllTabs();
         if (showFb) {
-            TabLayout.Tab fbTab = binding.tabPreviewPlatform.newTab().setText("Facebook Page");
+            TabLayout.Tab fbTab = binding.tabPreviewPlatform.newTab().setText(getString(R.string.channel_facebook));
             fbTab.setTag(SocialPlatform.FACEBOOK);
             binding.tabPreviewPlatform.addTab(fbTab);
         }
         if (showTh) {
-            TabLayout.Tab thTab = binding.tabPreviewPlatform.newTab().setText("Threads (≤ 500)");
+            TabLayout.Tab thTab = binding.tabPreviewPlatform.newTab().setText(getString(R.string.f4_tab_threads_limit));
             thTab.setTag(SocialPlatform.THREADS);
             binding.tabPreviewPlatform.addTab(thTab);
         }
@@ -305,7 +360,7 @@ public class PreviewDialogFragment extends DialogFragment {
         binding.tabPreviewPlatform.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
-                if (!isReadOnlyMode) {
+                if (!isChannelReadOnly(workingPost, activePlatform)) {
                     saveActiveEditorTextToPost();
                 }
                 Object tag = tab.getTag();
@@ -315,7 +370,7 @@ public class PreviewDialogFragment extends DialogFragment {
                 binding.btnUndoRewrite.setVisibility(View.GONE);
                 binding.layoutHookOptionsPanel.setVisibility(View.GONE);
                 bindActivePlatformUi();
-                updateReadOnlyPrimaryAction();
+                bindImagePreview();
             }
 
             @Override
@@ -326,18 +381,47 @@ public class PreviewDialogFragment extends DialogFragment {
         });
     }
 
+    private String resolveChannelSubInfo(SocialPlatform platform) {
+        String platformLabel = (platform == SocialPlatform.THREADS)
+                ? getString(R.string.filter_threads)
+                : getString(R.string.channel_facebook);
+        if (workingPost != null) {
+            if (PostReviewPolicy.isChannelPublished(workingPost, platform)
+                    || Post.STATUS_HANDED_OFF.equalsIgnoreCase(workingPost.getStatus())) {
+                return getString(R.string.f4_channel_status_format, getString(R.string.ui_status_published), platformLabel);
+            }
+            String chStatus = (platform == SocialPlatform.THREADS)
+                    ? workingPost.getThreadsChannelStatus()
+                    : workingPost.getFbChannelStatus();
+            if (Post.STATUS_PUBLISHING.equalsIgnoreCase(chStatus)) {
+                return getString(R.string.f4_channel_status_format, getString(R.string.message_publishing_3), platformLabel);
+            }
+            if (Post.STATUS_FAILED.equalsIgnoreCase(chStatus)) {
+                return getString(R.string.f4_status_failed_channel, platformLabel);
+            }
+            if (Post.STATUS_PENDING.equalsIgnoreCase(chStatus)) {
+                return getString(R.string.f4_channel_status_format, getString(R.string.message_queued_offline), platformLabel);
+            }
+        }
+        return (platform == SocialPlatform.THREADS)
+                ? getString(R.string.message_just_now_open_conversation_up_to_500_characters)
+                : getString(R.string.message_just_now_public_up_to_63_206_characters);
+    }
+
     private void bindActivePlatformUi() {
         if (binding == null || workingPost == null) return;
+
+        boolean tabReadOnly = isChannelReadOnly(workingPost, activePlatform);
+        binding.tvPreviewTitle.setText(isReadOnlyMode
+                ? getString(R.string.ui_post_detail_title)
+                : getString(R.string.ui_preview_and_review_post));
+        binding.bannerSafetyGate.setVisibility(tabReadOnly ? View.GONE : View.VISIBLE);
 
         String content;
         if (activePlatform == SocialPlatform.THREADS) {
             binding.ivPreviewPlatformIcon.setImageResource(R.drawable.ic_threads);
             binding.tvPreviewAuthorName.setText(resolvePreviewAuthorLabel(SocialPlatform.THREADS));
-            if (isReadOnlyMode) {
-                binding.tvPreviewSubInfo.setText(getString(R.string.ui_status_published) + " • Threads");
-            } else {
-                binding.tvPreviewSubInfo.setText(getString(com.tuankiet.myapplication.R.string.message_just_now_open_conversation_up_to_500_characters));
-            }
+            binding.tvPreviewSubInfo.setText(resolveChannelSubInfo(SocialPlatform.THREADS));
             content = workingPost.getContentThreads();
             if (content.isEmpty() && !workingPost.getContentFacebook().isEmpty() && !workingPost.isTargetThreads()) {
                 content = workingPost.getContentFacebook();
@@ -345,17 +429,8 @@ public class PreviewDialogFragment extends DialogFragment {
         } else {
             binding.ivPreviewPlatformIcon.setImageResource(R.drawable.ic_facebook);
             binding.tvPreviewAuthorName.setText(resolvePreviewAuthorLabel(SocialPlatform.FACEBOOK));
-            if (isReadOnlyMode) {
-                binding.tvPreviewSubInfo.setText(getString(R.string.ui_status_published) + " • Facebook Page");
-            } else {
-                binding.tvPreviewSubInfo.setText(getString(com.tuankiet.myapplication.R.string.message_just_now_public_up_to_63_206_characters));
-            }
+            binding.tvPreviewSubInfo.setText(resolveChannelSubInfo(SocialPlatform.FACEBOOK));
             content = workingPost.getContentFacebook();
-        }
-
-        if (isReadOnlyMode) {
-            binding.tvPostContentReadOnly.setText(content != null ? content : "");
-            return;
         }
 
         isSyncingText = true;
@@ -365,17 +440,42 @@ public class PreviewDialogFragment extends DialogFragment {
         }
         isSyncingText = false;
 
+        if (tabReadOnly) {
+            binding.tilPostContent.setVisibility(View.GONE);
+            binding.cardPostContentReadOnly.setVisibility(View.VISIBLE);
+            binding.tvPostContentReadOnly.setText(content != null ? content : "");
+            binding.tvCharCounter.setVisibility(View.GONE);
+            binding.cardPreviewSafetyWarning.setVisibility(View.GONE);
+            binding.tvAiToolTitle.setVisibility(View.GONE);
+            binding.tvAiToolSubtitle.setVisibility(View.GONE);
+            binding.hsvAiTools.setVisibility(View.GONE);
+            binding.layoutHookOptionsPanel.setVisibility(View.GONE);
+            binding.btnUndoRewrite.setVisibility(View.GONE);
+            binding.btnRegenerateImage.setVisibility(View.GONE);
+            updateActionButtonsForActiveTab();
+            return;
+        }
+
+        binding.cardPostContentReadOnly.setVisibility(View.GONE);
+        binding.tilPostContent.setVisibility(View.VISIBLE);
+        binding.tvCharCounter.setVisibility(View.VISIBLE);
+        binding.tvAiToolTitle.setVisibility(View.VISIBLE);
+        binding.tvAiToolSubtitle.setVisibility(View.VISIBLE);
+        binding.hsvAiTools.setVisibility(View.VISIBLE);
+        binding.btnRegenerateImage.setVisibility(View.VISIBLE);
+
         updateCharCounterAndSafety(content);
+        updateActionButtonsForActiveTab();
     }
 
     private String resolvePreviewAuthorLabel(SocialPlatform platform) {
         if (!isAdded()) {
-            return platform == SocialPlatform.THREADS ? "@threads_user (Threads)" : "Facebook Page";
+            return platform == SocialPlatform.THREADS ? "@threads_channel (Threads)" : "Facebook Page";
         }
         com.tuankiet.myapplication.data.SecurePreferenceManager prefs =
                 com.tuankiet.myapplication.data.SecurePreferenceManager.getInstance(requireContext());
         java.util.List<com.tuankiet.myapplication.model.SocialAccount> accounts =
-                com.tuankiet.myapplication.data.DatabaseHelper.getInstance(requireContext()).getAllAccounts();
+                DatabaseHelper.getInstance(requireContext()).getAllAccounts();
 
         if (platform == SocialPlatform.THREADS) {
             String prefUsername = prefs.getThreadsUsername();
@@ -385,7 +485,7 @@ public class PreviewDialogFragment extends DialogFragment {
                 if (!handle.startsWith("@")) {
                     handle = "@" + handle;
                 }
-                return handle + " (Threads)";
+                return getString(R.string.f4_author_threads_format, handle);
             }
             for (com.tuankiet.myapplication.model.SocialAccount acc : accounts) {
                 if (acc.getPlatform() == SocialPlatform.THREADS) {
@@ -396,35 +496,37 @@ public class PreviewDialogFragment extends DialogFragment {
                         if (!candidate.startsWith("@")) {
                             candidate = "@" + candidate;
                         }
-                        return candidate + " (Threads)";
+                        return getString(R.string.f4_author_threads_format, candidate);
                     }
                 }
             }
-            return "@threads_channel (Threads)";
+            return getString(R.string.f4_default_threads_author);
         }
 
         String prefPageName = prefs.getFacebookPageName();
         if (prefPageName != null && !prefPageName.trim().isEmpty()) {
-            return prefPageName.trim() + " (Facebook Page)";
+            return getString(R.string.f4_author_fb_format, prefPageName.trim());
         }
         for (com.tuankiet.myapplication.model.SocialAccount acc : accounts) {
             if (acc.getPlatform() == SocialPlatform.FACEBOOK
                     && acc.getAccountName() != null
                     && !acc.getAccountName().trim().isEmpty()) {
-                return acc.getAccountName().trim() + " (Facebook Page)";
+                return getString(R.string.f4_author_fb_format, acc.getAccountName().trim());
             }
         }
-        return "Facebook Page";
+        return getString(R.string.channel_facebook);
     }
 
     private void bindImagePreview() {
-        if (binding == null || workingPost == null) return;
+        if (binding == null || workingPost == null || !isAdded()) return;
+        boolean tabReadOnly = isChannelReadOnly(workingPost, activePlatform);
         String prompt = workingPost.getImagePrompt();
         binding.tvPreviewImagePrompt.setText(
                 prompt != null && !prompt.trim().isEmpty()
-                        ? getString(com.tuankiet.myapplication.R.string.message_image_prompt_2) + prompt.trim()
-                        : getString(com.tuankiet.myapplication.R.string.message_no_image_prompt_yet_tap_generate_image_again_to_create_one)
+                        ? getString(R.string.message_image_prompt_2) + prompt.trim()
+                        : getString(R.string.message_no_image_prompt_yet_tap_generate_image_again_to_create_one)
         );
+        binding.btnRegenerateImage.setVisibility(tabReadOnly ? View.GONE : View.VISIBLE);
 
         String imageUrl = workingPost.getImageUrl();
         if (imageUrl != null && !imageUrl.trim().isEmpty()) {
@@ -433,24 +535,34 @@ public class PreviewDialogFragment extends DialogFragment {
             binding.tvPreviewImageSource.setText(PostIllustrationGenerator.sourceLabel(requireContext(), workingPost));
             bindWebImageChoices();
             PostIllustrationGenerator.loadIntoImageView(requireContext(), imageUrl, binding.ivPreviewImage, null);
-        } else if (isReadOnlyMode) {
+        } else if (tabReadOnly) {
             binding.layoutImageHeader.setVisibility(View.GONE);
             binding.cardPreviewImage.setVisibility(View.GONE);
+            binding.webImageChoices.setVisibility(View.GONE);
         } else {
             binding.layoutImageHeader.setVisibility(View.VISIBLE);
             binding.cardPreviewImage.setVisibility(View.VISIBLE);
-            binding.tvPreviewImageSource.setText(getString(com.tuankiet.myapplication.R.string.message_no_illustration_yet_tap_generate_image_again_to_create_one));
+            binding.webImageChoices.setVisibility(View.GONE);
+            binding.tvPreviewImageSource.setText(getString(R.string.message_no_illustration_yet_tap_generate_image_again_to_create_one));
             binding.ivPreviewImage.setImageResource(R.drawable.bg_image_placeholder);
         }
     }
 
     private void bindWebImageChoices() {
-        WebImageChoices.bind(binding.webImageChoices, workingPost, isReadOnlyMode, () -> {
-            binding.tvPreviewImageSource.setText(workingPost.getSelectedWebImage().provider);
+        if (binding == null || !isAdded() || workingPost == null) return;
+        boolean tabReadOnly = isChannelReadOnly(workingPost, activePlatform);
+        WebImageChoices.bind(binding.webImageChoices, workingPost, tabReadOnly, () -> {
+            if (binding == null || !isAdded() || workingPost == null) return;
+            WebImageOption selected = workingPost.getSelectedWebImage();
+            binding.tvPreviewImageSource.setText(
+                    selected != null && selected.provider != null && !selected.provider.trim().isEmpty()
+                            ? selected.provider
+                            : PostIllustrationGenerator.sourceLabel(requireContext(), workingPost)
+            );
             PostIllustrationGenerator.loadIntoImageView(requireContext(), workingPost.getImageUrl(), binding.ivPreviewImage, null);
             bindWebImageChoices();
         });
-        WebImageChoices.setEnabled(binding.webImageChoices, !isImageBusy);
+        WebImageChoices.setEnabled(binding.webImageChoices, !isImageBusy && !tabReadOnly);
     }
 
     // Bộ đếm ký tự chuẩn xác theo giới hạn Threads (500) & Facebook (63,206) + Cảnh báo an toàn
@@ -464,7 +576,7 @@ public class PreviewDialogFragment extends DialogFragment {
 
             @Override
             public void afterTextChanged(Editable s) {
-                if (isSyncingText || binding == null) return;
+                if (isSyncingText || binding == null || isChannelReadOnly(workingPost, activePlatform)) return;
                 String currentText = s != null ? s.toString() : "";
                 saveTextToPlatform(currentText);
                 workingPost.setUserApproved(false);
@@ -475,7 +587,7 @@ public class PreviewDialogFragment extends DialogFragment {
 
     private void updateCharCounterAndSafety(String content) {
         if (binding == null || !isAdded()) return;
-        PostReviewPolicy.CharCountResult countResult = PostReviewPolicy.evaluateCharCount(content, activePlatform);
+        PostReviewPolicy.CharCountResult countResult = PostReviewPolicy.evaluateCharCount(requireContext(), content, activePlatform);
         binding.tvCharCounter.setText(countResult.formattedCounter);
 
         if (countResult.isOverLimit) {
@@ -486,7 +598,7 @@ public class PreviewDialogFragment extends DialogFragment {
             binding.tvCharCounter.setTextColor(Color.parseColor("#64748B"));
         }
 
-        PostReviewPolicy.SafetyCheckResult safety = PostReviewPolicy.checkPostSafety(content);
+        PostReviewPolicy.SafetyCheckResult safety = PostReviewPolicy.checkPostSafety(requireContext(), content);
         if (safety.hasWarning && safety.warningMessage != null) {
             binding.cardPreviewSafetyWarning.setVisibility(View.VISIBLE);
             binding.tvPreviewSafetyWarning.setText(safety.warningMessage);
@@ -538,31 +650,35 @@ public class PreviewDialogFragment extends DialogFragment {
     }
 
     private void triggerThreeHookOptions() {
-        if (binding == null || isAiRewriteBusy) return;
+        if (binding == null || isAiRewriteBusy || isChannelReadOnly(workingPost, activePlatform)) return;
 
         final String currentText = binding.etPostContent.getText() != null
                 ? binding.etPostContent.getText().toString()
                 : "";
         if (currentText.trim().isEmpty()) {
-            Toast.makeText(getContext(), "Nội dung bài viết đang trống!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(R.string.message_the_post_is_empty), Toast.LENGTH_SHORT).show();
             return;
         }
 
         baseContentForHookOptions = currentText;
-        setRewriteLoadingState(true, "AI đang sinh 3 phương án Hook (Gây sốc • Câu hỏi • Số liệu)...");
+        setRewriteLoadingState(true, getString(R.string.f4_hook_generating_status));
 
         orchestrator.generateHookOptions(
                 currentText,
                 workingPost != null ? workingPost.getTopic() : "",
                 activePlatform,
-                workingPost != null ? workingPost.getLanguage() : "Tiếng Việt",
+                workingPost != null ? workingPost.getLanguage() : getString(R.string.lang_vi),
                 new AIAgentOrchestrator.HookOptionsCallback() {
                     @Override
                     public void onSuccess(java.util.List<PostReviewPolicy.HookOption> options,
                                           boolean usedRealLlm,
                                           String providerName) {
-                        if (!isAdded() || binding == null || options == null || options.size() < 3) return;
+                        if (!isAdded() || binding == null) return;
                         setRewriteLoadingState(false, null);
+                        if (options == null || options.size() < 3) {
+                            Toast.makeText(getContext(), getString(R.string.f4_hook_options_incomplete), Toast.LENGTH_SHORT).show();
+                            return;
+                        }
                         bindHookOptionCards(options, usedRealLlm, providerName);
                     }
 
@@ -579,7 +695,7 @@ public class PreviewDialogFragment extends DialogFragment {
     private void bindHookOptionCards(java.util.List<PostReviewPolicy.HookOption> options,
                                      boolean usedRealLlm,
                                      String providerName) {
-        if (binding == null || options.size() < 3) return;
+        if (binding == null || !isAdded() || options == null || options.size() < 3) return;
 
         final PostReviewPolicy.HookOption optShock = options.get(0);
         final PostReviewPolicy.HookOption optQuestion = options.get(1);
@@ -596,13 +712,13 @@ public class PreviewDialogFragment extends DialogFragment {
         binding.cardHookOptionData.setOnClickListener(v -> applySelectedHookOption(2, optData));
 
         String sourceHint = usedRealLlm
-                ? "✨ " + providerName + " đã tạo 3 phương án Hook — chạm vào 1 thẻ để thay thế ngay!"
-                : "✨ Đã tạo 3 phương án Hook (Chế độ Demo) — chạm vào 1 thẻ để thay thế ngay!";
+                ? getString(R.string.f4_hook_generated_provider, providerName)
+                : getString(R.string.f4_hook_generated_demo);
         Toast.makeText(getContext(), sourceHint, Toast.LENGTH_SHORT).show();
     }
 
     private void applySelectedHookOption(int index, PostReviewPolicy.HookOption option) {
-        if (binding == null || option == null) return;
+        if (binding == null || !isAdded() || option == null) return;
         String currentEditorText = binding.etPostContent.getText() != null
                 ? binding.etPostContent.getText().toString()
                 : "";
@@ -622,7 +738,8 @@ public class PreviewDialogFragment extends DialogFragment {
         updateCharCounterAndSafety(updated);
         highlightSelectedHookCard(index);
 
-        Toast.makeText(getContext(), "✅ Đã áp dụng Hook (" + option.styleLabel + ")", Toast.LENGTH_SHORT).show();
+        String localizedStyle = PostReviewPolicy.getHookStyleLabel(requireContext(), option.styleCode);
+        Toast.makeText(getContext(), getString(R.string.f4_hook_applied_toast, localizedStyle), Toast.LENGTH_SHORT).show();
     }
 
     private void highlightSelectedHookCard(int selectedIndex) {
@@ -646,7 +763,7 @@ public class PreviewDialogFragment extends DialogFragment {
     }
 
     private void triggerRealAiRewrite(String instructionType) {
-        if (binding == null || isAiRewriteBusy) return;
+        if (binding == null || isAiRewriteBusy || isChannelReadOnly(workingPost, activePlatform)) return;
 
         String fullText = binding.etPostContent.getText() != null
                 ? binding.etPostContent.getText().toString()
@@ -667,17 +784,17 @@ public class PreviewDialogFragment extends DialogFragment {
                 && !fullText.substring(selStart, selEnd).trim().equals(fullText.trim());
 
         String selectedSection = hasPartialSelection ? fullText.substring(selStart, selEnd) : null;
-        String actionName = PostReviewPolicy.getInstructionDisplayName(instructionType);
-        String scopeLabel = hasPartialSelection ? getString(com.tuankiet.myapplication.R.string.message_selected_text) : getString(com.tuankiet.myapplication.R.string.message_post_5);
+        String actionName = PostReviewPolicy.getInstructionDisplayName(requireContext(), instructionType);
+        String scopeLabel = hasPartialSelection ? getString(R.string.message_selected_text) : getString(R.string.message_post_5);
 
-        setRewriteLoadingState(true, getString(com.tuankiet.myapplication.R.string.message_ai_is_processing) + actionName + "\" cho " + scopeLabel + "...");
+        setRewriteLoadingState(true, getString(R.string.create_ai_rewriting_for, actionName, scopeLabel));
 
         orchestrator.rewriteSection(
                 fullText,
                 selectedSection,
                 instructionType,
                 activePlatform,
-                workingPost != null ? workingPost.getLanguage() : "Tiếng Việt",
+                workingPost != null ? workingPost.getLanguage() : getString(R.string.lang_vi),
                 new AIAgentOrchestrator.RewriteCallback() {
                     @Override
                     public void onSuccess(String rewrittenText) {
@@ -735,7 +852,7 @@ public class PreviewDialogFragment extends DialogFragment {
     // Luồng nút "Sinh lại ảnh" trong màn hình Preview
     private void setupImageRegeneration() {
         binding.btnRegenerateImage.setOnClickListener(v -> {
-            if (binding == null || isImageBusy || workingPost == null) return;
+            if (binding == null || isImageBusy || workingPost == null || isChannelReadOnly(workingPost, activePlatform)) return;
 
             saveActiveEditorTextToPost();
             String currentContent = binding.etPostContent.getText() != null
@@ -794,21 +911,60 @@ public class PreviewDialogFragment extends DialogFragment {
         WebImageChoices.setEnabled(binding.webImageChoices, !loading);
     }
 
+    private void persistWorkingChangesOnClose() {
+        if (closeHandled) return;
+        closeHandled = true;
+        if (workingPost != null && !isPostReadOnly(workingPost)) {
+            if (!isChannelReadOnly(workingPost, activePlatform)) {
+                saveActiveEditorTextToPost();
+            }
+            workingPost.setUserApproved(false);
+            if (actionListener != null) {
+                actionListener.onPostUpdated(workingPost);
+            } else if (isAdded() && workingPost.getId() > 0) {
+                DatabaseHelper.getInstance(requireContext()).updatePost(workingPost);
+            }
+        }
+    }
+
     // Chốt chặn an toàn Human-in-the-loop: chỉ duyệt & bàn giao đăng khi người dùng bấm xác nhận
     private void setupActionButtons() {
         binding.btnDismiss.setOnClickListener(v -> {
-            if (!isReadOnlyMode) {
-                saveActiveEditorTextToPost();
-                workingPost.setUserApproved(false);
-                if (actionListener != null) {
-                    actionListener.onPostUpdated(workingPost);
-                }
-            }
+            persistWorkingChangesOnClose();
             dismiss();
         });
 
+        binding.btnDeleteDraft.setOnClickListener(v -> {
+            if (!isAdded() || workingPost == null || !PostReviewPolicy.canDeletePost(workingPost)) {
+                return;
+            }
+            AppDialogHelper.showConfirmSheet(
+                    requireContext(),
+                    getString(R.string.f4_delete_draft_confirm_title),
+                    getString(R.string.f4_delete_draft_confirm_msg),
+                    getString(R.string.f4_btn_delete_draft),
+                    getString(R.string.message_cancel),
+                    true,
+                    () -> {
+                        if (!isAdded() || workingPost == null) return;
+                        boolean deleted = DatabaseHelper.getInstance(requireContext())
+                                .deletePost(String.valueOf(workingPost.getId()));
+                        if (deleted) {
+                            closeHandled = true;
+                            Toast.makeText(getContext(), getString(R.string.f4_draft_deleted_toast), Toast.LENGTH_SHORT).show();
+                            if (actionListener != null) {
+                                actionListener.onPostDeleted(workingPost);
+                            }
+                            dismiss();
+                        } else {
+                            Toast.makeText(getContext(), getString(R.string.f4_draft_delete_failed_toast), Toast.LENGTH_SHORT).show();
+                        }
+                    }
+            );
+        });
+
         binding.btnSave.setOnClickListener(v -> {
-            if (isReadOnlyMode) {
+            if (isChannelReadOnly(workingPost, activePlatform)) {
                 String url = resolveOriginalUrlForActivePlatform();
                 if (url != null) {
                     try {
@@ -817,7 +973,9 @@ public class PreviewDialogFragment extends DialogFragment {
                         Toast.makeText(getContext(), url, Toast.LENGTH_SHORT).show();
                     }
                 }
-                dismiss();
+                if (isReadOnlyMode) {
+                    dismiss();
+                }
                 return;
             }
             saveActiveEditorTextToPost();
@@ -825,26 +983,38 @@ public class PreviewDialogFragment extends DialogFragment {
                     ? binding.etPostContent.getText().toString()
                     : "";
 
-            // Kiểm tra điều kiện hợp lệ theo giới hạn kênh (Threads <= 500, Facebook <= 63,206)
-            boolean isMultiChannel = workingPost.isTargetFacebook() && workingPost.isTargetThreads();
+            // Kiểm tra điều kiện hợp lệ theo giới hạn kênh chưa đăng (Threads <= 500, Facebook <= 63,206)
+            boolean fbPending = workingPost.isTargetFacebook() && !workingPost.isPublishedFacebook();
+            boolean thPending = workingPost.isTargetThreads() && !workingPost.isPublishedThreads();
+            boolean isMultiChannel = fbPending && thPending;
             PostReviewPolicy.PublishGateResult gate;
             if (isMultiChannel) {
                 workingPost.setUserApproved(true);
-                gate = PostReviewPolicy.evaluatePublishGate(workingPost, true);
+                gate = PostReviewPolicy.evaluatePublishGate(requireContext(), workingPost, true);
                 workingPost.setUserApproved(false);
             } else {
-                gate = PostReviewPolicy.evaluateSingleChannelPublishGate(activeText, activePlatform, true);
+                SocialPlatform targetPlatform = thPending && !fbPending
+                        ? SocialPlatform.THREADS
+                        : (fbPending && !thPending ? SocialPlatform.FACEBOOK : activePlatform);
+                String targetText = targetPlatform == SocialPlatform.THREADS
+                        ? workingPost.getContentThreads()
+                        : workingPost.getContentFacebook();
+                if (!workingPost.isTargetFacebook() && !workingPost.isTargetThreads()) {
+                    targetPlatform = activePlatform;
+                    targetText = activeText;
+                }
+                gate = PostReviewPolicy.evaluateSingleChannelPublishGate(requireContext(), targetText, targetPlatform, true);
             }
 
             if (!gate.allowed) {
                 String neutralAction = PostReviewPolicy.CODE_THREADS_LIMIT_EXCEEDED.equals(gate.code)
-                        ? getString(com.tuankiet.myapplication.R.string.message_shorten_with_ai)
+                        ? getString(R.string.message_shorten_with_ai)
                         : null;
                 AppDialogHelper.showActionSheet(
                         requireContext(),
-                        getString(com.tuankiet.myapplication.R.string.message_post_is_not_ready_for_approval),
+                        getString(R.string.message_post_is_not_ready_for_approval),
                         gate.blockReason != null ? gate.blockReason : "",
-                        getString(com.tuankiet.myapplication.R.string.message_back_to_editing),
+                        getString(R.string.message_back_to_editing),
                         null,
                         neutralAction,
                         null,
@@ -864,23 +1034,33 @@ public class PreviewDialogFragment extends DialogFragment {
             }
 
             StringBuilder confirmMsg = new StringBuilder();
-            confirmMsg.append(getString(com.tuankiet.myapplication.R.string.message_have_you_reviewed_and_approved_the_content_and_illustration_for_p));
+            confirmMsg.append(getString(R.string.message_have_you_reviewed_and_approved_the_content_and_illustration_for_p));
             if (isMultiChannel) {
                 PostReviewPolicy.CharCountResult fbCount = PostReviewPolicy.evaluateCharCount(
-                        workingPost.getContentFacebook(), SocialPlatform.FACEBOOK);
+                        requireContext(), workingPost.getContentFacebook(), SocialPlatform.FACEBOOK);
                 PostReviewPolicy.CharCountResult thCount = PostReviewPolicy.evaluateCharCount(
-                        workingPost.getContentThreads(), SocialPlatform.THREADS);
-                confirmMsg.append("• Facebook Page: ").append(fbCount.formattedCounter).append("\n");
-                confirmMsg.append("• Threads: ").append(thCount.formattedCounter).append("\n");
+                        requireContext(), workingPost.getContentThreads(), SocialPlatform.THREADS);
+                confirmMsg.append(getString(R.string.f4_confirm_channel_line, getString(R.string.channel_facebook), fbCount.formattedCounter));
+                confirmMsg.append(getString(R.string.f4_confirm_channel_line, getString(R.string.filter_threads), thCount.formattedCounter));
             } else {
-                PostReviewPolicy.CharCountResult countInfo = PostReviewPolicy.evaluateCharCount(activeText, activePlatform);
-                confirmMsg.append(getString(com.tuankiet.myapplication.R.string.message_approved_channel)).append(activePlatform.getDisplayName()).append("\n");
-                confirmMsg.append(getString(com.tuankiet.myapplication.R.string.message_length)).append(countInfo.formattedCounter).append("\n");
+                SocialPlatform targetPlatform = thPending && !fbPending
+                        ? SocialPlatform.THREADS
+                        : (fbPending && !thPending ? SocialPlatform.FACEBOOK : activePlatform);
+                String targetText = targetPlatform == SocialPlatform.THREADS
+                        ? workingPost.getContentThreads()
+                        : workingPost.getContentFacebook();
+                if (!workingPost.isTargetFacebook() && !workingPost.isTargetThreads()) {
+                    targetPlatform = activePlatform;
+                    targetText = activeText;
+                }
+                PostReviewPolicy.CharCountResult countInfo = PostReviewPolicy.evaluateCharCount(requireContext(), targetText, targetPlatform);
+                confirmMsg.append(getString(R.string.message_approved_channel)).append(targetPlatform.getDisplayName()).append("\n");
+                confirmMsg.append(getString(R.string.message_length)).append(countInfo.formattedCounter).append("\n");
             }
-            confirmMsg.append(getString(com.tuankiet.myapplication.R.string.message_illustration))
+            confirmMsg.append(getString(R.string.message_illustration))
                     .append(workingPost.getImageUrl() != null && !workingPost.getImageUrl().isEmpty()
-                            ? getString(com.tuankiet.myapplication.R.string.message_ready_concept) + (workingPost.getImageVariantIndex() + 1) + ")"
-                            : getString(com.tuankiet.myapplication.R.string.message_no_image_attached))
+                            ? getString(R.string.message_ready_concept) + (workingPost.getImageVariantIndex() + 1) + ")"
+                            : getString(R.string.message_no_image_attached))
                     .append("\n");
 
             if (gate.hasSafetyWarning && gate.safetyWarningMessage != null) {
@@ -889,18 +1069,19 @@ public class PreviewDialogFragment extends DialogFragment {
 
             AppDialogHelper.showConfirmSheet(
                     requireContext(),
-                    getString(com.tuankiet.myapplication.R.string.message_confirm_post_approval),
+                    getString(R.string.message_confirm_post_approval),
                     confirmMsg.toString().trim(),
-                    getString(com.tuankiet.myapplication.R.string.message_confirm_approval),
-                    getString(com.tuankiet.myapplication.R.string.message_review_again),
+                    getString(R.string.message_confirm_approval),
+                    getString(R.string.message_review_again),
                     false,
                     () -> {
+                        closeHandled = true;
                         workingPost.setUserApproved(true);
                         if (actionListener != null) {
                             actionListener.onPostUpdated(workingPost);
                             actionListener.onApprovedForPublish(workingPost, activePlatform);
                         } else {
-                            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_post_approved_and_saved), Toast.LENGTH_SHORT).show();
+                            Toast.makeText(getContext(), getString(R.string.message_post_approved_and_saved), Toast.LENGTH_SHORT).show();
                         }
                         dismiss();
                     }
