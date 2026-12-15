@@ -84,4 +84,56 @@ public class OAuthManagerTokenLogicTest {
         assertFalse("Unverified network/API failure must not trigger onSuccess", successCalled.get());
         assertTrue("Default onUnverified delegates to onError so caller knows it is unverified", errorCalled.get());
     }
+
+    @Test
+    public void testExpiryTimestampAndChannelConnectionHelpers() {
+        long now = 1_700_000_000_000L;
+        assertFalse(SecurePreferenceManager.isExpiryTimestampExpired(0L, now));
+        assertFalse(SecurePreferenceManager.isExpiryTimestampExpired(now + 60_000L, now));
+        assertTrue(SecurePreferenceManager.isExpiryTimestampExpired(now, now));
+        assertTrue(SecurePreferenceManager.isExpiryTimestampExpired(1L, now));
+
+        assertFalse(SecurePreferenceManager.isChannelConnectedState(false, "valid_token", false));
+        assertFalse(SecurePreferenceManager.isChannelConnectedState(true, "", false));
+        assertFalse(SecurePreferenceManager.isChannelConnectedState(true, null, false));
+        assertFalse(SecurePreferenceManager.isChannelConnectedState(true, "valid_token", true));
+        assertTrue(SecurePreferenceManager.isChannelConnectedState(true, "valid_token", false));
+    }
+
+    @Test
+    public void testDedicatedFacebookPageTokenIsolationFromExpiredOAuth() {
+        long now = 1_700_000_000_000L;
+
+        // Same token (no dedicated page token)
+        assertFalse(SecurePreferenceManager.hasDedicatedFacebookPageToken("oauth_tok", "oauth_tok"));
+        assertFalse(SecurePreferenceManager.hasDedicatedFacebookPageToken("", ""));
+
+        // Dedicated page token differs from primary OAuth token (or primary is empty)
+        assertTrue(SecurePreferenceManager.hasDedicatedFacebookPageToken("", "page_tok"));
+        assertTrue(SecurePreferenceManager.hasDedicatedFacebookPageToken("expired_oauth_tok", "page_tok"));
+
+        // Expired OAuth + dbConnected=false must NOT invalidate dedicated Page Token
+        assertFalse(SecurePreferenceManager.isFacebookTokenExpiredState(
+                "expired_oauth_tok", "page_tok", 1L, 0L, now
+        ));
+        assertTrue(SecurePreferenceManager.isFacebookChannelConnectedState(
+                false, "expired_oauth_tok", "page_tok", 1L, 0L, now
+        ));
+
+        // Dedicated Page Token marked expired on its own expiry slot IS expired/disconnected
+        assertTrue(SecurePreferenceManager.isFacebookTokenExpiredState(
+                "expired_oauth_tok", "page_tok", 1L, 1L, now
+        ));
+        assertFalse(SecurePreferenceManager.isFacebookChannelConnectedState(
+                true, "expired_oauth_tok", "page_tok", 1L, 1L, now
+        ));
+
+        // Without dedicated Page Token, dbConnected=false or expired OAuth still disconnects channel
+        assertTrue(SecurePreferenceManager.isFacebookTokenExpiredState(
+                "expired_oauth_tok", "expired_oauth_tok", 1L, 0L, now
+        ));
+        assertFalse(SecurePreferenceManager.isFacebookChannelConnectedState(
+                false, "valid_oauth_tok", "valid_oauth_tok", now + 60_000L, 0L, now
+        ));
+    }
 }
