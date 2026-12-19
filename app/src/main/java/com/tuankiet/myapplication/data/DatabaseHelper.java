@@ -580,48 +580,46 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public List<Post> getAllPosts() {
         List<Post> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT * FROM posts ORDER BY created_at DESC", null);
-        if (cursor != null && cursor.moveToFirst()) {
-            do {
-                list.add(cursorToPost(cursor));
-            } while (cursor.moveToNext());
-            cursor.close();
+        try (Cursor cursor = db.rawQuery("SELECT * FROM posts ORDER BY created_at DESC", null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                do {
+                    list.add(cursorToPost(cursor));
+                } while (cursor.moveToNext());
+            }
         }
         return list;
     }
 
     public Post getPostById(long id) {
         SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT * FROM posts WHERE id = ?", new String[]{String.valueOf(id)});
-        Post post = null;
-        if (cursor != null && cursor.moveToFirst()) {
-            post = cursorToPost(cursor);
-            cursor.close();
+        try (Cursor cursor = db.rawQuery("SELECT * FROM posts WHERE id = ?", new String[]{String.valueOf(id)})) {
+            if (cursor != null && cursor.moveToFirst()) {
+                return cursorToPost(cursor);
+            }
         }
-        return post;
+        return null;
     }
 
     public Post getPostByIdempotencyKey(String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.trim().isEmpty()) return null;
         SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT * FROM posts WHERE idempotency_key = ?", new String[]{idempotencyKey.trim()});
-        Post post = null;
-        if (cursor != null && cursor.moveToFirst()) {
-            post = cursorToPost(cursor);
-            cursor.close();
+        try (Cursor cursor = db.rawQuery("SELECT * FROM posts WHERE idempotency_key = ?", new String[]{idempotencyKey.trim()})) {
+            if (cursor != null && cursor.moveToFirst()) {
+                return cursorToPost(cursor);
+            }
         }
-        return post;
+        return null;
     }
 
     public List<Post> getPendingPosts() {
         List<Post> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT * FROM posts WHERE status = ? ORDER BY created_at ASC", new String[]{Post.STATUS_PENDING});
-        if (cursor != null && cursor.moveToFirst()) {
-            do {
-                list.add(cursorToPost(cursor));
-            } while (cursor.moveToNext());
-            cursor.close();
+        try (Cursor cursor = db.rawQuery("SELECT * FROM posts WHERE status = ? ORDER BY created_at ASC", new String[]{Post.STATUS_PENDING})) {
+            if (cursor != null && cursor.moveToFirst()) {
+                do {
+                    list.add(cursorToPost(cursor));
+                } while (cursor.moveToNext());
+            }
         }
         return list;
     }
@@ -660,6 +658,58 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         cv.put("fb_post_id", post.getFbPostId());
         cv.put("threads_post_id", post.getThreadsPostId());
         db.update("posts", cv, "id = ?", new String[]{String.valueOf(post.getId())});
+    }
+
+    public interface PostTableGateway {
+        int deleteMetricsByPostId(long postId);
+        int deletePostById(long postId);
+    }
+
+    public static long parseValidPostId(String postId) {
+        if (postId == null || postId.trim().isEmpty()) {
+            return -1L;
+        }
+        try {
+            long parsed = Long.parseLong(postId.trim());
+            return parsed > 0 ? parsed : -1L;
+        } catch (NumberFormatException e) {
+            return -1L;
+        }
+    }
+
+    public static boolean deletePostWithGateway(String postId, PostTableGateway gateway) {
+        long parsedId = parseValidPostId(postId);
+        if (parsedId <= 0 || gateway == null) {
+            return false;
+        }
+        gateway.deleteMetricsByPostId(parsedId);
+        return gateway.deletePostById(parsedId) > 0;
+    }
+
+    public boolean deletePost(String postId) {
+        long parsedId = parseValidPostId(postId);
+        if (parsedId <= 0) {
+            return false;
+        }
+        return deletePost(parsedId);
+    }
+
+    public boolean deletePost(long postId) {
+        if (postId <= 0) {
+            return false;
+        }
+        final SQLiteDatabase db = getWritableDatabase();
+        return deletePostWithGateway(String.valueOf(postId), new PostTableGateway() {
+            @Override
+            public int deleteMetricsByPostId(long id) {
+                return db.delete("post_channel_metrics", "post_id = ?", new String[]{String.valueOf(id)});
+            }
+
+            @Override
+            public int deletePostById(long id) {
+                return db.delete("posts", "id = ?", new String[]{String.valueOf(id)});
+            }
+        });
     }
 
     // --- Comments Operations ---
@@ -729,22 +779,48 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
+    public static String selectPostContentForContext(String rawPostTitle,
+                                                     SocialPlatform platform,
+                                                     String contentFb,
+                                                     String contentThreads,
+                                                     String contentLi) {
+        boolean preferThreads = (platform == SocialPlatform.THREADS)
+                || (rawPostTitle != null && rawPostTitle.trim().regionMatches(true, 0, "[Threads]", 0, 9));
+        if (preferThreads) {
+            if (contentThreads != null && !contentThreads.trim().isEmpty()) return contentThreads;
+            if (contentFb != null && !contentFb.trim().isEmpty()) return contentFb;
+            if (contentLi != null && !contentLi.trim().isEmpty()) return contentLi;
+            return null;
+        }
+        if (contentFb != null && !contentFb.trim().isEmpty()) return contentFb;
+        if (contentThreads != null && !contentThreads.trim().isEmpty()) return contentThreads;
+        if (contentLi != null && !contentLi.trim().isEmpty()) return contentLi;
+        return null;
+    }
+
     public String findPostContentByTitle(String postTitle) {
+        return findPostContentByTitle(postTitle, null);
+    }
+
+    public String findPostContentByTitle(String postTitle, SocialPlatform preferredPlatform) {
         if (postTitle == null || postTitle.trim().isEmpty()) {
             return null;
         }
         String normalized = postTitle.trim()
-                .replaceFirst("^\\[Threads\\]\\s*", "")
-                .replaceFirst("^\\[Facebook\\]\\s*", "");
+                .replaceFirst("(?i)^\\[Threads\\]\\s*", "")
+                .replaceFirst("(?i)^\\[Facebook\\]\\s*", "");
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor cursor = db.rawQuery(
-                "SELECT content_fb, content_li FROM posts WHERE topic = ? LIMIT 1",
+                "SELECT content_fb, content_threads, content_li FROM posts WHERE topic = ? ORDER BY created_at DESC LIMIT 1",
                 new String[]{normalized})) {
             if (cursor != null && cursor.moveToFirst()) {
-                String fb = cursor.getString(0);
-                if (fb != null && !fb.trim().isEmpty()) return fb;
-                String li = cursor.getString(1);
-                if (li != null && !li.trim().isEmpty()) return li;
+                return selectPostContentForContext(
+                        postTitle,
+                        preferredPlatform,
+                        cursor.getString(0),
+                        cursor.getString(1),
+                        cursor.getString(2)
+                );
             }
         }
         return null;
@@ -839,21 +915,21 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public List<SocialAccount> getAllAccounts() {
         List<SocialAccount> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT * FROM accounts", null);
-        if (cursor != null && cursor.moveToFirst()) {
-            do {
-                SocialAccount acc = new SocialAccount();
-                acc.setId(cursor.getString(cursor.getColumnIndexOrThrow("id")));
-                acc.setPlatform(SocialPlatform.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("platform"))));
-                acc.setAccountName(cursor.getString(cursor.getColumnIndexOrThrow("account_name")));
-                acc.setHandle(cursor.getString(cursor.getColumnIndexOrThrow("handle")));
-                acc.setConnected(cursor.getInt(cursor.getColumnIndexOrThrow("is_connected")) == 1);
-                acc.setFollowerCount(cursor.getInt(cursor.getColumnIndexOrThrow("follower_count")));
-                acc.setAvatarInitial(cursor.getString(cursor.getColumnIndexOrThrow("avatar_initial")));
-                acc.setStatusMessage(cursor.getString(cursor.getColumnIndexOrThrow("status_message")));
-                list.add(acc);
-            } while (cursor.moveToNext());
-            cursor.close();
+        try (Cursor cursor = db.rawQuery("SELECT * FROM accounts", null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                do {
+                    SocialAccount acc = new SocialAccount();
+                    acc.setId(cursor.getString(cursor.getColumnIndexOrThrow("id")));
+                    acc.setPlatform(SocialPlatform.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("platform"))));
+                    acc.setAccountName(cursor.getString(cursor.getColumnIndexOrThrow("account_name")));
+                    acc.setHandle(cursor.getString(cursor.getColumnIndexOrThrow("handle")));
+                    acc.setConnected(cursor.getInt(cursor.getColumnIndexOrThrow("is_connected")) == 1);
+                    acc.setFollowerCount(cursor.getInt(cursor.getColumnIndexOrThrow("follower_count")));
+                    acc.setAvatarInitial(cursor.getString(cursor.getColumnIndexOrThrow("avatar_initial")));
+                    acc.setStatusMessage(cursor.getString(cursor.getColumnIndexOrThrow("status_message")));
+                    list.add(acc);
+                } while (cursor.moveToNext());
+            }
         }
         return list;
     }
@@ -886,28 +962,28 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         List<AgentLog> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
         ensureAgentLogModelColumn(db);
-        Cursor cursor = db.rawQuery("SELECT * FROM agent_logs ORDER BY timestamp DESC", null);
-        if (cursor != null && cursor.moveToFirst()) {
-            do {
-                AgentLog log = new AgentLog();
-                log.setId(cursor.getLong(cursor.getColumnIndexOrThrow("id")));
-                log.setTimestamp(cursor.getLong(cursor.getColumnIndexOrThrow("timestamp")));
-                log.setStepName(cursor.getString(cursor.getColumnIndexOrThrow("step_name")));
-                log.setAgentRole(cursor.getString(cursor.getColumnIndexOrThrow("agent_role")));
-                log.setPromptUsed(cursor.getString(cursor.getColumnIndexOrThrow("prompt_used")));
-                log.setOutputSnippet(cursor.getString(cursor.getColumnIndexOrThrow("output_snippet")));
-                log.setTokensUsed(cursor.getInt(cursor.getColumnIndexOrThrow("tokens_used")));
-                log.setCostEstimate(cursor.getDouble(cursor.getColumnIndexOrThrow("cost_estimate")));
-                log.setDurationMs(cursor.getLong(cursor.getColumnIndexOrThrow("duration_ms")));
-                int modelIdx = cursor.getColumnIndex("model_name");
-                if (modelIdx != -1 && !cursor.isNull(modelIdx)) {
-                    log.setModelName(cursor.getString(modelIdx));
-                } else {
-                    log.setModelName("gemini-3.1-flash-lite");
-                }
-                list.add(log);
-            } while (cursor.moveToNext());
-            cursor.close();
+        try (Cursor cursor = db.rawQuery("SELECT * FROM agent_logs ORDER BY timestamp DESC", null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                do {
+                    AgentLog log = new AgentLog();
+                    log.setId(cursor.getLong(cursor.getColumnIndexOrThrow("id")));
+                    log.setTimestamp(cursor.getLong(cursor.getColumnIndexOrThrow("timestamp")));
+                    log.setStepName(cursor.getString(cursor.getColumnIndexOrThrow("step_name")));
+                    log.setAgentRole(cursor.getString(cursor.getColumnIndexOrThrow("agent_role")));
+                    log.setPromptUsed(cursor.getString(cursor.getColumnIndexOrThrow("prompt_used")));
+                    log.setOutputSnippet(cursor.getString(cursor.getColumnIndexOrThrow("output_snippet")));
+                    log.setTokensUsed(cursor.getInt(cursor.getColumnIndexOrThrow("tokens_used")));
+                    log.setCostEstimate(cursor.getDouble(cursor.getColumnIndexOrThrow("cost_estimate")));
+                    log.setDurationMs(cursor.getLong(cursor.getColumnIndexOrThrow("duration_ms")));
+                    int modelIdx = cursor.getColumnIndex("model_name");
+                    if (modelIdx != -1 && !cursor.isNull(modelIdx)) {
+                        log.setModelName(cursor.getString(modelIdx));
+                    } else {
+                        log.setModelName("gemini-3.1-flash-lite");
+                    }
+                    list.add(log);
+                } while (cursor.moveToNext());
+            }
         }
         return list;
     }
@@ -919,13 +995,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public boolean isDatabaseEmpty() {
         SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.rawQuery("SELECT COUNT(*) FROM accounts", null);
-        boolean empty = true;
-        if (cursor != null && cursor.moveToFirst()) {
-            empty = cursor.getInt(0) == 0;
-            cursor.close();
+        try (Cursor cursor = db.rawQuery("SELECT COUNT(*) FROM accounts", null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                return cursor.getInt(0) == 0;
+            }
         }
-        return empty;
+        return true;
     }
 
     public boolean insertUsage(com.tuankiet.myapplication.model.LlmUsageEvent event) {

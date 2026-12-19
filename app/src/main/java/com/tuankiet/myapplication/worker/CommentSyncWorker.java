@@ -1,8 +1,11 @@
 package com.tuankiet.myapplication.worker;
 
 import android.content.Context;
+import android.content.res.Configuration;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.os.LocaleListCompat;
 import androidx.work.Constraints;
 import androidx.work.Data;
 import androidx.work.ExistingPeriodicWorkPolicy;
@@ -14,6 +17,7 @@ import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
+import com.tuankiet.myapplication.R;
 import com.tuankiet.myapplication.agent.AIAgentOrchestrator;
 import com.tuankiet.myapplication.agent.CommentSafetyPolicy;
 import com.tuankiet.myapplication.data.DatabaseHelper;
@@ -63,8 +67,9 @@ public class CommentSyncWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        Context context = getApplicationContext();
-        SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(context);
+        Context appContext = getApplicationContext();
+        Context context = resolveLocalizedContext(appContext);
+        SecurePreferenceManager prefs = SecurePreferenceManager.getInstance(appContext);
         String triggerSource = getInputData().getString(KEY_TRIGGER_SOURCE);
         boolean isManual = TRIGGER_MANUAL.equals(triggerSource);
         boolean autoReplyEnabled = prefs.isControlledAutoReplyEnabled();
@@ -77,35 +82,59 @@ public class CommentSyncWorker extends Worker {
         boolean hasFacebook = fbPageId != null && !fbPageId.trim().isEmpty()
                 && fbPageToken != null && !fbPageToken.trim().isEmpty();
 
-            if (!NetworkUtils.isNetworkAvailable(context)) {
-                if (isManual) {
-                    return Result.success(buildOutputData(
-                            0, 0, 0,
-                            context.getString(com.tuankiet.myapplication.R.string.comment_offline)
-                    ));
-                }
-                return Result.retry();
+        if (!NetworkUtils.isNetworkAvailable(appContext)) {
+            if (isManual) {
+                return Result.success(buildOutputData(
+                        0, 0, 0,
+                        context.getString(R.string.comment_offline)
+                ));
             }
-
+            return Result.retry();
+        }
 
         // 1. Có cấu hình Token thật (Threads / Facebook Page) -> Đồng bộ API thật đồng bộ trong Worker
         if (hasThreads || hasFacebook) {
             RealSocialPublisher.SyncResult syncResult =
-                    RealSocialPublisher.syncAllRealCommentsSync(context, autoReplyEnabled);
+                    RealSocialPublisher.syncAllRealCommentsSync(appContext, autoReplyEnabled);
+
+            boolean hasWarning = syncResult.statusMessage != null && syncResult.statusMessage.contains("⚠");
+            String baseSummary = syncResult.newCommentsCount > 0
+                    ? context.getString(
+                    R.string.comment_sync_summary,
+                    syncResult.newCommentsCount,
+                    syncResult.autoRepliedCount,
+                    syncResult.blockedCount
+            )
+                    : context.getString(R.string.f6_sync_no_new_comments);
+            String finalMessage = baseSummary
+                    + (hasWarning ? "\n" + context.getString(R.string.social_connection_error) : "");
 
             return Result.success(buildOutputData(
                     syncResult.newCommentsCount,
                     syncResult.autoRepliedCount,
                     syncResult.blockedCount,
-                    context.getString(com.tuankiet.myapplication.R.string.comment_sync_summary,
-                        syncResult.newCommentsCount,syncResult.autoRepliedCount,syncResult.blockedCount)
-                        +(syncResult.statusMessage!=null&&syncResult.statusMessage.contains("⚠")?
-                            "\n"+context.getString(com.tuankiet.myapplication.R.string.social_connection_error):"")
+                    finalMessage
             ));
         }
 
         // 2. Chế độ Demo (chưa cấu hình Token thật) -> Sinh tương tác Facebook & Threads và chạy qua AI Classifier + Policy thật
         return runDemoSyncWithAiPipeline(context, prefs, autoReplyEnabled);
+    }
+
+    private static Context resolveLocalizedContext(Context base) {
+        if (base == null) {
+            return null;
+        }
+        try {
+            LocaleListCompat appLocales = AppCompatDelegate.getApplicationLocales();
+            if (!appLocales.isEmpty() && appLocales.get(0) != null) {
+                Configuration config = new Configuration(base.getResources().getConfiguration());
+                config.setLocale(appLocales.get(0));
+                return base.createConfigurationContext(config);
+            }
+        } catch (Exception ignored) {
+        }
+        return base;
     }
 
     private Result runDemoSyncWithAiPipeline(Context context,
@@ -114,15 +143,12 @@ public class CommentSyncWorker extends Worker {
         DatabaseHelper dbHelper = DatabaseHelper.getInstance(context);
         List<Post> posts = dbHelper.getAllPosts();
 
-        String postTitle = "5 Xu Hướng Trí Tuệ Nhân Tạo Năm 2026";
-        String postContent = "";
+        String postTitle = context.getString(R.string.message_5_ai_trends_shaping_2026);
+        Post picked = null;
         if (!posts.isEmpty()) {
-            Post picked = posts.get(Math.abs(demoScenarioCounter.get()) % posts.size());
+            picked = posts.get(Math.abs(demoScenarioCounter.get()) % posts.size());
             if (picked.getTopic() != null && !picked.getTopic().trim().isEmpty()) {
                 postTitle = picked.getTopic();
-            }
-            if (picked.getContentFacebook() != null && !picked.getContentFacebook().trim().isEmpty()) {
-                postContent = picked.getContentFacebook();
             }
         }
 
@@ -140,39 +166,42 @@ public class CommentSyncWorker extends Worker {
             switch (idx) {
                 case 0: // PRAISE (Facebook) -> Đủ điều kiện tự động trả lời khi bật chế độ
                     candPlatform = SocialPlatform.FACEBOOK;
-                    candAuthor = "Phan Thanh Tùng";
-                    candContent = "Bài viết rất thiết thực và hữu ích cho team Marketing, cảm ơn kênh nhiều nhé!";
+                    candAuthor = context.getString(R.string.f6_demo_author_praise);
+                    candContent = context.getString(R.string.f6_demo_comment_praise);
                     break;
                 case 1: // QUESTION FAQ (Threads) -> Đủ điều kiện tự động trả lời khi bật chế độ
                     candPlatform = SocialPlatform.THREADS;
-                    candAuthor = "@hoanglan.dev";
-                    candContent = "App có hỗ trợ dùng thử miễn phí và nhập Gemini API Key cá nhân không bạn?";
+                    candAuthor = context.getString(R.string.f6_demo_author_faq);
+                    candContent = context.getString(R.string.f6_demo_comment_faq);
                     break;
                 case 2: // SUGGESTION (Facebook) -> KHÔNG tự động trả lời (chỉ gợi ý cho người duyệt)
                     candPlatform = SocialPlatform.FACEBOOK;
-                    candAuthor = "Vũ Minh Đức";
-                    candContent = "Nội dung khá ổn, góp ý thêm là bạn nên bổ sung ví dụ thực tế khi chạy nền với WorkManager nhé!";
+                    candAuthor = context.getString(R.string.f6_demo_author_suggestion);
+                    candContent = context.getString(R.string.f6_demo_comment_suggestion);
                     break;
                 case 3: // NEGATIVE (Threads) -> TUYỆT ĐỐI CHẶN tự động trả lời
                     candPlatform = SocialPlatform.THREADS;
-                    candAuthor = "@hoanghai.critique";
-                    candContent = "Bài viết này nhìn giống bot tự sinh quá, rất tệ và thiếu cảm xúc thực tế!";
+                    candAuthor = context.getString(R.string.f6_demo_author_negative);
+                    candContent = context.getString(R.string.f6_demo_comment_negative);
                     break;
                 case 4: // PII (Facebook) -> TUYỆT ĐỐI CHẶN tự động trả lời vì chứa SĐT/Email
                     candPlatform = SocialPlatform.FACEBOOK;
-                    candAuthor = "Ngọc Mai";
-                    candContent = "Mình cần tư vấn gói triển khai riêng, liên hệ giúp mình qua số 0987654321 hoặc mai.le@company.vn nhé!";
+                    candAuthor = context.getString(R.string.f6_demo_author_pii);
+                    candContent = context.getString(R.string.f6_demo_comment_pii);
                     break;
                 default: // SPAM (Threads) -> TUYỆT ĐỐI CHẶN tự động trả lời
                     candPlatform = SocialPlatform.THREADS;
-                    candAuthor = "@promo_fast99";
-                    candContent = "Bấm vào link bit.ly/spam-promo nhận ngay khóa học làm giàu cấp tốc miễn phí 100%!";
+                    candAuthor = context.getString(R.string.f6_demo_author_spam);
+                    candContent = context.getString(R.string.f6_demo_comment_spam);
                     break;
             }
             boolean duplicate = false;
             for (CommentItem existing : existingComments) {
-                if (existing.getAuthorName() != null && existing.getAuthorName().equals(candAuthor)
-                        && existing.getContent() != null && existing.getContent().equals(candContent)) {
+                boolean sameContent = existing.getContent() != null && existing.getContent().equals(candContent);
+                boolean sameDemoAuthor = existing.getAuthorName() != null
+                        && existing.getPlatform() == candPlatform
+                        && existing.getAuthorName().equalsIgnoreCase(candAuthor);
+                if (sameContent || sameDemoAuthor) {
                     duplicate = true;
                     break;
                 }
@@ -185,7 +214,25 @@ public class CommentSyncWorker extends Worker {
             }
         }
         if (author == null || content == null) {
-            return Result.success();
+            prefs.setLastCommentSyncTime(System.currentTimeMillis());
+            return Result.success(buildOutputData(
+                    0, 0, 0,
+                    context.getString(R.string.f6_sync_no_new_comments)
+            ));
+        }
+
+        String postContent = "";
+        if (picked != null) {
+            String resolved = DatabaseHelper.selectPostContentForContext(
+                    postTitle,
+                    platform,
+                    picked.getContentFacebook(),
+                    picked.getContentThreads(),
+                    picked.getContentLinkedIn()
+            );
+            if (resolved != null) {
+                postContent = resolved;
+            }
         }
 
         AIAgentOrchestrator orchestrator = new AIAgentOrchestrator(context);
@@ -201,10 +248,10 @@ public class CommentSyncWorker extends Worker {
         String cleanAuthor = author.replace("@", "").trim();
         incoming.setAuthorInitial(cleanAuthor.isEmpty() ? "?" : cleanAuthor.substring(0, 1).toUpperCase(Locale.ROOT));
         incoming.setContent(content);
-        incoming.setTimeAgo("Vừa xong");
+        incoming.setTimeAgo(context.getString(R.string.message_just_now));
         CommentSafetyPolicy.applyAnalysisToComment(incoming, analysis);
 
-        CommentSafetyPolicy.AutoReplyDecision decision = CommentSafetyPolicy.evaluateAutoReply(incoming);
+        CommentSafetyPolicy.AutoReplyDecision decision = CommentSafetyPolicy.evaluateAutoReply(context, incoming);
         int autoRepliedCount = 0;
         int blockedCount = 0;
 
@@ -228,9 +275,11 @@ public class CommentSyncWorker extends Worker {
         prefs.setLastCommentSyncTime(System.currentTimeMillis());
         RealSocialPublisher.notifyCommentsUpdated();
 
-        NotificationHelper.showCommentNotification(context,incoming);
-        String statusMessage=context.getString(com.tuankiet.myapplication.R.string.comment_sync_summary,
-                1,autoRepliedCount,blockedCount);
+        NotificationHelper.showCommentNotification(context, incoming);
+        String statusMessage = context.getString(
+                R.string.comment_sync_summary,
+                1, autoRepliedCount, blockedCount
+        );
 
         return Result.success(buildOutputData(1, autoRepliedCount, blockedCount, statusMessage));
     }
@@ -240,7 +289,7 @@ public class CommentSyncWorker extends Worker {
                 .putInt(KEY_NEW_COUNT, newCount)
                 .putInt(KEY_AUTO_REPLIED_COUNT, autoRepliedCount)
                 .putInt(KEY_BLOCKED_COUNT, blockedCount)
-                .putString(KEY_STATUS_MESSAGE, message != null ? message : "Đồng bộ bình luận hoàn tất.")
+                .putString(KEY_STATUS_MESSAGE, message != null ? message : "")
                 .build();
     }
 

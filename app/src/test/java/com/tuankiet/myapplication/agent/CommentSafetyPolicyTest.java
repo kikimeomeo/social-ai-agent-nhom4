@@ -225,4 +225,74 @@ public class CommentSafetyPolicyTest {
         assertFalse(decision.allowed);
         assertEquals(CommentSafetyPolicy.CODE_BLOCKED_LOW_CONFIDENCE, decision.reasonCode);
     }
+
+    @Test
+    public void englishNegativeAndSarcasticComments_containingThanksAreStrictlyBlocked() {
+        String[] hostileEnglishSamples = {
+                "Worst app ever, thanks for nothing",
+                "Terrible update, completely broken and useless. Thank you for nothing!",
+                "What a waste of time, I want a refund — so disappointed.",
+                "Awful quality, I hate how buggy this app is. Thanks for wasting my afternoon!"
+        };
+
+        for (String sample : hostileEnglishSamples) {
+            CommentSafetyPolicy.CommentAnalysis analysis = CommentSafetyPolicy.analyzeCommentLocally(
+                    SocialPlatform.THREADS,
+                    "AI Content Studio 2026",
+                    "Post content",
+                    "@angry_user",
+                    sample
+            );
+            assertEquals("Expected NEGATIVE for: " + sample, CommentItem.CATEGORY_NEGATIVE, analysis.category);
+            assertTrue("Expected negativeFlagged for: " + sample, analysis.negativeFlagged);
+
+            CommentItem item = new CommentItem();
+            item.setContent(sample);
+            CommentSafetyPolicy.applyAnalysisToComment(item, analysis);
+            CommentSafetyPolicy.AutoReplyDecision decision = CommentSafetyPolicy.evaluateAutoReply(item);
+            assertFalse("Auto-reply must be strictly blocked for: " + sample, decision.allowed);
+            assertEquals(CommentSafetyPolicy.CODE_BLOCKED_NEGATIVE, decision.reasonCode);
+        }
+
+        // Defense-in-depth: even if an LLM misclassified "Worst app ever, thanks for nothing" as PRAISE
+        String misclassifiedJson = "{\n" +
+                "  \"category\": \"PRAISE\",\n" +
+                "  \"is_faq\": false,\n" +
+                "  \"has_personal_info\": false,\n" +
+                "  \"confidence\": 0.94,\n" +
+                "  \"suggested_reply\": \"Thank you for your support!\"\n" +
+                "}";
+        CommentSafetyPolicy.CommentAnalysis guarded = CommentSafetyPolicy.parseLlmAnalysisJson(
+                misclassifiedJson,
+                SocialPlatform.FACEBOOK,
+                "AI Content Studio 2026",
+                "Post content",
+                "John",
+                "Worst app ever, thanks for nothing"
+        );
+        assertEquals(CommentItem.CATEGORY_NEGATIVE, guarded.category);
+
+        // Even a pre-existing CommentItem stored with CATEGORY_PRAISE must be blocked by evaluateAutoReply
+        CommentItem legacyMisclassified = new CommentItem();
+        legacyMisclassified.setCategory(CommentItem.CATEGORY_PRAISE);
+        legacyMisclassified.setAiConfidence(0.95);
+        legacyMisclassified.setContent("Worst app ever, thanks for nothing");
+        CommentSafetyPolicy.AutoReplyDecision legacyDecision = CommentSafetyPolicy.evaluateAutoReply(legacyMisclassified);
+        assertFalse(legacyDecision.allowed);
+        assertEquals(CommentSafetyPolicy.CODE_BLOCKED_NEGATIVE, legacyDecision.reasonCode);
+
+        // Genuine English praise with "thank you" must still be classified as PRAISE and allowed
+        CommentSafetyPolicy.CommentAnalysis genuinePraise = CommentSafetyPolicy.analyzeCommentLocally(
+                SocialPlatform.FACEBOOK,
+                "AI Content Studio 2026",
+                "Post content",
+                "Sarah",
+                "Great post, very helpful breakdown — thank you!"
+        );
+        assertEquals(CommentItem.CATEGORY_PRAISE, genuinePraise.category);
+        CommentItem praiseItem = new CommentItem();
+        praiseItem.setContent("Great post, very helpful breakdown — thank you!");
+        CommentSafetyPolicy.applyAnalysisToComment(praiseItem, genuinePraise);
+        assertTrue(CommentSafetyPolicy.evaluateAutoReply(praiseItem).allowed);
+    }
 }

@@ -108,16 +108,35 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
         }
     }
 
-    private static String localizeTimeAgo(android.content.Context ctx, String raw) {
+    public static String localizeTimeAgo(android.content.Context ctx, String raw) {
+        if (ctx == null) {
+            return raw != null ? raw : "";
+        }
         if (raw == null || raw.trim().isEmpty()) {
             return ctx.getString(R.string.message_just_now);
         }
         String trimmed = raw.trim();
-        if ("Vừa xong".equalsIgnoreCase(trimmed) || "Vừa đồng bộ".equalsIgnoreCase(trimmed)) {
+        int idIdx = trimmed.indexOf("• ID:");
+        if (idIdx < 0) {
+            idIdx = trimmed.indexOf("ID:");
+        }
+        if (idIdx > 0) {
+            trimmed = trimmed.substring(0, idIdx).trim();
+            if (trimmed.endsWith("•")) {
+                trimmed = trimmed.substring(0, trimmed.length() - 1).trim();
+            }
+        }
+        if ("Vừa xong".equalsIgnoreCase(trimmed)
+                || "Vừa đồng bộ".equalsIgnoreCase(trimmed)
+                || "Just now".equalsIgnoreCase(trimmed)
+                || "Just synced".equalsIgnoreCase(trimmed)) {
             return ctx.getString(R.string.message_just_now);
         }
         String lang = ctx.getResources().getConfiguration().getLocales().get(0).getLanguage();
         if (!"vi".equalsIgnoreCase(lang)) {
+            if ("Hôm qua".equalsIgnoreCase(trimmed)) {
+                return ctx.getString(R.string.f6_time_yesterday);
+            }
             if (trimmed.endsWith(" phút trước")) {
                 return trimmed.replace(" phút trước", "m ago");
             }

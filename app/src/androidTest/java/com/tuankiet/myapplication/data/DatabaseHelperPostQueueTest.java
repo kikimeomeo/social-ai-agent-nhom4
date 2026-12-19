@@ -95,4 +95,26 @@ public class DatabaseHelperPostQueueTest {
         assertTrue(updated.isPublishedThreads());
         assertEquals(2, updated.getRetryCount());
     }
+
+    @Test
+    public void testDeletePostAndFindThreadsContentByTitle() {
+        String topic = "Threads Context & Delete Draft " + UUID.randomUUID();
+        Post draft = new Post();
+        draft.setTopic(topic);
+        draft.setStatus(Post.STATUS_DRAFT);
+        draft.setTargetFacebook(false);
+        draft.setTargetThreads(true);
+        draft.setContentFacebook("");
+        draft.setContentThreads("Nội dung bài đăng chỉ dành riêng cho Threads <= 500 ký tự.");
+
+        long postId = dbHelper.insertPost(draft);
+        assertTrue(postId > 0);
+
+        String resolvedThreadsContent = dbHelper.findPostContentByTitle(topic);
+        assertEquals("Nội dung bài đăng chỉ dành riêng cho Threads <= 500 ký tự.", resolvedThreadsContent);
+
+        assertTrue(dbHelper.deletePost(String.valueOf(postId)));
+        org.junit.Assert.assertNull(dbHelper.getPostById(postId));
+        org.junit.Assert.assertFalse(dbHelper.deletePost(String.valueOf(postId)));
+    }
 }
