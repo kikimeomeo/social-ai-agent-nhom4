@@ -11,6 +11,24 @@ import org.junit.*;
 import static org.junit.Assert.*;
 
 public class F789StorageTest {
+    @Test public void recentUsageIncludesEstimatedCostWithoutOverwritingReportedZero() {
+        LlmUsageEvent request = event(System.currentTimeMillis());
+        request.reportedCost = null;
+        assertTrue(helper.insertUsage(request));
+        ContentValues update = new ContentValues();
+        update.put("estimated_cost", "0.0000123");
+        helper.getWritableDatabase().update("llm_usage", update, "request_id=?", new String[]{request.id});
+        LlmUsageEvent recent = helper.getRecentUsage(1).get(0);
+        assertNull(recent.reportedCost);
+        assertEquals(new BigDecimal("0.0000123"), recent.estimatedCost);
+        update.put("reported_cost", "0");
+        helper.getWritableDatabase().update("llm_usage", update, "request_id=?", new String[]{request.id});
+        recent = helper.getRecentUsage(1).get(0);
+        assertEquals(BigDecimal.ZERO, recent.reportedCost);
+        assertEquals(new BigDecimal("0.0000123"), recent.estimatedCost);
+        assertEquals(BigDecimal.ZERO, helper.getUsageSummary(0, System.currentTimeMillis() + 1000).estimatedCost);
+    }
+
     private Context app,isolated;
     private DatabaseHelper helper;
     private String name;

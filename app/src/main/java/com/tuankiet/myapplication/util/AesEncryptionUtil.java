@@ -25,7 +25,7 @@ public class AesEncryptionUtil {
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
     private static final int GCM_TAG_LENGTH = 128; // 128 bit GCM Tag
 
-    private static SecretKey getOrCreateSecretKey() {
+    private static synchronized SecretKey getOrCreateSecretKey() {
         try {
             KeyStore keyStore = KeyStore.getInstance(ANDROID_KEYSTORE);
             keyStore.load(null);
@@ -122,7 +122,7 @@ public class AesEncryptionUtil {
 
             SecretKey secretKey = getOrCreateSecretKey();
             if (secretKey == null) {
-                return encryptedBase64;
+                return "";
             }
 
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
@@ -132,9 +132,12 @@ public class AesEncryptionUtil {
             byte[] plainTextBytes = cipher.doFinal(cipherText);
             return new String(plainTextBytes, StandardCharsets.UTF_8);
 
+        } catch (IllegalStateException e) {
+            Log.w(TAG, "Android KeyStore unavailable");
+            return "";
         } catch (Exception e) {
-            Log.w(TAG, "Không thể giải mã AES (có thể là chuỗi văn bản cũ hoặc chưa mã hóa): " + e.getMessage());
-            return encryptedBase64;
+            Log.w(TAG, "Unable to decrypt saved secret");
+            return "";
         }
     }
 }

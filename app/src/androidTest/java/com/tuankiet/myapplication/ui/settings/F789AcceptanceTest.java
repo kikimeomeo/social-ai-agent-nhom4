@@ -102,6 +102,15 @@ public class F789AcceptanceTest {
                 laterUsage.timestamp=System.currentTimeMillis();laterUsage.inputTokens=8L;laterUsage.outputTokens=3L;laterUsage.totalTokens=11L;
                 helper.insertUsage(laterUsage);
                 activity.findViewById(R.id.btnToggleAdvanced).performClick();
+            });
+            java.util.concurrent.atomic.AtomicBoolean usageReady = new java.util.concurrent.atomic.AtomicBoolean();
+            for (int attempt = 0; attempt < 100 && !usageReady.get(); attempt++) {
+                scenario.onActivity(activity -> usageReady.set(((android.widget.TextView)
+                        activity.findViewById(R.id.tvRecentUsage)).getText().toString().contains("11 tokens")));
+                if (!usageReady.get()) Thread.sleep(100);
+            }
+            assertTrue("Background usage refresh completed", usageReady.get());
+            scenario.onActivity(activity -> {
                 String today=((android.widget.TextView)activity.findViewById(R.id.tvTodayTokens)).getText().toString();
                 assertTrue(today,today.contains("API recorded:"));assertTrue(today,today.contains("requests"));
                 String recent=((android.widget.TextView)activity.findViewById(R.id.tvRecentUsage)).getText().toString();
