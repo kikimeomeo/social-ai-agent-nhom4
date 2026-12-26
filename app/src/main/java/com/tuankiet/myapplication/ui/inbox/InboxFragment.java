@@ -313,18 +313,22 @@ public class InboxFragment extends Fragment {
         binding.tvSelectedPostFilter.setText(isSpecificPost ? selectedPost : getString(com.tuankiet.myapplication.R.string.filter_post_all));
         binding.tvClearPostFilter.setVisibility(isSpecificPost ? View.VISIBLE : View.GONE);
 
-        // Summary + Reset link + Empty State
+        // Summary + Reset link + Empty State (avoid redundant count line when viewing unfiltered list)
         int shown = adapter.getFilteredCount();
         int riskCount = adapter.getRiskAlertCountInDisplayed();
-        String summaryText = getString(com.tuankiet.myapplication.R.string.message_showing) + shown + getString(com.tuankiet.myapplication.R.string.message_comments);
-        if (riskCount > 0) {
-            summaryText += " • " + riskCount + getString(com.tuankiet.myapplication.R.string.message_safety_alerts);
-        }
-        binding.tvFilterSummary.setText(summaryText);
-
         boolean hasActiveFilter = !InboxFilterHelper.CHANNEL_ALL.equals(selectedChannel)
                 || isSpecificPost
                 || !InboxFilterHelper.STATUS_ALL.equals(selectedStatus);
+        if (hasActiveFilter) {
+            String summaryText = getString(com.tuankiet.myapplication.R.string.message_showing) + shown + getString(com.tuankiet.myapplication.R.string.message_comments);
+            if (riskCount > 0) {
+                summaryText += " • " + riskCount + getString(com.tuankiet.myapplication.R.string.message_safety_alerts);
+            }
+            binding.tvFilterSummary.setVisibility(View.VISIBLE);
+            binding.tvFilterSummary.setText(summaryText);
+        } else {
+            binding.tvFilterSummary.setVisibility(View.GONE);
+        }
         binding.tvResetFilters.setVisibility(hasActiveFilter ? View.VISIBLE : View.GONE);
 
         binding.rvComments.setVisibility(shown > 0 ? View.VISIBLE : View.GONE);
@@ -451,6 +455,7 @@ public class InboxFragment extends Fragment {
         isBotRunning = true;
         binding.btnRunControlledAutoReply.setEnabled(false);
         binding.btnRunControlledAutoReply.setAlpha(0.6f);
+        binding.btnRunControlledAutoReply.setText(getString(com.tuankiet.myapplication.R.string.ui_run_controlled_auto_reply) + "…");
 
         final String threadsToken = prefManager.getThreadsToken();
         final String fbPageToken = prefManager.getFacebookPageToken();

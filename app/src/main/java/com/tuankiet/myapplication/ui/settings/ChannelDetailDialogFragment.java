@@ -8,8 +8,10 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.fragment.app.DialogFragment;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.tuankiet.myapplication.R;
 import com.tuankiet.myapplication.data.DatabaseHelper;
 import com.tuankiet.myapplication.data.OAuthManager;
@@ -21,7 +23,7 @@ import com.tuankiet.myapplication.util.AppDialogHelper;
 
 import java.util.List;
 
-public class ChannelDetailDialogFragment extends DialogFragment {
+public class ChannelDetailDialogFragment extends BottomSheetDialogFragment {
 
     private static final String ARG_PLATFORM = "platform_arg";
     private DialogChannelDetailBinding binding;
@@ -43,7 +45,6 @@ public class ChannelDetailDialogFragment extends DialogFragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setStyle(STYLE_NORMAL, com.google.android.material.R.style.Theme_Material3_DayNight_Dialog_Alert);
         if (getArguments() != null) {
             String platStr = getArguments().getString(ARG_PLATFORM, SocialPlatform.FACEBOOK.name());
             try {
@@ -52,6 +53,22 @@ public class ChannelDetailDialogFragment extends DialogFragment {
                 platform = SocialPlatform.FACEBOOK;
             }
         }
+    }
+
+    @NonNull
+    @Override
+    public android.app.Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        BottomSheetDialog dialog = (BottomSheetDialog) super.onCreateDialog(savedInstanceState);
+        dialog.setOnShowListener(d -> {
+            View sheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (sheet != null) {
+                sheet.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(sheet);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                behavior.setSkipCollapsed(true);
+            }
+        });
+        return dialog;
     }
 
     @Nullable

@@ -40,7 +40,8 @@
                     android:layout_width="98dp"
                     android:layout_height="2.5dp"
                     android:layout_marginTop="3dp"
-                    android:background="@drawable/bg_soft_underline" />
+                    android:background="@drawable/bg_soft_underline"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
@@ -76,8 +77,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="2dp">
+            app:cardCornerRadius="14dp"
+            app:cardElevation="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -639,19 +640,18 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnStartGenerate"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="44dp"
                     android:layout_marginTop="14dp"
                     android:layout_marginBottom="16dp"
-                    android:background="@drawable/bg_pill_gradient"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minHeight="0dp"
                     android:text="@string/ui_start_generating_post"
                     android:textColor="@color/white"
-                    android:textSize="12sp"
+                    android:textSize="13sp"
                     android:textStyle="bold"
-                    app:backgroundTint="@null"
-                    app:cornerRadius="20dp" />
+                    app:backgroundTint="@color/primary"
+                    app:cornerRadius="14dp" />
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
@@ -837,8 +837,8 @@
                 style="@style/SocialCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="1.5dp">
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp">
 
                 <com.google.android.material.tabs.TabLayout
                     android:id="@+id/tabPlatformReview"
@@ -1251,7 +1251,7 @@
                                         android:textColor="@color/white"
                                         android:textSize="11sp"
                                         android:textStyle="bold"
-                                        app:backgroundTint="#CC0284C7"
+                                        app:backgroundTint="#CC9E4728"
                                         app:cornerRadius="16dp"
                                         app:strokeWidth="0dp" />
                                 </FrameLayout>
