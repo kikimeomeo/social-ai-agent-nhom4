@@ -20,6 +20,7 @@ import com.tuankiet.myapplication.model.ApiProvider;
 import com.tuankiet.myapplication.model.Post;
 import com.tuankiet.myapplication.model.SocialPlatform;
 import com.tuankiet.myapplication.util.FallbackImageTemplateGenerator;
+import com.tuankiet.myapplication.util.LlmBudgetManager;
 import com.tuankiet.myapplication.util.PostIllustrationGenerator;
 import com.tuankiet.myapplication.util.VisualImageService;
 
@@ -252,6 +253,101 @@ public class AIAgentOrchestrator {
             "gemini-2.5-flash-image",
             "gemini-2.0-flash-exp-image-generation"
     };
+
+    private static final long BUDGET_WARNING_THROTTLE_MS = 60_000L;
+    private static volatile long lastBudgetWarningToastAtMs = 0L;
+
+    public static final class HttpStatusIOException extends IOException {
+        public final int statusCode;
+
+        public HttpStatusIOException(int statusCode, String message) {
+            super(message);
+            this.statusCode = statusCode;
+        }
+    }
+
+    public static int extractHttpStatusCode(Throwable error) {
+        Throwable cur = error;
+        int depth = 0;
+        while (cur != null && depth++ < 8) {
+            if (cur instanceof HttpStatusIOException) {
+                return ((HttpStatusIOException) cur).statusCode;
+            }
+            cur = cur.getCause();
+        }
+        String msg = error != null ? error.getMessage() : null;
+        if (msg != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("HTTP\\s+(429|5\\d\\d)\\b").matcher(msg);
+            if (m.find()) {
+                try {
+                    return Integer.parseInt(m.group(1));
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        return -1;
+    }
+
+    public static String resolveFailoverModel(LLMConfig backupConfig, LLMConfig primaryConfig, String preferredModel) {
+        if (backupConfig == null) return "";
+        if (primaryConfig != null && preferredModel != null && !preferredModel.trim().isEmpty()) {
+            String pref = preferredModel.trim();
+            if (pref.equals(primaryConfig.getCommentClassificationModel())
+                    && backupConfig.getCommentClassificationModel() != null
+                    && !backupConfig.getCommentClassificationModel().trim().isEmpty()) {
+                return backupConfig.getCommentClassificationModel().trim();
+            }
+            if (pref.equals(primaryConfig.getImagePromptModel())
+                    && backupConfig.getImagePromptModel() != null
+                    && !backupConfig.getImagePromptModel().trim().isEmpty()) {
+                return backupConfig.getImagePromptModel().trim();
+            }
+        }
+        if (backupConfig.getPostGenerationModel() != null && !backupConfig.getPostGenerationModel().trim().isEmpty()) {
+            return backupConfig.getPostGenerationModel().trim();
+        }
+        java.util.List<String> defaults = ApiProvider.defaults(backupConfig.getProvider());
+        return defaults.isEmpty() ? "" : defaults.get(0);
+    }
+
+    public static LlmBudgetManager.Level evaluateBudgetGate(LlmBudgetManager.Status status) {
+        return status != null ? status.level : LlmBudgetManager.Level.ALLOWED;
+    }
+
+    private void enforceBudgetBeforeLlmCall(LLMConfig config) throws IOException {
+        if (config == null || config.isDemoMode() || context == null) {
+            return;
+        }
+        LlmBudgetManager.Status status = LlmBudgetManager.current(context);
+        LlmBudgetManager.Level level = evaluateBudgetGate(status);
+        if (level == LlmBudgetManager.Level.BLOCKED) {
+            throw new LlmBudgetManager.ExceededException();
+        }
+        if (level == LlmBudgetManager.Level.WARNING) {
+            long now = System.currentTimeMillis();
+            if (now - lastBudgetWarningToastAtMs >= BUDGET_WARNING_THROTTLE_MS) {
+                lastBudgetWarningToastAtMs = now;
+                Context locCtx = resolveLocalizedContext(context);
+                String warnMsg = locCtx != null
+                        ? locCtx.getString(com.tuankiet.myapplication.R.string.f78_budget_warning)
+                        : "AI usage reached 80% of your budget limit.";
+                dispatchMain(() -> Toast.makeText(context, warnMsg, Toast.LENGTH_LONG).show());
+            }
+        }
+    }
+
+    private String budgetBlockedDisplayMessage() {
+        Context locCtx = resolveLocalizedContext(context);
+        return locCtx != null
+                ? locCtx.getString(com.tuankiet.myapplication.R.string.f78_budget_blocked)
+                : "Daily token or monthly cost limit reached. Increase the limit in Settings or switch to Demo mode.";
+    }
+
+    private java.util.List<LLMConfig> loadVerifiedFailoverCandidates() {
+        if (context == null) return java.util.Collections.emptyList();
+        return com.tuankiet.myapplication.util.LlmFailoverHelper.verifiedCandidates(
+                SecurePreferenceManager.getInstance(context)
+        );
+    }
 
     public static final String SYSTEM_PROMPT_VISUAL_AGENT =
             "You are a Creative Visual Director AI for social media illustrations (Facebook Page 16:9 and Meta Threads 1:1). " +
@@ -671,6 +767,17 @@ public class AIAgentOrchestrator {
                         ? overrideConfig
                         : (prefManager != null ? prefManager.getConfig() : new LLMConfig());
                 boolean useRealApi = !config.isDemoMode() && config.getApiKey() != null && !config.getApiKey().trim().isEmpty();
+                if (useRealApi && customChannelRunner == null) {
+                    try {
+                        enforceBudgetBeforeLlmCall(config);
+                    } catch (LlmBudgetManager.ExceededException budgetEx) {
+                        String msg = budgetBlockedDisplayMessage();
+                        dispatchMain(() -> {
+                            if (!isRunAborted(runId)) callback.onError(msg);
+                        });
+                        return;
+                    }
+                }
                 String configuredModel = useRealApi && config.getPostGenerationModel() != null && !config.getPostGenerationModel().trim().isEmpty()
                         ? config.getPostGenerationModel()
                         : "demo-mock-engine";
@@ -1108,6 +1215,17 @@ public class AIAgentOrchestrator {
                         ? overrideConfig
                         : (prefManager != null ? prefManager.getConfig() : new LLMConfig());
                 boolean useRealApi = !config.isDemoMode() && config.getApiKey() != null && !config.getApiKey().trim().isEmpty();
+                if (useRealApi && customChannelRunner == null) {
+                    try {
+                        enforceBudgetBeforeLlmCall(config);
+                    } catch (LlmBudgetManager.ExceededException budgetEx) {
+                        String msg = budgetBlockedDisplayMessage();
+                        dispatchMain(() -> {
+                            if (!isRunAborted(runId)) callback.onError(msg);
+                        });
+                        return;
+                    }
+                }
                 String configuredModel = useRealApi && config.getPostGenerationModel() != null && !config.getPostGenerationModel().trim().isEmpty()
                         ? config.getPostGenerationModel()
                         : "demo-mock-engine";
@@ -1231,7 +1349,13 @@ public class AIAgentOrchestrator {
                             safeFull, safeSelection, instructionType, targetPlatform, language
                     );
 
-                    LlmResponse response = callLlmApiWithMeta(config, userPrompt, systemPrompt);
+                    LlmResponse response;
+                    try {
+                        response = callLlmApiWithMeta(config, userPrompt, systemPrompt);
+                    } catch (LlmBudgetManager.ExceededException budgetEx) {
+                        dispatchMainForTask(taskCancelEpoch, () -> callback.onError(budgetBlockedDisplayMessage()));
+                        return;
+                    }
                     if (isTaskAborted(taskCancelEpoch) || Thread.currentThread().isInterrupted()) return;
                     String rewritten = PostReviewPolicy.sanitizeLlmRewriteOutput(
                             response.text, targetPlatform, instructionType
@@ -1342,7 +1466,13 @@ public class AIAgentOrchestrator {
                             topic, safeFull, targetPlatform, language
                     );
 
-                    LlmResponse response = callLlmApiWithMeta(config, userPrompt, systemPrompt);
+                    LlmResponse response;
+                    try {
+                        response = callLlmApiWithMeta(config, userPrompt, systemPrompt);
+                    } catch (LlmBudgetManager.ExceededException budgetEx) {
+                        dispatchMainForTask(taskCancelEpoch, () -> callback.onError(budgetBlockedDisplayMessage()));
+                        return;
+                    }
                     if (isTaskAborted(taskCancelEpoch) || Thread.currentThread().isInterrupted()) return;
                     java.util.List<PostReviewPolicy.HookOption> parsedOptions =
                             PostReviewPolicy.parseHookOptionsOutput(response.text, topic, safeFull, targetPlatform, language);
@@ -1911,6 +2041,47 @@ public class AIAgentOrchestrator {
     }
 
     private LlmResponse callLlmApiWithMeta(LLMConfig config, String prompt, String systemPrompt, String preferredModel) throws IOException {
+        enforceBudgetBeforeLlmCall(config);
+        java.util.Set<String> attempted = new java.util.HashSet<>();
+        LLMConfig activeConfig = config;
+        String activeModel = preferredModel;
+        attempted.add(activeConfig.getProvider());
+
+        while (true) {
+            try {
+                return executeSingleProviderWithMeta(activeConfig, prompt, systemPrompt, activeModel);
+            } catch (LlmBudgetManager.ExceededException budgetEx) {
+                throw budgetEx;
+            } catch (IOException ex) {
+                int statusCode = extractHttpStatusCode(ex);
+                LLMConfig backup = com.tuankiet.myapplication.util.LlmFailoverHelper.select(
+                        statusCode,
+                        activeConfig.getProvider(),
+                        loadVerifiedFailoverCandidates(),
+                        attempted
+                );
+                if (backup == null) {
+                    throw ex;
+                }
+                String backupModel = resolveFailoverModel(backup, config, preferredModel);
+                logStepWithDuration(
+                        "LLM Failover",
+                        "Failover Router",
+                        "Primary " + activeConfig.getProvider() + " failed (HTTP " + statusCode + ")",
+                        "Switched to backup provider: " + backup.getProvider() + " (" + backupModel + ")",
+                        0,
+                        0.0,
+                        0L,
+                        backupModel
+                );
+                attempted.add(backup.getProvider());
+                activeConfig = backup;
+                activeModel = backupModel;
+            }
+        }
+    }
+
+    private LlmResponse executeSingleProviderWithMeta(LLMConfig config, String prompt, String systemPrompt, String preferredModel) throws IOException {
         if (config.isFreeOnly() && !ApiProvider.allowed(config.getProvider(), preferredModel))
             throw new IOException("Select a supported free model in Settings");
         String cleanApiKey = config.getApiKey() != null ? config.getApiKey().trim().replace("\"", "").replace("'", "") : "";
@@ -1966,7 +2137,7 @@ public class AIAgentOrchestrator {
                         }
                         lastEx = new IOException("Model " + model + " returned empty response.");
                     } else {
-                        lastEx = new IOException("Gemini (" + model + "): " + extractApiErrorDetail(resp));
+                        lastEx = new HttpStatusIOException(resp.code(), "Gemini (" + model + "): " + extractApiErrorDetail(resp));
                         if (!modelFallbackAllowed(resp.code())) throw new NonRetryableModelException(lastEx);
                     }
                 } catch (NonRetryableModelException e) {
@@ -2019,7 +2190,7 @@ public class AIAgentOrchestrator {
                     }
                     return new LlmResponse(text, inTok, outTok, tokens, modelToUse);
                 } else {
-                    throw new IOException(config.getProvider() + " API error: " + extractApiErrorDetail(resp));
+                    throw new HttpStatusIOException(resp.code(), config.getProvider() + " API error: " + extractApiErrorDetail(resp));
                 }
             }
         }
@@ -2031,6 +2202,55 @@ public class AIAgentOrchestrator {
                                             String preferredModel,
                                             StreamSink sink,
                                             long runId) throws IOException {
+        enforceBudgetBeforeLlmCall(config);
+        java.util.Set<String> attempted = new java.util.HashSet<>();
+        LLMConfig activeConfig = config;
+        String activeModel = preferredModel;
+        attempted.add(activeConfig.getProvider());
+
+        while (true) {
+            try {
+                return executeSingleProviderStreaming(activeConfig, prompt, systemPrompt, activeModel, sink, runId);
+            } catch (LlmBudgetManager.ExceededException budgetEx) {
+                throw budgetEx;
+            } catch (IOException ex) {
+                if (isRunAborted(runId)) {
+                    throw ex;
+                }
+                int statusCode = extractHttpStatusCode(ex);
+                LLMConfig backup = com.tuankiet.myapplication.util.LlmFailoverHelper.select(
+                        statusCode,
+                        activeConfig.getProvider(),
+                        loadVerifiedFailoverCandidates(),
+                        attempted
+                );
+                if (backup == null) {
+                    throw ex;
+                }
+                String backupModel = resolveFailoverModel(backup, config, preferredModel);
+                logStepWithDuration(
+                        "LLM Failover (SSE)",
+                        "Failover Router",
+                        "Primary " + activeConfig.getProvider() + " SSE failed (HTTP " + statusCode + ")",
+                        "Switched to backup provider: " + backup.getProvider() + " (" + backupModel + ")",
+                        0,
+                        0.0,
+                        0L,
+                        backupModel
+                );
+                attempted.add(backup.getProvider());
+                activeConfig = backup;
+                activeModel = backupModel;
+            }
+        }
+    }
+
+    private LlmResponse executeSingleProviderStreaming(LLMConfig config,
+                                                       String prompt,
+                                                       String systemPrompt,
+                                                       String preferredModel,
+                                                       StreamSink sink,
+                                                       long runId) throws IOException {
         if (config.isFreeOnly() && !ApiProvider.allowed(config.getProvider(), preferredModel))
             throw new IOException("Select a supported free model in Settings");
         String cleanApiKey = config.getApiKey() != null ? config.getApiKey().trim().replace("\"", "").replace("'", "") : "";
@@ -2072,7 +2292,7 @@ public class AIAgentOrchestrator {
                         }
                         lastEx = new IOException("Gemini SSE (" + model + ") returned empty data.");
                     } else {
-                        lastEx = new IOException("Gemini SSE (" + model + "): " + extractApiErrorDetail(resp));
+                        lastEx = new HttpStatusIOException(resp.code(), "Gemini SSE (" + model + "): " + extractApiErrorDetail(resp));
                         if (!modelFallbackAllowed(resp.code())) throw new NonRetryableModelException(lastEx);
                     }
                 } catch (NonRetryableModelException e) {
@@ -2085,9 +2305,12 @@ public class AIAgentOrchestrator {
             if (isRunAborted(runId)) {
                 throw new CancellationException("Pipeline cancelled");
             }
+            if (lastEx != null && com.tuankiet.myapplication.util.LlmFailoverHelper.eligibleStatus(extractHttpStatusCode(lastEx))) {
+                throw lastEx;
+            }
             // Fallback once to standard generateContent endpoint before failing
             try {
-                LlmResponse nonStreamResp = callLlmApiWithMeta(config, prompt, systemPrompt, preferredModel);
+                LlmResponse nonStreamResp = executeSingleProviderWithMeta(config, prompt, systemPrompt, preferredModel);
                 if (sink != null && nonStreamResp.text != null && !isRunAborted(runId)) {
                     sink.onAccumulatedText(nonStreamResp.text);
                 }
@@ -2131,23 +2354,27 @@ public class AIAgentOrchestrator {
                         return new LlmResponse(accumulated.toString(), meta.inputTokens, meta.outputTokens, meta.totalTokens, modelToUse);
                     }
                 } else {
+                    int code = resp.code();
                     String err = extractApiErrorDetail(resp);
+                    if (com.tuankiet.myapplication.util.LlmFailoverHelper.eligibleStatus(code)) {
+                        throw new HttpStatusIOException(code, config.getProvider() + " SSE error (HTTP " + code + "): " + err);
+                    }
                     // Fallback to non-streaming request in case provider/proxy blocks SSE
-                    LlmResponse nonStreamResp = callLlmApiWithMeta(config, prompt, systemPrompt, preferredModel);
+                    LlmResponse nonStreamResp = executeSingleProviderWithMeta(config, prompt, systemPrompt, preferredModel);
                     if (sink != null && nonStreamResp.text != null && !isRunAborted(runId)) {
                         sink.onAccumulatedText(nonStreamResp.text);
                     }
                     if (nonStreamResp.text != null && !nonStreamResp.text.isEmpty()) {
                         return nonStreamResp;
                     }
-                    throw new IOException(config.getProvider() + " SSE error: " + err);
+                    throw new HttpStatusIOException(code, config.getProvider() + " SSE error: " + err);
                 }
             }
 
             if (isRunAborted(runId)) {
                 throw new CancellationException("Pipeline cancelled");
             }
-            LlmResponse nonStreamResp = callLlmApiWithMeta(config, prompt, systemPrompt, preferredModel);
+            LlmResponse nonStreamResp = executeSingleProviderWithMeta(config, prompt, systemPrompt, preferredModel);
             if (sink != null && nonStreamResp.text != null && !isRunAborted(runId)) {
                 sink.onAccumulatedText(nonStreamResp.text);
             }

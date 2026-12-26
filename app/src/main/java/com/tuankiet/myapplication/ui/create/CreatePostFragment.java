@@ -102,6 +102,8 @@ public class CreatePostFragment extends Fragment {
         if (savedInstanceState != null) isSyncingReviewEditor = true;
     }
 
+    private boolean isChannelRetryInStep2 = false;
+
     public int getCurrentStep() {
         return currentStep;
     }
@@ -119,7 +121,9 @@ public class CreatePostFragment extends Fragment {
                     if (orchestrator != null) orchestrator.cancel();
                     if (isAdded()) {
                         Toast.makeText(getContext(), getString(R.string.message_generation_cancelled), Toast.LENGTH_SHORT).show();
-                        goToStep(1);
+                        int targetStep = (isChannelRetryInStep2 && currentPost != null) ? 3 : 1;
+                        isChannelRetryInStep2 = false;
+                        goToStep(targetStep);
                     }
                 }
         );
@@ -322,11 +326,7 @@ public class CreatePostFragment extends Fragment {
 
     // --- STEP 2: AI PIPELINE & STREAMING ---
     private void setupStep2() {
-        binding.btnCancelPipeline.setOnClickListener(v -> {
-            orchestrator.cancel();
-            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_generation_cancelled), Toast.LENGTH_SHORT).show();
-            goToStep(1);
-        });
+        binding.btnCancelPipeline.setOnClickListener(v -> requestCancelAiGeneration());
     }
 
     private void renderStreamBuffer() {
@@ -466,7 +466,7 @@ public class CreatePostFragment extends Fragment {
         // Quick AI Rewrite Assistant Listeners (Connected to REAL LLM API)
         binding.btnRewriteShorter.setOnClickListener(v -> performRealAiRewrite(PostReviewPolicy.REWRITE_SHORTER));
         binding.btnRewriteFormal.setOnClickListener(v -> performRealAiRewrite(PostReviewPolicy.REWRITE_FORMAL));
-        binding.btnRewriteHook.setOnClickListener(v -> performRealAiRewrite(PostReviewPolicy.REWRITE_HOOK));
+        binding.btnRewriteHook.setOnClickListener(v -> triggerStep3HookOptions());
 
         binding.btnUndoRewrite.setOnClickListener(v -> {
             if (previousReviewTextBeforeRewrite != null && binding != null) {
@@ -491,6 +491,7 @@ public class CreatePostFragment extends Fragment {
 
         binding.btnRetryCurrentChannel.setOnClickListener(v -> {
             if (currentPost == null) return;
+            isChannelRetryInStep2 = true;
             Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_requesting_a_rewrite), Toast.LENGTH_SHORT).show();
             goToStep(2);
             streamFbContent = "";
@@ -534,6 +535,7 @@ public class CreatePostFragment extends Fragment {
 
                 @Override
                 public void onCompleted(Post post) {
+                    isChannelRetryInStep2 = false;
                     if (binding == null) return;
                     currentPost = post;
                     bindReviewData(post);
@@ -542,6 +544,7 @@ public class CreatePostFragment extends Fragment {
 
                 @Override
                 public void onError(String message) {
+                    isChannelRetryInStep2 = false;
                     if (binding == null) return;
                     Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
                     goToStep(3);
@@ -631,6 +634,7 @@ public class CreatePostFragment extends Fragment {
                 startActivity(Intent.createChooser(shareIntent, getString(com.tuankiet.myapplication.R.string.message_share_socialai_post_to)));
                 resetFormAfterPublish();
             });
+            sheetBinding.btnClosePublishOptions.setOnClickListener(opt -> sheetDialog.dismiss());
 
             sheetDialog.show();
         });
@@ -711,7 +715,7 @@ public class CreatePostFragment extends Fragment {
     private void updateCharCounterAndSafety(String content) {
         if (binding == null || !isAdded()) return;
         SocialPlatform platform = getActiveReviewPlatform();
-        PostReviewPolicy.CharCountResult countResult = PostReviewPolicy.evaluateCharCount(content, platform);
+        PostReviewPolicy.CharCountResult countResult = PostReviewPolicy.evaluateCharCount(requireContext(), content, platform);
         binding.tvCharCounter.setText(countResult.formattedCounter);
 
         if (countResult.isOverLimit) {
@@ -722,13 +726,109 @@ public class CreatePostFragment extends Fragment {
             binding.tvCharCounter.setTextColor(Color.parseColor("#64748B"));
         }
 
-        AIAgentOrchestrator.SafetyCheckResult safety = orchestrator.checkContentSafety(content);
-        if (safety.hasWarning && safety.warningMessage != null) {
+        PostReviewPolicy.SafetyCheckResult safety = PostReviewPolicy.checkPostSafety(requireContext(), content);
+        if (safety.hasWarning && safety.warningMessage != null && !safety.warningMessage.trim().isEmpty()) {
             binding.cardContentWarning.setVisibility(View.VISIBLE);
             binding.tvContentWarningText.setText(safety.warningMessage);
+            boolean isDanger = safety.isHighRisk();
+            binding.cardContentWarning.setCardBackgroundColor(
+                    ContextCompat.getColor(requireContext(), isDanger ? R.color.status_red_bg : R.color.status_amber_bg)
+            );
+            binding.cardContentWarning.setStrokeColor(
+                    ContextCompat.getColor(requireContext(), isDanger ? R.color.status_red : R.color.status_amber)
+            );
+            binding.tvContentWarningText.setTextColor(
+                    ContextCompat.getColor(requireContext(), isDanger ? R.color.status_red : R.color.status_amber)
+            );
         } else {
             binding.cardContentWarning.setVisibility(View.GONE);
         }
+    }
+
+    private void triggerStep3HookOptions() {
+        if (binding == null || !isAdded() || isRewriteBusy) return;
+        final String fullText = binding.etReviewContent.getText() != null
+                ? binding.etReviewContent.getText().toString()
+                : "";
+        if (fullText.trim().isEmpty()) {
+            Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_the_post_is_empty), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final SocialPlatform targetPlatform = getActiveReviewPlatform();
+        final Post requestedPost = currentPost;
+        setReviewRewriteLoading(true, getString(R.string.f4_hook_generating_status));
+        orchestrator.generateHookOptions(
+                fullText,
+                currentPost != null ? currentPost.getTopic() : "",
+                targetPlatform,
+                currentPost != null ? currentPost.getLanguage() : getString(R.string.lang_vi),
+                new AIAgentOrchestrator.HookOptionsCallback() {
+                    @Override
+                    public void onSuccess(java.util.List<PostReviewPolicy.HookOption> options,
+                                          boolean usedRealLlm,
+                                          String providerName) {
+                        if (!isAdded() || binding == null || currentPost != requestedPost) return;
+                        setReviewRewriteLoading(false, null);
+                        if (isHidden() || !isResumed()) return;
+                        if (options == null || options.size() < 3) {
+                            Toast.makeText(getContext(), getString(R.string.f4_hook_options_incomplete), Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        showStep3HookPickerSheet(fullText, targetPlatform, options, usedRealLlm, providerName);
+                    }
+
+                    @Override
+                    public void onError(String errorMessage) {
+                        if (!isAdded() || binding == null || currentPost != requestedPost) return;
+                        setReviewRewriteLoading(false, null);
+                        Toast.makeText(getContext(),
+                                errorMessage != null ? "⚠️ " + errorMessage : getString(R.string.f4_hook_options_incomplete),
+                                Toast.LENGTH_LONG).show();
+                    }
+                }
+        );
+    }
+
+    private void showStep3HookPickerSheet(String baseText,
+                                          SocialPlatform targetPlatform,
+                                          java.util.List<PostReviewPolicy.HookOption> options,
+                                          boolean usedRealLlm,
+                                          String providerName) {
+        if (!isAdded() || binding == null) return;
+        String[] labels = new String[options.size()];
+        for (int i = 0; i < options.size(); i++) {
+            PostReviewPolicy.HookOption opt = options.get(i);
+            String styleLabel = PostReviewPolicy.getHookStyleLabel(requireContext(), opt.styleCode);
+            labels[i] = styleLabel + "\n" + opt.hookText;
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(getString(R.string.ui_change_opening_hook))
+                .setItems(labels, (dialog, which) -> {
+                    if (!isAdded() || binding == null || which < 0 || which >= options.size()) return;
+                    PostReviewPolicy.HookOption chosen = options.get(which);
+                    String updated = PostReviewPolicy.applyHookToPost(baseText, chosen.hookText, targetPlatform);
+                    if (currentPost != null) {
+                        currentPost.setUserApproved(false);
+                        if (targetPlatform == SocialPlatform.THREADS) {
+                            currentPost.setContentThreads(updated);
+                        } else {
+                            currentPost.setContentFacebook(updated);
+                        }
+                    }
+                    if (getActiveReviewPlatform() == targetPlatform) {
+                        previousReviewTextBeforeRewrite = baseText;
+                        binding.btnUndoRewrite.setVisibility(View.VISIBLE);
+                        binding.etReviewContent.setText(updated);
+                        if (binding.etReviewContent.getText() != null) {
+                            binding.etReviewContent.setSelection(binding.etReviewContent.getText().length());
+                        }
+                        updateCharCounterAndSafety(updated);
+                    }
+                    String styleLabel = PostReviewPolicy.getHookStyleLabel(requireContext(), chosen.styleCode);
+                    Toast.makeText(getContext(), getString(R.string.f4_hook_applied_toast, styleLabel), Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(getString(R.string.message_cancel), null)
+                .show();
     }
 
     private void performRealAiRewrite(String instructionType) {
@@ -777,16 +877,25 @@ public class CreatePostFragment extends Fragment {
                         if (!isAdded() || binding == null || currentPost != requestedPost) return;
                         setReviewRewriteLoading(false, null);
 
-                        previousReviewTextBeforeRewrite = fullText;
-                        binding.btnUndoRewrite.setVisibility(View.VISIBLE);
-
                         String finalUpdated = hasPartialSelection
                                 ? PostReviewPolicy.applySectionReplacement(fullText, selStart, selEnd, rewrittenText)
                                 : rewrittenText;
 
-                        binding.etReviewContent.setText(finalUpdated);
-                        binding.etReviewContent.setSelection(binding.etReviewContent.getText().length());
-                        updateCharCounterAndSafety(finalUpdated);
+                        if (currentPost != null) {
+                            currentPost.setUserApproved(false);
+                            if (activePlatform == SocialPlatform.THREADS) {
+                                currentPost.setContentThreads(finalUpdated);
+                            } else {
+                                currentPost.setContentFacebook(finalUpdated);
+                            }
+                        }
+                        if (getActiveReviewPlatform() == activePlatform) {
+                            previousReviewTextBeforeRewrite = fullText;
+                            binding.btnUndoRewrite.setVisibility(View.VISIBLE);
+                            binding.etReviewContent.setText(finalUpdated);
+                            binding.etReviewContent.setSelection(binding.etReviewContent.getText().length());
+                            updateCharCounterAndSafety(finalUpdated);
+                        }
 
                         String toastMsg = usedRealLlm
                                 ? "✨ " + providerName + getString(com.tuankiet.myapplication.R.string.message_updated) + actionName + "\"!"
@@ -1035,7 +1144,7 @@ public class CreatePostFragment extends Fragment {
             currentPost.setIdempotencyKey(java.util.UUID.randomUUID().toString());
         }
 
-        currentPost.setStatus(Post.STATUS_PENDING);
+        com.tuankiet.myapplication.ui.home.HomeFragment.preparePostForManualRetry(currentPost);
 
         // Lưu vào SQLite
         if (currentPost.getId() == 0) {
@@ -1055,9 +1164,16 @@ public class CreatePostFragment extends Fragment {
                             getString(com.tuankiet.myapplication.R.string.message_publishing),
                             getString(com.tuankiet.myapplication.R.string.message_publishing_to_your_selected_channels_please_wait)
                     );
+            progressDialog.setCancelable(true);
+            progressDialog.setCanceledOnTouchOutside(true);
+            progressDialog.setOnCancelListener(d -> {
+                if (activePublishProgressDialog == progressDialog) {
+                    activePublishProgressDialog = null;
+                }
+            });
             activePublishProgressDialog = progressDialog;
 
-            java.util.UUID workId = com.tuankiet.myapplication.worker.PostPublisherWorker.schedulePostPublish(
+            com.tuankiet.myapplication.worker.PostPublisherWorker.schedulePostPublish(
                     requireContext(),
                     publishedPostId,
                     currentPost.getIdempotencyKey()
@@ -1065,10 +1181,13 @@ public class CreatePostFragment extends Fragment {
 
             final boolean[] sawRunning = {false};
             final boolean[] retryToastShown = {false};
+            final boolean[] handledFinished = {false};
             androidx.work.WorkManager.getInstance(requireContext())
-                    .getWorkInfoByIdLiveData(workId)
-                    .observe(getViewLifecycleOwner(), workInfo -> {
-                        if (!isAdded() || workInfo == null) return;
+                    .getWorkInfosForUniqueWorkLiveData("publish_post_" + publishedPostId)
+                    .observe(getViewLifecycleOwner(), workInfos -> {
+                        if (!isAdded() || workInfos == null || workInfos.isEmpty()) return;
+                        androidx.work.WorkInfo workInfo = workInfos.get(0);
+                        if (workInfo == null) return;
                         if (workInfo.getState() == androidx.work.WorkInfo.State.RUNNING) {
                             sawRunning[0] = true;
                             return;
@@ -1087,6 +1206,8 @@ public class CreatePostFragment extends Fragment {
                             return;
                         }
                         if (workInfo.getState().isFinished()) {
+                            if (handledFinished[0]) return;
+                            handledFinished[0] = true;
                             if (progressDialog.isShowing()) {
                                 progressDialog.dismiss();
                             }
@@ -1096,7 +1217,11 @@ public class CreatePostFragment extends Fragment {
                             if (currentPost == null || currentPost.getId() != publishedPostId) return;
 
                             Post updatedPost = com.tuankiet.myapplication.data.DatabaseHelper.getInstance(requireContext()).getPostById(publishedPostId);
-                            if (updatedPost == null) updatedPost = currentPost;
+                            if (updatedPost == null) {
+                                updatedPost = currentPost;
+                            } else {
+                                currentPost = updatedPost;
+                            }
 
                             if (workInfo.getState() == androidx.work.WorkInfo.State.SUCCEEDED) {
                                 com.tuankiet.myapplication.worker.CommentSyncWorker.scheduleSimulatedSync(requireContext(), 12);
