@@ -145,6 +145,7 @@ public final class PostReviewPolicy {
         }
         String st = post.getStatus();
         if (Post.STATUS_PUBLISHING.equalsIgnoreCase(st)
+                || Post.STATUS_PENDING.equalsIgnoreCase(st)
                 || Post.STATUS_HANDED_OFF.equalsIgnoreCase(st)) {
             return true;
         }

@@ -937,10 +937,25 @@ public class PreviewDialogFragment extends DialogFragment {
         WebImageChoices.setEnabled(binding.webImageChoices, !loading && !isChannelReadOnly(workingPost, activePlatform));
     }
 
+    public static boolean shouldSkipPersistOnClose(Post workingPost, @Nullable Post latestDbPost) {
+        if (workingPost == null) return true;
+        if (latestDbPost == null) return false;
+        if (PostReviewPolicy.isPostReadOnly(latestDbPost)) return true;
+        if (Post.STATUS_PUBLISHING.equalsIgnoreCase(latestDbPost.getStatus())) return true;
+        if (latestDbPost.isPublishedFacebook() && !workingPost.isPublishedFacebook()) return true;
+        return latestDbPost.isPublishedThreads() && !workingPost.isPublishedThreads();
+    }
+
     private void persistWorkingChangesOnClose() {
         if (closeHandled) return;
         closeHandled = true;
         if (workingPost != null && !isPostReadOnly(workingPost)) {
+            if (isAdded() && workingPost.getId() > 0) {
+                Post latestDb = DatabaseHelper.getInstance(requireContext()).getPostById(workingPost.getId());
+                if (shouldSkipPersistOnClose(workingPost, latestDb)) {
+                    return;
+                }
+            }
             if (!isChannelReadOnly(workingPost, activePlatform)) {
                 saveActiveEditorTextToPost();
             }
@@ -1138,7 +1153,7 @@ public class PreviewDialogFragment extends DialogFragment {
 
     @Override
     public void onDestroyView() {
-        if (orchestrator != null) orchestrator.cancel();
+        if (orchestrator != null) orchestrator.shutdown();
         super.onDestroyView();
         binding = null;
     }

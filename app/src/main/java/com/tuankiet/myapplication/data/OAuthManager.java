@@ -715,7 +715,7 @@ public class OAuthManager {
             httpClient.newCall(request).enqueue(new Callback() {
                 @Override
                 public void onFailure(Call call, IOException e) {
-                    updateAccountStatus(SocialPlatform.THREADS, false, str(R.string.f1_status_unverified_network, timeStr));
+                    updateAccountStatusMessageOnly(SocialPlatform.THREADS, str(R.string.f1_status_unverified_network, timeStr));
                     postUnverified(callback, SocialPlatform.THREADS, str(R.string.f1_threads_unverified_network));
                 }
 
@@ -737,7 +737,7 @@ public class OAuthManager {
 
                                 postSuccess(callback, SocialPlatform.THREADS, str(R.string.f1_threads_refresh_success, expiresIn / 86400L));
                             } catch (Exception e) {
-                                updateAccountStatus(SocialPlatform.THREADS, false, str(R.string.f1_status_unverified_response, timeStr));
+                                updateAccountStatusMessageOnly(SocialPlatform.THREADS, str(R.string.f1_status_unverified_response, timeStr));
                                 postUnverified(callback, SocialPlatform.THREADS, str(R.string.f1_token_refresh_parse_error, e.getMessage()));
                             }
                         } else {
@@ -812,7 +812,7 @@ public class OAuthManager {
         httpClient.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                updateAccountStatus(SocialPlatform.FACEBOOK, false, str(R.string.f1_status_unverified_network, timeStr));
+                updateAccountStatusMessageOnly(SocialPlatform.FACEBOOK, str(R.string.f1_status_unverified_network, timeStr));
                 postUnverified(callback, SocialPlatform.FACEBOOK, str(R.string.f1_fb_unverified_network));
             }
 
@@ -833,7 +833,7 @@ public class OAuthManager {
                         updateAccountStatus(SocialPlatform.FACEBOOK, false, str(R.string.f1_status_token_expired));
                         postError(callback, str(R.string.f1_fb_token_expired_msg));
                     } else {
-                        updateAccountStatus(SocialPlatform.FACEBOOK, false, str(R.string.f1_status_unverified_http, timeStr, code));
+                        updateAccountStatusMessageOnly(SocialPlatform.FACEBOOK, str(R.string.f1_status_unverified_http, timeStr, code));
                         postUnverified(callback, SocialPlatform.FACEBOOK, str(R.string.f1_fb_unverified_http, code));
                     }
                 }
@@ -849,7 +849,7 @@ public class OAuthManager {
         httpClient.newCall(meReq).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                updateAccountStatus(SocialPlatform.THREADS, false, str(R.string.f1_status_unverified_network, timeStr));
+                updateAccountStatusMessageOnly(SocialPlatform.THREADS, str(R.string.f1_status_unverified_network, timeStr));
                 postUnverified(callback, SocialPlatform.THREADS, str(R.string.f1_threads_unverified_network));
             }
 
@@ -870,7 +870,7 @@ public class OAuthManager {
                         updateAccountStatus(SocialPlatform.THREADS, false, str(R.string.f1_status_token_expired));
                         postError(callback, str(R.string.f1_threads_token_expired_msg));
                     } else {
-                        updateAccountStatus(SocialPlatform.THREADS, false, str(R.string.f1_status_unverified_http, timeStr, code));
+                        updateAccountStatusMessageOnly(SocialPlatform.THREADS, str(R.string.f1_status_unverified_http, timeStr, code));
                         postUnverified(callback, SocialPlatform.THREADS, str(R.string.f1_threads_unverified_http, code));
                     }
                 }
@@ -916,6 +916,18 @@ public class OAuthManager {
         for (SocialAccount acc : accounts) {
             if (acc.getPlatform() == platform) {
                 acc.setConnected(isConnected);
+                acc.setStatusMessage(statusMsg);
+                dbHelper.insertOrUpdateAccount(acc);
+                break;
+            }
+        }
+    }
+
+    private void updateAccountStatusMessageOnly(SocialPlatform platform, String statusMsg) {
+        DatabaseHelper dbHelper = DatabaseHelper.getInstance(context);
+        List<SocialAccount> accounts = dbHelper.getAllAccounts();
+        for (SocialAccount acc : accounts) {
+            if (acc.getPlatform() == platform) {
                 acc.setStatusMessage(statusMsg);
                 dbHelper.insertOrUpdateAccount(acc);
                 break;

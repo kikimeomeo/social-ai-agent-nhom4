@@ -70,11 +70,12 @@ public class SettingsFragment extends Fragment {
     }
 
     public void loadSettings() {
+        if (binding == null || !isAdded() || prefManager == null) return;
         // 1. Accounts
         refreshAccountDisplay();
 
         // 1.1 Facebook & Threads Tokens
-        String fbToken = prefManager.getFacebookToken();
+        String fbToken = prefManager.getFacebookPageToken();
         if (lastFbToken == null || !lastFbToken.equals(fbToken)) binding.etSettingsFbToken.setText(fbToken);
         lastFbToken = fbToken;
         String threadsToken = prefManager.getThreadsToken();
@@ -170,11 +171,13 @@ public class SettingsFragment extends Fragment {
                 Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_please_enter_a_facebook_page_or_user_token), Toast.LENGTH_SHORT).show();
                 return;
             }
+            binding.btnSaveFbToken.setEnabled(false);
             Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_validating_facebook_token), Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).connectFacebookWithToken("", token, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded() && binding != null) {
+                        binding.btnSaveFbToken.setEnabled(true);
                         rememberStoredTokens();
                         Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
@@ -184,6 +187,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded() && binding != null) {
+                        binding.btnSaveFbToken.setEnabled(true);
                         rememberStoredTokens();
                         Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_LONG).show();
                         refreshAccountDisplay();
@@ -193,11 +197,13 @@ public class SettingsFragment extends Fragment {
         });
 
         binding.btnRefreshFbToken.setOnClickListener(v -> {
+            binding.btnRefreshFbToken.setEnabled(false);
             Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_checking_facebook_page_connection), Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).checkAndRefreshTokenIfNeeded(SocialPlatform.FACEBOOK, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded() && binding != null) {
+                        binding.btnRefreshFbToken.setEnabled(true);
                         rememberStoredTokens();
                         Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
@@ -207,6 +213,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded() && binding != null) {
+                        binding.btnRefreshFbToken.setEnabled(true);
                         rememberStoredTokens();
                         Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
@@ -246,11 +253,13 @@ public class SettingsFragment extends Fragment {
                 Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_please_enter_a_threads_token), Toast.LENGTH_SHORT).show();
                 return;
             }
+            binding.btnSaveThreadsToken.setEnabled(false);
             Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_validating_threads_token), Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).connectThreadsWithToken(token, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded() && binding != null) {
+                        binding.btnSaveThreadsToken.setEnabled(true);
                         rememberStoredTokens();
                         Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
@@ -260,6 +269,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded() && binding != null) {
+                        binding.btnSaveThreadsToken.setEnabled(true);
                         rememberStoredTokens();
                         Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_SHORT).show();
                         refreshAccountDisplay();
@@ -269,11 +279,13 @@ public class SettingsFragment extends Fragment {
         });
 
         binding.btnRefreshThreadsToken.setOnClickListener(v -> {
+            binding.btnRefreshThreadsToken.setEnabled(false);
             Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_refreshing_threads_token), Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).checkAndRefreshTokenIfNeeded(SocialPlatform.THREADS, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform platform, String message) {
                     if (isAdded() && binding != null) {
+                        binding.btnRefreshThreadsToken.setEnabled(true);
                         rememberStoredTokens();
                         Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_LONG).show();
                         refreshAccountDisplay();
@@ -283,6 +295,7 @@ public class SettingsFragment extends Fragment {
                 @Override
                 public void onError(String errorMessage) {
                     if (isAdded() && binding != null) {
+                        binding.btnRefreshThreadsToken.setEnabled(true);
                         rememberStoredTokens();
                         Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_error), Toast.LENGTH_LONG).show();
                         refreshAccountDisplay();
@@ -325,7 +338,7 @@ public class SettingsFragment extends Fragment {
     }
 
     private void rememberStoredTokens() {
-        String facebook = prefManager.getFacebookToken();
+        String facebook = prefManager.getFacebookPageToken();
         String threads = prefManager.getThreadsToken();
         if (binding != null) {
             if (binding.etSettingsFbToken.getText().toString().equals(lastFbToken)) binding.etSettingsFbToken.setText(facebook);
@@ -351,8 +364,7 @@ public class SettingsFragment extends Fragment {
         boolean facebook = platform == SocialPlatform.FACEBOOK;
         String token = facebook ? prefManager.getFacebookPageToken() : prefManager.getThreadsToken();
         boolean present = token != null && !token.trim().isEmpty();
-        boolean independentPage = facebook && prefManager.hasSavedFacebookPageToken();
-        boolean expired = present && !independentPage && prefManager.isTokenExpired(platform);
+        boolean expired = present && prefManager.isTokenExpired(platform);
         boolean connected = false;
         boolean storedAccount = false;
         for (SocialAccount account : accounts) {
@@ -361,7 +373,8 @@ public class SettingsFragment extends Fragment {
                 storedAccount = true;
             }
         }
-        if (expired || (present && storedAccount && !connected)) {
+        boolean independentPage = facebook && prefManager.hasDedicatedFacebookPageToken();
+        if (expired || (present && !independentPage && storedAccount && !connected)) {
             view.setText(R.string.message_token_expired_reconnect_your_account);
             view.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.status_red));
         } else if (present) {
