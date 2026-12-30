@@ -939,7 +939,7 @@ public class PreviewDialogFragment extends DialogFragment {
 
     public static boolean shouldSkipPersistOnClose(Post workingPost, @Nullable Post latestDbPost) {
         if (workingPost == null) return true;
-        if (latestDbPost == null) return false;
+        if (latestDbPost == null) return workingPost.getId() > 0;
         if (PostReviewPolicy.isPostReadOnly(latestDbPost)) return true;
         if (Post.STATUS_PUBLISHING.equalsIgnoreCase(latestDbPost.getStatus())) return true;
         if (latestDbPost.isPublishedFacebook() && !workingPost.isPublishedFacebook()) return true;

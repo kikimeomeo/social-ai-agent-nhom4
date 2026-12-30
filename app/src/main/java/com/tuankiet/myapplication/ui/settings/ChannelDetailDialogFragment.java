@@ -128,9 +128,9 @@ public class ChannelDetailDialogFragment extends BottomSheetDialogFragment {
         boolean dbConnected = target != null && target.isConnected();
         boolean isConnected = prefs.isChannelEffectivelyConnected(platform, dbConnected);
         binding.tvDetailStatusBadge.setText(isConnected ? getString(com.tuankiet.myapplication.R.string.ui_connected) : getString(com.tuankiet.myapplication.R.string.message_not_connected));
-        binding.tvDetailStatusBadge.setTextColor(getResources().getColor(isConnected ? R.color.status_green : R.color.text_muted));
+        binding.tvDetailStatusBadge.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), isConnected ? R.color.status_green : R.color.text_muted));
         binding.tvDetailStatusBadge.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                isConnected ? 0xFFE6F4EA : 0xFFF1F5F9
+                androidx.core.content.ContextCompat.getColor(requireContext(), isConnected ? R.color.status_green_bg : R.color.bg_soft_fill)
         ));
 
         String statusMsg;
@@ -148,11 +148,14 @@ public class ChannelDetailDialogFragment extends BottomSheetDialogFragment {
 
     private void setupListeners() {
         binding.btnDetailRefreshToken.setOnClickListener(v -> {
+            if (!isAdded() || binding == null) return;
+            binding.btnDetailRefreshToken.setEnabled(false);
             Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_refreshing_token), Toast.LENGTH_SHORT).show();
             OAuthManager.getInstance(requireContext()).checkAndRefreshTokenIfNeeded(platform, new OAuthManager.OAuthCallback() {
                 @Override
                 public void onSuccess(SocialPlatform p, String message) {
-                    if (isAdded()) {
+                    if (isAdded() && binding != null) {
+                        binding.btnDetailRefreshToken.setEnabled(true);
                         String msg = (message != null && !message.trim().isEmpty())
                                 ? message
                                 : getString(com.tuankiet.myapplication.R.string.social_connection_updated);
@@ -163,7 +166,8 @@ public class ChannelDetailDialogFragment extends BottomSheetDialogFragment {
 
                 @Override
                 public void onUnverified(SocialPlatform p, String message) {
-                    if (isAdded()) {
+                    if (isAdded() && binding != null) {
+                        binding.btnDetailRefreshToken.setEnabled(true);
                         String msg = (message != null && !message.trim().isEmpty())
                                 ? message
                                 : getString(com.tuankiet.myapplication.R.string.social_connection_error);
@@ -174,7 +178,8 @@ public class ChannelDetailDialogFragment extends BottomSheetDialogFragment {
 
                 @Override
                 public void onError(String errorMessage) {
-                    if (isAdded()) {
+                    if (isAdded() && binding != null) {
+                        binding.btnDetailRefreshToken.setEnabled(true);
                         String msg = (errorMessage != null && !errorMessage.trim().isEmpty())
                                 ? errorMessage
                                 : getString(com.tuankiet.myapplication.R.string.social_connection_error);

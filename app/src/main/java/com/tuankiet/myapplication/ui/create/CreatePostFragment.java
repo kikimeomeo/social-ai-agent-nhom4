@@ -54,6 +54,9 @@ public class CreatePostFragment extends Fragment {
     private static final int THREADS_CHAR_LIMIT = PostReviewPolicy.THREADS_CHAR_LIMIT;
     private static final int LI_CHAR_LIMIT = PostReviewPolicy.LINKEDIN_CHAR_LIMIT;
     private com.google.android.material.bottomsheet.BottomSheetDialog activePublishProgressDialog;
+    private androidx.appcompat.app.AlertDialog activeHookPickerDialog;
+    private androidx.lifecycle.LiveData<java.util.List<androidx.work.WorkInfo>> activePublishWorkLiveData;
+    private androidx.lifecycle.Observer<java.util.List<androidx.work.WorkInfo>> activePublishWorkObserver;
 
     @Nullable
     @Override
@@ -118,13 +121,12 @@ public class CreatePostFragment extends Fragment {
                 getString(R.string.create_keep_waiting),
                 true,
                 () -> {
+                    if (!isAdded() || currentStep != 2) return;
                     if (orchestrator != null) orchestrator.cancel();
-                    if (isAdded()) {
-                        Toast.makeText(getContext(), getString(R.string.message_generation_cancelled), Toast.LENGTH_SHORT).show();
-                        int targetStep = (isChannelRetryInStep2 && currentPost != null) ? 3 : 1;
-                        isChannelRetryInStep2 = false;
-                        goToStep(targetStep);
-                    }
+                    Toast.makeText(getContext(), getString(R.string.message_generation_cancelled), Toast.LENGTH_SHORT).show();
+                    int targetStep = (isChannelRetryInStep2 && currentPost != null) ? 3 : 1;
+                    isChannelRetryInStep2 = false;
+                    goToStep(targetStep);
                 }
         );
     }
@@ -490,7 +492,7 @@ public class CreatePostFragment extends Fragment {
         });
 
         binding.btnRetryCurrentChannel.setOnClickListener(v -> {
-            if (currentPost == null) return;
+            if (currentPost == null || isRewriteBusy) return;
             isChannelRetryInStep2 = true;
             Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.message_requesting_a_rewrite), Toast.LENGTH_SHORT).show();
             goToStep(2);
@@ -679,13 +681,13 @@ public class CreatePostFragment extends Fragment {
     private void confirmSingleChannelApiPublish(String content, SocialPlatform platform, Runnable onApproved) {
         if (!isAdded() || getContext() == null) return;
         PostReviewPolicy.PublishGateResult gate = PostReviewPolicy.evaluateSingleChannelPublishGate(
-                content, platform, true
+                requireContext(), content, platform, true
         );
         if (!gate.allowed) {
             showPublishBlockedDialog(gate);
             return;
         }
-        PostReviewPolicy.SafetyCheckResult safety = PostReviewPolicy.checkPostSafety(content);
+        PostReviewPolicy.SafetyCheckResult safety = PostReviewPolicy.checkPostSafety(requireContext(), content);
         StringBuilder msg = new StringBuilder(getString(R.string.create_confirm_single_publish_msg, platform.getShortName()));
         if (safety.hasWarning && safety.warningMessage != null && !safety.warningMessage.trim().isEmpty()) {
             msg.append("\n\n⚠️ ").append(safety.warningMessage);
@@ -769,18 +771,19 @@ public class CreatePostFragment extends Fragment {
                                           String providerName) {
                         if (!isAdded() || binding == null || currentPost != requestedPost) return;
                         setReviewRewriteLoading(false, null);
-                        if (isHidden() || !isResumed()) return;
+                        if (isHidden() || !isResumed() || currentStep != 3) return;
                         if (options == null || options.size() < 3) {
                             Toast.makeText(getContext(), getString(R.string.f4_hook_options_incomplete), Toast.LENGTH_SHORT).show();
                             return;
                         }
-                        showStep3HookPickerSheet(fullText, targetPlatform, options, usedRealLlm, providerName);
+                        showStep3HookPickerSheet(requestedPost, fullText, targetPlatform, options);
                     }
 
                     @Override
                     public void onError(String errorMessage) {
                         if (!isAdded() || binding == null || currentPost != requestedPost) return;
                         setReviewRewriteLoading(false, null);
+                        if (isHidden() || currentStep != 3) return;
                         Toast.makeText(getContext(),
                                 errorMessage != null ? "⚠️ " + errorMessage : getString(R.string.f4_hook_options_incomplete),
                                 Toast.LENGTH_LONG).show();
@@ -789,22 +792,25 @@ public class CreatePostFragment extends Fragment {
         );
     }
 
-    private void showStep3HookPickerSheet(String baseText,
+    private void showStep3HookPickerSheet(Post requestedPost,
+                                          String baseText,
                                           SocialPlatform targetPlatform,
-                                          java.util.List<PostReviewPolicy.HookOption> options,
-                                          boolean usedRealLlm,
-                                          String providerName) {
-        if (!isAdded() || binding == null) return;
+                                          java.util.List<PostReviewPolicy.HookOption> options) {
+        if (!isAdded() || binding == null || currentStep != 3 || currentPost != requestedPost) return;
+        if (activeHookPickerDialog != null && activeHookPickerDialog.isShowing()) {
+            activeHookPickerDialog.dismiss();
+        }
         String[] labels = new String[options.size()];
         for (int i = 0; i < options.size(); i++) {
             PostReviewPolicy.HookOption opt = options.get(i);
             String styleLabel = PostReviewPolicy.getHookStyleLabel(requireContext(), opt.styleCode);
             labels[i] = styleLabel + "\n" + opt.hookText;
         }
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+        androidx.appcompat.app.AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
                 .setTitle(getString(R.string.ui_change_opening_hook))
-                .setItems(labels, (dialog, which) -> {
-                    if (!isAdded() || binding == null || which < 0 || which >= options.size()) return;
+                .setItems(labels, (d, which) -> {
+                    if (!isAdded() || binding == null || currentStep != 3 || currentPost != requestedPost
+                            || which < 0 || which >= options.size()) return;
                     PostReviewPolicy.HookOption chosen = options.get(which);
                     String updated = PostReviewPolicy.applyHookToPost(baseText, chosen.hookText, targetPlatform);
                     if (currentPost != null) {
@@ -828,7 +834,14 @@ public class CreatePostFragment extends Fragment {
                     Toast.makeText(getContext(), getString(R.string.f4_hook_applied_toast, styleLabel), Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(getString(R.string.message_cancel), null)
-                .show();
+                .create();
+        dialog.setOnDismissListener(d -> {
+            if (activeHookPickerDialog == dialog) {
+                activeHookPickerDialog = null;
+            }
+        });
+        activeHookPickerDialog = dialog;
+        dialog.show();
     }
 
     private void performRealAiRewrite(String instructionType) {
@@ -876,6 +889,7 @@ public class CreatePostFragment extends Fragment {
                     public void onSuccessWithMeta(String rewrittenText, boolean usedRealLlm, String providerName) {
                         if (!isAdded() || binding == null || currentPost != requestedPost) return;
                         setReviewRewriteLoading(false, null);
+                        if (currentStep != 3) return;
 
                         String finalUpdated = hasPartialSelection
                                 ? PostReviewPolicy.applySectionReplacement(fullText, selStart, selEnd, rewrittenText)
@@ -954,6 +968,7 @@ public class CreatePostFragment extends Fragment {
         binding.btnRewriteShorter.setEnabled(!loading);
         binding.btnRewriteFormal.setEnabled(!loading);
         binding.btnRewriteHook.setEnabled(!loading);
+        binding.btnRetryCurrentChannel.setEnabled(!loading);
         binding.btnPublishNow.setEnabled(!loading && !isImageRegenBusy);
     }
 
@@ -1061,7 +1076,7 @@ public class CreatePostFragment extends Fragment {
         // Pre-validate with a temporary probe so user gets clear feedback before approval dialog
         boolean previousApproved = currentPost.isUserApproved();
         currentPost.setUserApproved(true);
-        PostReviewPolicy.PublishGateResult gate = PostReviewPolicy.evaluatePublishGate(currentPost, true);
+        PostReviewPolicy.PublishGateResult gate = PostReviewPolicy.evaluatePublishGate(requireContext(), currentPost, true);
         currentPost.setUserApproved(previousApproved);
 
         if (!gate.allowed) {
@@ -1073,17 +1088,17 @@ public class CreatePostFragment extends Fragment {
         summary.append(getString(com.tuankiet.myapplication.R.string.message_do_you_approve_the_content_and_illustration_for_publishing_n_n));
         if (currentPost.isTargetFacebook()) {
             PostReviewPolicy.CharCountResult fbCount = PostReviewPolicy.evaluateCharCount(
-                    currentPost.getContentFacebook(), SocialPlatform.FACEBOOK);
+                    requireContext(), currentPost.getContentFacebook(), SocialPlatform.FACEBOOK);
             summary.append("• Facebook Page: ").append(fbCount.formattedCounter).append("\n");
         }
         if (currentPost.isTargetThreads()) {
             PostReviewPolicy.CharCountResult thCount = PostReviewPolicy.evaluateCharCount(
-                    currentPost.getContentThreads(), SocialPlatform.THREADS);
+                    requireContext(), currentPost.getContentThreads(), SocialPlatform.THREADS);
             summary.append("• Threads: ").append(thCount.formattedCounter).append("\n");
         }
         if (currentPost.isTargetLinkedIn()) {
             PostReviewPolicy.CharCountResult liCount = PostReviewPolicy.evaluateCharCount(
-                    currentPost.getContentLinkedIn(), SocialPlatform.LINKEDIN);
+                    requireContext(), currentPost.getContentLinkedIn(), SocialPlatform.LINKEDIN);
             summary.append("• LinkedIn: ").append(liCount.formattedCounter).append("\n");
         }
         summary.append(getString(com.tuankiet.myapplication.R.string.message_illustration_concept)).append(currentPost.getImageVariantIndex() + 1).append("\n");
@@ -1129,11 +1144,77 @@ public class CreatePostFragment extends Fragment {
         );
     }
 
+    public static int selectActivePublishWorkIndex(
+            java.util.List<java.util.UUID> candidateIds,
+            java.util.List<Boolean> candidateFinishedFlags,
+            java.util.UUID scheduledWorkId,
+            java.util.UUID[] trackedWorkIdHolder) {
+        if (candidateIds == null || candidateFinishedFlags == null
+                || candidateIds.isEmpty()
+                || candidateIds.size() != candidateFinishedFlags.size()) {
+            return -1;
+        }
+        java.util.UUID tracked = (trackedWorkIdHolder != null && trackedWorkIdHolder.length > 0)
+                ? trackedWorkIdHolder[0] : null;
+        if (tracked != null) {
+            for (int i = 0; i < candidateIds.size(); i++) {
+                java.util.UUID id = candidateIds.get(i);
+                if (id != null && tracked.equals(id)) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+        for (int i = 0; i < candidateIds.size(); i++) {
+            java.util.UUID id = candidateIds.get(i);
+            if (id != null && scheduledWorkId != null && scheduledWorkId.equals(id)) {
+                if (trackedWorkIdHolder != null && trackedWorkIdHolder.length > 0) {
+                    trackedWorkIdHolder[0] = id;
+                }
+                return i;
+            }
+        }
+        for (int i = 0; i < candidateIds.size(); i++) {
+            java.util.UUID id = candidateIds.get(i);
+            Boolean finished = candidateFinishedFlags.get(i);
+            if (id != null && Boolean.FALSE.equals(finished)) {
+                if (trackedWorkIdHolder != null && trackedWorkIdHolder.length > 0) {
+                    trackedWorkIdHolder[0] = id;
+                }
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public static androidx.work.WorkInfo selectActivePublishWorkInfo(
+            java.util.List<androidx.work.WorkInfo> workInfos,
+            java.util.UUID scheduledWorkId,
+            java.util.UUID[] trackedWorkIdHolder) {
+        if (workInfos == null || workInfos.isEmpty()) return null;
+        java.util.List<java.util.UUID> ids = new java.util.ArrayList<>(workInfos.size());
+        java.util.List<Boolean> finishedFlags = new java.util.ArrayList<>(workInfos.size());
+        for (androidx.work.WorkInfo info : workInfos) {
+            ids.add(info != null ? info.getId() : null);
+            finishedFlags.add(info == null || info.getState().isFinished());
+        }
+        int idx = selectActivePublishWorkIndex(ids, finishedFlags, scheduledWorkId, trackedWorkIdHolder);
+        return idx >= 0 ? workInfos.get(idx) : null;
+    }
+
+    private void clearActivePublishWorkObserver() {
+        if (activePublishWorkLiveData != null && activePublishWorkObserver != null) {
+            activePublishWorkLiveData.removeObserver(activePublishWorkObserver);
+        }
+        activePublishWorkLiveData = null;
+        activePublishWorkObserver = null;
+    }
+
     private void executeApprovedDemoOrOfflinePublish() {
         if (currentPost == null) return;
 
         // Defense-in-depth: strictly re-verify Human-in-the-loop gate before mutating status
-        PostReviewPolicy.PublishGateResult finalGate = PostReviewPolicy.evaluatePublishGate(currentPost, currentPost.isUserApproved());
+        PostReviewPolicy.PublishGateResult finalGate = PostReviewPolicy.evaluatePublishGate(requireContext(), currentPost, currentPost.isUserApproved());
         if (!finalGate.allowed) {
             showPublishBlockedDialog(finalGate);
             return;
@@ -1158,6 +1239,9 @@ public class CreatePostFragment extends Fragment {
         if (isOnline) {
             // Xuất bản trực tiếp qua WorkManager với theo dõi trạng thái Realtime
             final long publishedPostId = currentPost.getId();
+            if (activePublishProgressDialog != null && activePublishProgressDialog.isShowing()) {
+                activePublishProgressDialog.dismiss();
+            }
             com.google.android.material.bottomsheet.BottomSheetDialog progressDialog =
                     com.tuankiet.myapplication.util.AppDialogHelper.showLoadingSheet(
                             requireContext(),
@@ -1170,83 +1254,102 @@ public class CreatePostFragment extends Fragment {
                 if (activePublishProgressDialog == progressDialog) {
                     activePublishProgressDialog = null;
                 }
+                clearActivePublishWorkObserver();
+                if (isAdded()) {
+                    Toast.makeText(getContext(), getString(R.string.create_publish_retrying_background), Toast.LENGTH_LONG).show();
+                    resetFormAfterPublish();
+                }
             });
             activePublishProgressDialog = progressDialog;
 
-            com.tuankiet.myapplication.worker.PostPublisherWorker.schedulePostPublish(
+            final java.util.UUID scheduledWorkId = com.tuankiet.myapplication.worker.PostPublisherWorker.schedulePostPublish(
                     requireContext(),
                     publishedPostId,
                     currentPost.getIdempotencyKey()
             );
 
+            clearActivePublishWorkObserver();
+
+            final java.util.UUID[] trackedWorkId = {null};
             final boolean[] sawRunning = {false};
             final boolean[] retryToastShown = {false};
             final boolean[] handledFinished = {false};
-            androidx.work.WorkManager.getInstance(requireContext())
-                    .getWorkInfosForUniqueWorkLiveData("publish_post_" + publishedPostId)
-                    .observe(getViewLifecycleOwner(), workInfos -> {
-                        if (!isAdded() || workInfos == null || workInfos.isEmpty()) return;
-                        androidx.work.WorkInfo workInfo = workInfos.get(0);
-                        if (workInfo == null) return;
-                        if (workInfo.getState() == androidx.work.WorkInfo.State.RUNNING) {
-                            sawRunning[0] = true;
-                            return;
-                        }
-                        if (sawRunning[0] && workInfo.getState() == androidx.work.WorkInfo.State.ENQUEUED) {
-                            if (progressDialog.isShowing()) {
-                                progressDialog.dismiss();
-                            }
-                            if (activePublishProgressDialog == progressDialog) {
-                                activePublishProgressDialog = null;
-                            }
-                            if (!retryToastShown[0]) {
-                                retryToastShown[0] = true;
-                                Toast.makeText(getContext(), getString(R.string.create_publish_retrying_background), Toast.LENGTH_LONG).show();
-                            }
-                            return;
-                        }
-                        if (workInfo.getState().isFinished()) {
-                            if (handledFinished[0]) return;
-                            handledFinished[0] = true;
-                            if (progressDialog.isShowing()) {
-                                progressDialog.dismiss();
-                            }
-                            if (activePublishProgressDialog == progressDialog) {
-                                activePublishProgressDialog = null;
-                            }
-                            if (currentPost == null || currentPost.getId() != publishedPostId) return;
+            androidx.lifecycle.LiveData<java.util.List<androidx.work.WorkInfo>> workLiveData =
+                    androidx.work.WorkManager.getInstance(requireContext())
+                            .getWorkInfosForUniqueWorkLiveData("publish_post_" + publishedPostId);
+            androidx.lifecycle.Observer<java.util.List<androidx.work.WorkInfo>> workObserver = workInfos -> {
+                if (!isAdded() || workInfos == null || workInfos.isEmpty()) return;
+                androidx.work.WorkInfo workInfo = selectActivePublishWorkInfo(workInfos, scheduledWorkId, trackedWorkId);
+                if (workInfo == null) return;
+                if (workInfo.getState() == androidx.work.WorkInfo.State.RUNNING) {
+                    sawRunning[0] = true;
+                    return;
+                }
+                if (sawRunning[0] && workInfo.getState() == androidx.work.WorkInfo.State.ENQUEUED) {
+                    if (progressDialog.isShowing()) {
+                        progressDialog.dismiss();
+                    }
+                    if (activePublishProgressDialog == progressDialog) {
+                        activePublishProgressDialog = null;
+                    }
+                    if (!retryToastShown[0]) {
+                        retryToastShown[0] = true;
+                        Toast.makeText(getContext(), getString(R.string.create_publish_retrying_background), Toast.LENGTH_LONG).show();
+                    }
+                    return;
+                }
+                if (workInfo.getState().isFinished()) {
+                    if (handledFinished[0]) return;
+                    handledFinished[0] = true;
+                    clearActivePublishWorkObserver();
+                    if (progressDialog.isShowing()) {
+                        progressDialog.dismiss();
+                    }
+                    if (activePublishProgressDialog == progressDialog) {
+                        activePublishProgressDialog = null;
+                    }
+                    if (currentPost == null || currentPost.getId() != publishedPostId) return;
 
-                            Post updatedPost = com.tuankiet.myapplication.data.DatabaseHelper.getInstance(requireContext()).getPostById(publishedPostId);
-                            if (updatedPost == null) {
-                                updatedPost = currentPost;
-                            } else {
-                                currentPost = updatedPost;
-                            }
+                    Post updatedPost = com.tuankiet.myapplication.data.DatabaseHelper.getInstance(requireContext()).getPostById(publishedPostId);
+                    if (updatedPost == null) {
+                        updatedPost = currentPost;
+                    } else {
+                        currentPost = updatedPost;
+                    }
 
-                            if (workInfo.getState() == androidx.work.WorkInfo.State.SUCCEEDED) {
-                                com.tuankiet.myapplication.worker.CommentSyncWorker.scheduleSimulatedSync(requireContext(), 12);
-                                showPublishSuccessBottomSheet(updatedPost);
-                            } else {
-                                String errorMsg = workInfo.getOutputData().getString(com.tuankiet.myapplication.worker.PostPublisherWorker.OUTPUT_ERROR_MESSAGE);
-                                if (errorMsg == null || errorMsg.isEmpty()) errorMsg = updatedPost.getPublishError();
-                                if (errorMsg == null || errorMsg.isEmpty()) errorMsg = getString(com.tuankiet.myapplication.R.string.message_authentication_failed_or_the_server_rejected_the_post);
-
-                                com.tuankiet.myapplication.util.AppDialogHelper.showInfoSheet(
-                                        requireContext(),
-                                        getString(com.tuankiet.myapplication.R.string.message_unable_to_publish),
-                                        getString(com.tuankiet.myapplication.R.string.message_unable_to_finish_publishing_n_n) + errorMsg + getString(com.tuankiet.myapplication.R.string.message_n_ncheck_your_account_settings_or_try_again_later),
-                                        getString(com.tuankiet.myapplication.R.string.message_ok),
-                                        null,
-                                        () -> {
-                                            if (getActivity() instanceof MainActivity) {
-                                                ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
-                                            }
-                                        },
-                                        null
-                                );
-                            }
+                    if (workInfo.getState() == androidx.work.WorkInfo.State.SUCCEEDED) {
+                        com.tuankiet.myapplication.worker.CommentSyncWorker.scheduleSimulatedSync(requireContext(), 12);
+                        if (!isHidden() && isResumed()) {
+                            showPublishSuccessBottomSheet(updatedPost);
+                        } else {
+                            resetFormAfterPublish();
                         }
-                    });
+                    } else {
+                        String errorMsg = workInfo.getOutputData().getString(com.tuankiet.myapplication.worker.PostPublisherWorker.OUTPUT_ERROR_MESSAGE);
+                        if (errorMsg == null || errorMsg.isEmpty()) errorMsg = updatedPost.getPublishError();
+                        if (errorMsg == null || errorMsg.isEmpty()) errorMsg = getString(com.tuankiet.myapplication.R.string.message_authentication_failed_or_the_server_rejected_the_post);
+
+                        if (!isHidden() && isResumed()) {
+                            com.tuankiet.myapplication.util.AppDialogHelper.showInfoSheet(
+                                    requireContext(),
+                                    getString(com.tuankiet.myapplication.R.string.message_unable_to_publish),
+                                    getString(com.tuankiet.myapplication.R.string.message_unable_to_finish_publishing_n_n) + errorMsg + getString(com.tuankiet.myapplication.R.string.message_n_ncheck_your_account_settings_or_try_again_later),
+                                    getString(com.tuankiet.myapplication.R.string.message_ok),
+                                    null,
+                                    () -> {
+                                        if (getActivity() instanceof MainActivity) {
+                                            ((MainActivity) getActivity()).navigateToTab(R.id.nav_home);
+                                        }
+                                    },
+                                    null
+                            );
+                        }
+                    }
+                }
+            };
+            activePublishWorkLiveData = workLiveData;
+            activePublishWorkObserver = workObserver;
+            workLiveData.observe(getViewLifecycleOwner(), workObserver);
         } else {
             // Chế độ Offline Queue (chỉ enqueue 1 work thống nhất để tránh chạy song song đăng trùng)
             com.tuankiet.myapplication.worker.PostPublisherWorker.schedulePostPublish(
@@ -1726,6 +1829,11 @@ public class CreatePostFragment extends Fragment {
     @Override
     public void onDestroyView() {
         imageRequestVersion++;
+        clearActivePublishWorkObserver();
+        if (activeHookPickerDialog != null && activeHookPickerDialog.isShowing()) {
+            activeHookPickerDialog.dismiss();
+        }
+        activeHookPickerDialog = null;
         if (activePublishProgressDialog != null && activePublishProgressDialog.isShowing()) {
             activePublishProgressDialog.dismiss();
         }

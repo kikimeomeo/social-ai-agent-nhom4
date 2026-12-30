@@ -211,6 +211,19 @@ public class SettingsFragment extends Fragment {
                 }
 
                 @Override
+                public void onUnverified(SocialPlatform platform, String message) {
+                    if (isAdded() && binding != null) {
+                        binding.btnRefreshFbToken.setEnabled(true);
+                        rememberStoredTokens();
+                        String msg = (message != null && !message.trim().isEmpty())
+                                ? message
+                                : getString(com.tuankiet.myapplication.R.string.social_connection_error);
+                        Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
+                        refreshAccountDisplay();
+                    }
+                }
+
+                @Override
                 public void onError(String errorMessage) {
                     if (isAdded() && binding != null) {
                         binding.btnRefreshFbToken.setEnabled(true);
@@ -288,6 +301,19 @@ public class SettingsFragment extends Fragment {
                         binding.btnRefreshThreadsToken.setEnabled(true);
                         rememberStoredTokens();
                         Toast.makeText(getContext(), getString(com.tuankiet.myapplication.R.string.social_connection_updated), Toast.LENGTH_LONG).show();
+                        refreshAccountDisplay();
+                    }
+                }
+
+                @Override
+                public void onUnverified(SocialPlatform platform, String message) {
+                    if (isAdded() && binding != null) {
+                        binding.btnRefreshThreadsToken.setEnabled(true);
+                        rememberStoredTokens();
+                        String msg = (message != null && !message.trim().isEmpty())
+                                ? message
+                                : getString(com.tuankiet.myapplication.R.string.social_connection_error);
+                        Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
                         refreshAccountDisplay();
                     }
                 }
