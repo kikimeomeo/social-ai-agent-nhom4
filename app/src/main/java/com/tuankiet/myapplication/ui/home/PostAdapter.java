@@ -101,8 +101,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#ECFDF5"));
             } else if (Post.STATUS_PUBLISHING.equals(status)) {
                 binding.tvStatusBadge.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_publishing_2));
-                binding.tvStatusBadge.setTextColor(Color.parseColor("#0284C7"));
-                binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#E0F2FE"));
+                binding.tvStatusBadge.setTextColor(Color.parseColor("#C15F3C"));
+                binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#F7EBE5"));
             } else if (Post.STATUS_HANDED_OFF.equals(status)) {
                 binding.tvStatusBadge.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_handed_off));
                 binding.tvStatusBadge.setTextColor(Color.parseColor("#7C3AED"));
@@ -121,22 +121,32 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 binding.tvStatusBadge.setBackgroundColor(Color.parseColor("#FEF2F2"));
             }
 
-            // Per-channel status & Quick open URL buttons
+            // Per-channel status (only show if channels are not uniformly published/draft) & Quick open URL buttons
             StringBuilder channelSummary = new StringBuilder();
-            if (post.isTargetFacebook()) {
-                channelSummary.append("FB: ").append(formatChannelLabel(post.getFbChannelStatus()));
-            }
-            if (post.isTargetThreads()) {
-                if (channelSummary.length() > 0) channelSummary.append("  •  ");
-                channelSummary.append("Threads: ").append(formatChannelLabel(post.getThreadsChannelStatus()));
+            boolean hideRedundantStatus = Post.STATUS_PUBLISHED.equals(status) || Post.STATUS_DRAFT.equals(status);
+            if (!hideRedundantStatus) {
+                if (post.isTargetFacebook()) {
+                    channelSummary.append("FB: ").append(formatChannelLabel(post.getFbChannelStatus()));
+                }
+                if (post.isTargetThreads()) {
+                    if (channelSummary.length() > 0) channelSummary.append("  •  ");
+                    channelSummary.append("Threads: ").append(formatChannelLabel(post.getThreadsChannelStatus()));
+                }
             }
 
             boolean hasFbUrl = isValidHttpUrl(post.getFbPostUrl());
             boolean hasThreadsUrl = isValidHttpUrl(post.getThreadsPostUrl());
 
+            if (channelSummary.length() > 0) {
+                binding.tvChannelStatus.setVisibility(View.VISIBLE);
+                binding.tvChannelStatus.setText(channelSummary.toString());
+            } else {
+                binding.tvChannelStatus.setVisibility(View.INVISIBLE);
+                binding.tvChannelStatus.setText("");
+            }
+
             if (channelSummary.length() > 0 || hasFbUrl || hasThreadsUrl) {
                 binding.layoutPostFooter.setVisibility(View.VISIBLE);
-                binding.tvChannelStatus.setText(channelSummary.toString());
             } else {
                 binding.layoutPostFooter.setVisibility(View.GONE);
             }
@@ -170,21 +180,43 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 StringBuilder metricText = new StringBuilder();
                 for (int i = 0; i < channelMetrics.size(); i++) {
                     com.tuankiet.myapplication.data.DatabaseHelper.ChannelMetricSnapshot snap = channelMetrics.get(i);
-                    if (i > 0) metricText.append("  •  ");
-                    String chPrefix = snap.platform == com.tuankiet.myapplication.model.SocialPlatform.THREADS ? "Threads" : "FB";
-                    metricText.append(chPrefix).append(": ")
-                            .append(String.format(Locale.US, "%,d %s · %,d %s", snap.likes, likesLabel, snap.comments, commentsLabel));
-                    if (snap.hasShares && snap.shares > 0) {
-                        metricText.append(String.format(Locale.US, " · %,d %s", snap.shares, sharesLabel));
+                    StringBuilder part = new StringBuilder();
+                    if (snap.likes > 0) {
+                        part.append(String.format(Locale.US, "%,d %s", snap.likes, likesLabel));
                     }
-                    if(snap.reach>=0)metricText.append(ctx.getString(com.tuankiet.myapplication.R.string.analytics_views,snap.reach));
-                    metricText.append(snap.engagementRate()>=0?
-                        ctx.getString(com.tuankiet.myapplication.R.string.analytics_post_er,snap.engagementRate()):
-                        ctx.getString(com.tuankiet.myapplication.R.string.analytics_post_er_unknown));
+                    if (snap.comments > 0) {
+                        if (part.length() > 0) part.append(" · ");
+                        part.append(String.format(Locale.US, "%,d %s", snap.comments, commentsLabel));
+                    }
+                    if (snap.hasShares && snap.shares > 0) {
+                        if (part.length() > 0) part.append(" · ");
+                        part.append(String.format(Locale.US, "%,d %s", snap.shares, sharesLabel));
+                    }
+                    if (snap.reach > 0) {
+                        String viewSnippet = ctx.getString(com.tuankiet.myapplication.R.string.analytics_views, snap.reach).replaceFirst("^\\s*·\\s*", "");
+                        if (part.length() > 0) part.append(" · ");
+                        part.append(viewSnippet);
+                    }
+                    double er = snap.engagementRate();
+                    if (er > 0.0) {
+                        String erSnippet = ctx.getString(com.tuankiet.myapplication.R.string.analytics_post_er, er).replaceFirst("^\\s*·\\s*", "");
+                        if (part.length() > 0) part.append(" · ");
+                        part.append(erSnippet);
+                    }
+                    if (part.length() > 0) {
+                        if (metricText.length() > 0) metricText.append("  •  ");
+                        String chPrefix = snap.platform == com.tuankiet.myapplication.model.SocialPlatform.THREADS ? "Threads" : "FB";
+                        metricText.append(chPrefix).append(": ").append(part);
+                    }
                 }
-                binding.tvMetrics.setText(metricText.toString());
+                if (metricText.length() > 0) {
+                    binding.tvMetrics.setVisibility(View.VISIBLE);
+                    binding.tvMetrics.setText(metricText.toString());
+                } else {
+                    binding.tvMetrics.setVisibility(View.GONE);
+                }
             } else {
-                binding.tvMetrics.setText(ctx.getString(com.tuankiet.myapplication.R.string.message_no_metrics_available_yet));
+                binding.tvMetrics.setVisibility(View.GONE);
             }
 
             CharSequence timeStr = DateUtils.getRelativeTimeSpanString(

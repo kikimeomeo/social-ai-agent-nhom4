@@ -91,8 +91,8 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
                     ? badge.getContext().getString(com.tuankiet.myapplication.R.string.message_question_faq)
                     : badge.getContext().getString(com.tuankiet.myapplication.R.string.message_question);
             badge.setText(label);
-            badge.setTextColor(Color.parseColor("#0369A1"));
-            badge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#E0F2FE")));
+            badge.setTextColor(Color.parseColor("#9E4728"));
+            badge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#F7EBE5")));
         } else if (CommentItem.CATEGORY_SUGGESTION.equalsIgnoreCase(cat)) {
             badge.setText(badge.getContext().getString(com.tuankiet.myapplication.R.string.message_suggestion));
             badge.setTextColor(Color.parseColor("#6D28D9"));
@@ -214,22 +214,22 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             binding.tvReplyStatusBadge.setBackground(null);
             if (item.isAnswered()) {
                 binding.tvReplyStatusBadge.setText(item.isAutoReplied() ? binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_replied_automatically) : binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.filter_status_answered));
-                binding.tvReplyStatusBadge.setTextColor(Color.parseColor("#0D9488"));
+                binding.tvReplyStatusBadge.setTextColor(Color.parseColor("#15803D"));
                 binding.tvTapHint.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_view_reply));
             } else {
                 binding.tvReplyStatusBadge.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.filter_status_unanswered));
-                binding.tvReplyStatusBadge.setTextColor(Color.parseColor("#D97706"));
+                binding.tvReplyStatusBadge.setTextColor(Color.parseColor("#B45309"));
                 binding.tvTapHint.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.ui_tap_to_review_and_reply));
             }
 
-            // AI Confidence Meta
+            // Show confidence indicator ONLY when AI confidence is below threshold (avoid noisy "AI 95%" on every row)
             int confidencePct = (int) Math.round(item.getAiConfidence() * 100.0);
             if (item.getAiConfidence() < CommentSafetyPolicy.MIN_AUTO_REPLY_CONFIDENCE) {
+                binding.tvConfidenceMeta.setVisibility(View.VISIBLE);
                 binding.tvConfidenceMeta.setText(binding.getRoot().getContext().getString(com.tuankiet.myapplication.R.string.message_ai_confidence_is_low) + confidencePct + "%)");
-                binding.tvConfidenceMeta.setTextColor(Color.parseColor("#D97706"));
+                binding.tvConfidenceMeta.setTextColor(Color.parseColor("#B45309"));
             } else {
-                binding.tvConfidenceMeta.setText("• AI " + confidencePct + "%");
-                binding.tvConfidenceMeta.setTextColor(Color.parseColor("#8C837A"));
+                binding.tvConfidenceMeta.setVisibility(View.GONE);
             }
 
             // Safety Warning Banner (Negative / Spam / PII / Low AI Confidence)

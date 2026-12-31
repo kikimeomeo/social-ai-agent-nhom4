@@ -3,49 +3,49 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <!-- SocialAI Brand Colors: Ngọc Biển & Trắng Ngà -->
-    <color name="primary">#0284C7</color>
-    <color name="primary_dark">#0369A1</color>
-    <color name="primary_light">#E0F2FE</color>
-    <color name="primary_variant">#22D3EE</color>
-    <color name="accent_cyan">#22D3EE</color>
-    <color name="accent_purple">#0EA5E9</color>
-    <color name="hero_start">#0369A1</color>
-    <color name="hero_end">#22D3EE</color>
+    <!-- SocialAI Brand Colors: Claude Terracotta & Warm Paper -->
+    <color name="primary">#C15F3C</color>
+    <color name="primary_dark">#9E4728</color>
+    <color name="primary_light">#F7EBE5</color>
+    <color name="primary_variant">#C96442</color>
+    <color name="accent_cyan">#C96442</color>
+    <color name="accent_purple">#C15F3C</color>
+    <color name="hero_start">#B65332</color>
+    <color name="hero_end">#C96442</color>
 
     <!-- Platform Brands -->
     <color name="facebook_blue">#1877F2</color>
     <color name="facebook_light">#E7F3FF</color>
-    <color name="threads_dark">#1C1917</color>
-    <color name="threads_light">#F3EFE7</color>
+    <color name="threads_dark">#1F1E1C</color>
+    <color name="threads_light">#F4F3EE</color>
     <color name="linkedin_blue">#0A66C2</color>
     <color name="linkedin_light">#E8F4F8</color>
 
-    <!-- Neutrals & Surfaces (Trắng Ngà mềm mại) -->
-    <color name="bg_main">#FBF9F5</color>
-    <color name="bg_soft_fill">#EBF7FD</color>
-    <color name="bg_soft_alt">#F3EFE7</color>
+    <!-- Neutrals & Surfaces (Kem giấy nhạt & Xám ấm) -->
+    <color name="bg_main">#FAF9F5</color>
+    <color name="bg_soft_fill">#F4F3EE</color>
+    <color name="bg_soft_alt">#ECEAE2</color>
     <color name="card_bg">#FFFFFF</color>
-    <color name="card_stroke">#EAE5DC</color>
-    <color name="divider">#EAE5DC</color>
-    <color name="text_primary">#1C1917</color>
-    <color name="text_secondary">#78716C</color>
-    <color name="text_muted">#8C837A</color>
+    <color name="card_stroke">#E5E1D6</color>
+    <color name="divider">#E5E1D6</color>
+    <color name="text_primary">#1F1E1C</color>
+    <color name="text_secondary">#6B675E</color>
+    <color name="text_muted">#8D887C</color>
 
     <!-- Badges & Statuses -->
-    <color name="status_green">#0D9488</color>
-    <color name="status_green_bg">#CCFBF1</color>
-    <color name="status_blue">#0284C7</color>
-    <color name="status_blue_bg">#E0F2FE</color>
+    <color name="status_green">#15803D</color>
+    <color name="status_green_bg">#DCFCE7</color>
+    <color name="status_blue">#C15F3C</color>
+    <color name="status_blue_bg">#F7EBE5</color>
     <color name="status_purple">#6D28D9</color>
     <color name="status_purple_bg">#EDE9FE</color>
-    <color name="status_amber">#D97706</color>
+    <color name="status_amber">#B45309</color>
     <color name="status_amber_bg">#FEF3C7</color>
-    <color name="status_red">#E11D48</color>
+    <color name="status_red">#BE123C</color>
     <color name="status_red_bg">#FFE4E6</color>
 
     <!-- UI Helpers -->
-    <color name="stepper_active">#0284C7</color>
-    <color name="stepper_inactive">#D6D0C4</color>
-    <color name="shimmer_bg">#F3EFE7</color>
+    <color name="stepper_active">#C15F3C</color>
+    <color name="stepper_inactive">#B1ADA1</color>
+    <color name="shimmer_bg">#F4F3EE</color>
 </resources>

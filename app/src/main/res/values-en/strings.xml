@@ -238,7 +238,7 @@
     <string name="ui_post">"Post: "</string>
     <string name="ui_controlled_auto_reply">Controlled auto-reply</string>
     <string name="ui_praise_and_faqs_only_negative_personal_and_uncertain_content_bloc">Auto-reply Praise &amp; FAQs only</string>
-    <string name="ui_run_controlled_auto_reply">Run Bot</string>
+    <string name="ui_run_controlled_auto_reply">Auto-reply</string>
     <string name="ui_reset_filters">Reset filters</string>
     <string name="ui_no_matching_comments">No matching comments</string>
     <string name="ui_change_the_channel_post_or_status_filter_or_pull_down_to_sync">Change the channel, post or status filter, or pull down to sync.</string>
@@ -272,7 +272,7 @@
     <string name="ui_estimated_cost_based_on_standard_api_pricing">Estimated cost based on standard API pricing.</string>
     <string name="ui_prompt">PROMPT</string>
     <string name="ui_ai_output">AI OUTPUT</string>
-    <string name="ui_tap_to_review_and_reply">Tap to review and reply</string>
+    <string name="ui_tap_to_review_and_reply">Reply</string>
     <string name="ui_published_2">Published</string>
     <string name="message_offline_showing_saved_data" formatted="false">Offline: Showing saved data</string>
     <string name="message_step" formatted="false">"Step "</string>
@@ -475,8 +475,8 @@
     <string name="message_comment_sync_incomplete_please_try_again" formatted="false">Comment sync incomplete. Please try again.</string>
     <string name="message_auto_reply_enabled_praise_and_faqs_only" formatted="false">Auto-reply enabled (praise and FAQs only)</string>
     <string name="message_auto_reply_disabled_all_comments_require_manual_approval" formatted="false">Auto-reply disabled — All comments require manual approval</string>
-    <string name="message_on_praise_and_faqs_only_negative_personal_and_uncertain_content_b" formatted="false">ON • Praise and FAQs only • Negative, personal and uncertain content blocked</string>
-    <string name="message_off_ai_classification_and_suggestions_only" formatted="false">OFF • AI classification and suggestions only</string>
+    <string name="message_on_praise_and_faqs_only_negative_personal_and_uncertain_content_b" formatted="false">Praise &amp; FAQs only</string>
+    <string name="message_off_ai_classification_and_suggestions_only" formatted="false">Auto-reply off — suggestions only</string>
     <string name="message_controlled_auto_reply_results_n_n" formatted="false">Controlled auto-reply results:\n\n</string>
     <string name="message_replied_automatically_2" formatted="false">" Replied automatically: "</string>
     <string name="message_safe_comments" formatted="false">" safe comments"</string>

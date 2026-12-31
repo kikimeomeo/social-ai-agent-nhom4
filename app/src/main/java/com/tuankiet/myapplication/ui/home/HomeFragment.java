@@ -57,11 +57,23 @@ public class HomeFragment extends Fragment {
             boolean dbConnected,
             boolean primaryOAuthExpired,
             boolean demoMode) {
+        return resolveFacebookDisplayState(
+                primaryOAuthToken, effectivePageToken, dbConnected, primaryOAuthExpired, false, demoMode
+        );
+    }
+
+    public static ChannelDisplayState resolveFacebookDisplayState(
+            String primaryOAuthToken,
+            String effectivePageToken,
+            boolean dbConnected,
+            boolean primaryOAuthExpired,
+            boolean dedicatedPageExpired,
+            boolean demoMode) {
         String primary = primaryOAuthToken != null ? primaryOAuthToken.trim() : "";
         String page = effectivePageToken != null ? effectivePageToken.trim() : "";
         boolean hasDedicatedPageToken = !page.isEmpty() && !page.equals(primary);
         if (hasDedicatedPageToken) {
-            return ChannelDisplayState.CONNECTED;
+            return dedicatedPageExpired ? ChannelDisplayState.EXPIRED : ChannelDisplayState.CONNECTED;
         }
         if (!primary.isEmpty()) {
             return (!dbConnected || primaryOAuthExpired)
@@ -69,6 +81,38 @@ public class HomeFragment extends Fragment {
                     : ChannelDisplayState.CONNECTED;
         }
         return demoMode ? ChannelDisplayState.DEMO : ChannelDisplayState.DISCONNECTED;
+    }
+
+    public static String resolveThreadsDisplayHandle(
+            boolean realConnected,
+            @Nullable String prefsUsername,
+            @Nullable String accountHandle) {
+        String candidate = null;
+        if (realConnected && prefsUsername != null && !prefsUsername.trim().isEmpty()) {
+            candidate = prefsUsername.trim();
+        } else if (accountHandle != null && !accountHandle.trim().isEmpty()) {
+            candidate = accountHandle.trim();
+        }
+        if (candidate == null || candidate.isEmpty() || candidate.contains(" ") || "@".equals(candidate)) {
+            return "Threads";
+        }
+        return candidate.startsWith("@") ? candidate : ("@" + candidate);
+    }
+
+    public static void preparePostForManualRetry(Post post) {
+        if (post == null) return;
+        post.setUserApproved(true);
+        post.setStatus(Post.STATUS_PENDING);
+        post.setRetryCount(0);
+        post.setPublishError(null);
+        if (post.isTargetFacebook() && !post.isPublishedFacebook()) {
+            post.setFbChannelStatus(Post.STATUS_PENDING);
+            post.setFbError(null);
+        }
+        if (post.isTargetThreads() && !post.isPublishedThreads()) {
+            post.setThreadsChannelStatus(Post.STATUS_PENDING);
+            post.setThreadsError(null);
+        }
     }
 
     private FragmentHomeBinding binding;
@@ -208,8 +252,7 @@ public class HomeFragment extends Fragment {
         if (post.getIdempotencyKey() == null || post.getIdempotencyKey().trim().isEmpty()) {
             post.setIdempotencyKey(UUID.randomUUID().toString());
         }
-        post.setUserApproved(true);
-        post.setStatus(Post.STATUS_PENDING);
+        preparePostForManualRetry(post);
         repository.updatePost(post);
         loadData();
 
@@ -280,11 +323,13 @@ public class HomeFragment extends Fragment {
         List<SocialAccount> accounts = repository.getAccounts();
         for (SocialAccount acc : accounts) {
             if (acc.getPlatform() == SocialPlatform.FACEBOOK) {
+                boolean fbTokenExpired = prefs.isFacebookTokenExpired();
                 ChannelDisplayState fbState = resolveFacebookDisplayState(
                         primaryFbToken,
                         pageFbToken,
                         acc.isConnected(),
-                        prefs.isFacebookTokenExpired(),
+                        fbTokenExpired,
+                        fbTokenExpired,
                         demoMode
                 );
                 boolean realFbConnected = fbState == ChannelDisplayState.CONNECTED;
@@ -313,15 +358,11 @@ public class HomeFragment extends Fragment {
             } else if (acc.getPlatform() == SocialPlatform.THREADS) {
                 boolean thExpired = hasThToken && (!acc.isConnected() || prefs.isThreadsTokenExpired());
                 boolean realThConnected = hasThToken && !thExpired;
-                String rawHandle = realThConnected && prefs.getThreadsUsername() != null && !prefs.getThreadsUsername().trim().isEmpty()
-                        ? prefs.getThreadsUsername().trim()
-                        : (acc.getHandle() != null ? acc.getHandle().trim() : "@aitech.vn");
-                if (rawHandle.contains(" ")) {
-                    rawHandle = "@aitech.vn";
-                }
-                if (!rawHandle.startsWith("@")) {
-                    rawHandle = "@" + rawHandle;
-                }
+                String rawHandle = resolveThreadsDisplayHandle(
+                        realThConnected,
+                        prefs.getThreadsUsername(),
+                        acc.getHandle()
+                );
                 binding.tvThreadsProfileName.setText(rawHandle);
                 boolean hasRealFollowers = realThConnected && acc.getFollowerCount() > 0 && acc.getFollowerCount() != 8920;
                 binding.tvThreadsFollowers.setText(hasRealFollowers

@@ -24,7 +24,7 @@ Trong thời đại số hóa, việc sáng tạo nội dung và duy trì tươn
 flowchart TD
     UI["📱 Tầng Giao Diện (ViewBinding / Material 3)"] --> Agent["🤖 Tầng Điều Phối AI (AIAgentOrchestrator)"]
     UI --> Repo["📦 Tầng Dữ Liệu & Repository (SQLite / Cache)"]
-    Agent --> LLM["🌐 Multi-Provider LLM API (Gemini / OpenRouter)"]
+    Agent --> LLM["🌐 Multi-Provider LLM API (Gemini / Groq / OpenRouter)"]
     Repo --> Social["🌐 Meta Graph API (Threads / Facebook)"]
     Repo --> Worker["⚙️ Xử Lý Ngầm (Android WorkManager)"]
 ```
@@ -39,7 +39,8 @@ flowchart TD
   * `ui/`: Các Fragment giao diện 5 Tab chức năng (`home`, `create`, `inbox`, `analytics`, `settings`) và `custom/` (`CustomAnalyticsChartView`).
   * `util/`: Kết nối HTTP (`OkHttp 4`), parse JSON (`Gson`), gọi Meta API (`RealSocialPublisher`), thông báo (`NotificationHelper`) và kiểm tra mạng (`NetworkUtils`).
   * `worker/`: Xử lý tác vụ chạy ngầm và hàng đợi ngoại tuyến (`Android WorkManager`).
-* **Trí tuệ nhân tạo (LLM Providers - BYOK):** Hỗ trợ $\ge 2$ nhà cung cấp LLM theo cấu hình BYOK: Google Gemini API (`gemini-3.1-flash-lite` kèm danh sách model dự phòng) và OpenRouter / OpenAI.
+* **Trí tuệ nhân tạo (LLM Providers - BYOK):** Hỗ trợ **3 nhà cung cấp LLM** theo cấu hình BYOK kèm mã hóa AES-256-GCM, chọn model riêng cho từng tác vụ, giám sát hạn mức ngân sách (`LlmBudgetManager`) và tự động chuyển đổi dự phòng (`LlmFailoverHelper`): **Google Gemini**, **Groq** và **OpenRouter**.
+* **Tìm & minh họa hình ảnh đa nguồn:** Tìm kiếm ảnh web song song (Google / Bing / Openverse) kèm cơ chế fallback dựng ảnh template Canvas cục bộ khi mất mạng.
 * **Kết nối Mạng xã hội:** Meta Graph API chính thức cho 2 kênh mục tiêu:
   * **Threads API v1.0** (Đăng bài container 2 bước, lấy permalink, đọc replies, gửi phản hồi).
   * **Facebook Graph API v19.0** (Facebook Page).
@@ -57,8 +58,17 @@ flowchart TD
 | **F5** | **Đăng mạng xã hội** | `[B] Bắt buộc` | Xuất bản đa kênh đồng thời; quản lý trạng thái từng kênh; hàng đợi ngoại tuyến **Offline Queue** bằng `WorkManager`; chống đăng trùng lặp (idempotency); tự retry lỗi mạng/rate limit & báo rõ lý do lỗi; lưu URL mở bài gốc. |
 | **F6** | **Đọc & Trả lời bình luận** | `[B] Bắt buộc` | Hộp thư Inbox hợp nhất có bộ lọc theo kênh, bài viết, trạng thái; kéo làm mới + đồng bộ nền (`CommentSyncWorker`); AI phân loại cảm xúc (Câu hỏi, Khen ngợi, Góp ý, Tiêu cực, Spam); gợi ý trả lời; **tự động trả lời có kiểm soát (chỉ khen ngợi/FAQ, tuyệt đối chặn comment tiêu cực/nhạy cảm)**. |
 | **F7** | **Theo dõi tăng trưởng** | `[B] Bắt buộc` | Thống kê số liệu từng bài (like, comment, share, reach, engagement rate); lưu số liệu định kỳ vào SQLite để vẽ **Biểu đồ tăng trưởng** (`CustomAnalyticsChartView`); Dashboard tổng quan (follower theo thời gian, tương tác theo tuần, top bài viết, so sánh giữa các kênh). |
-| **F8** | **Quản lý API Key (BYOK)** | `[B] Bắt buộc` | Hỗ trợ $\ge 2$ nhà cung cấp LLM (Gemini, OpenRouter/OpenAI); kiểm tra key hợp lệ khi nhập; lưu an toàn trong thiết bị (không gửi qua server trung gian); che key dạng `••••`; cấu hình model riêng theo tác vụ; giám sát token & chi phí ngày/tháng. |
+| **F8** | **Quản lý API Key (BYOK)** | `[B] Bắt buộc` | Hỗ trợ **3 nhà cung cấp LLM** (**Google Gemini, Groq, OpenRouter**); kiểm tra key & model khả dụng; mã hóa **AES-256-GCM** trong thiết bị (không gửi qua server trung gian); che key dạng `••••`; cấu hình 3 model riêng theo tác vụ (viết bài, bình luận, tìm ảnh); giám sát token & chi phí ngày/tháng. |
 | **F9** | **Cài đặt chung & Offline** | `[B] Bắt buộc` | Hỗ trợ chuyển đổi đa ngôn ngữ giao diện (**VI / EN**); chế độ **Offline** cho phép xem lại bản nháp, lịch sử bình luận và số liệu thống kê đã lưu trong máy. |
+
+### Các tính năng Nâng cao `[N]` đã hoàn thiện thực tế (7 tính năng)
+1. **F4 `[N]` — Cảnh báo an toàn trước khi đăng (`Safety Pre-check`):** Phát hiện từ ngữ nhạy cảm, thông tin cá nhân (SĐT, email, CCCD/STK) và số liệu chưa rõ nguồn dẫn theo mức độ cảnh báo vàng/đỏ.
+2. **F4 `[N]` — Sinh 3 phương án câu mở đầu (`3 Hook Options`):** Tạo 3 phong cách Hook (*Gây chú ý*, *Đặt câu hỏi*, *Số liệu/Thực tế*) cho người dùng chọn áp dụng trực tiếp ở cả Bước 3 và màn hình Preview.
+3. **F6 `[N]` — Local Push Notification & Deep Link:** Đồng bộ bình luận nền định kỳ, xin quyền `POST_NOTIFICATIONS` (Android 13+) và bắn thông báo nhấn vào mở thẳng hộp thoại trả lời đúng bình luận đó.
+4. **F7 `[N]` — Báo cáo tăng trưởng tuần do AI viết (`AI Weekly Insights`):** Tổng hợp dữ liệu tăng trưởng từ SQLite và gọi LLM phân tích xu hướng tăng/giảm cùng đề xuất cho tuần kế tiếp (có cache & chế độ local fallback).
+5. **F8 `[N]` — Hạn mức ngân sách ngày/tháng (`Budget Limit`):** Theo dõi token ngày & chi phí tháng trên SQLite `llm_usage`; chạm 80% hiển thị cảnh báo vàng, chạm 100% tạm dừng gọi LLM và gợi ý mở Cài đặt hoặc chuyển sang Demo Mode.
+6. **F8 `[N]` — Tự động Failover nhà cung cấp LLM (`Cross-Provider Failover`):** Khi nhà cung cấp chính gặp HTTP 429 hoặc 5xx, tự động chuyển sang nhà cung cấp dự phòng đã xác minh (Gemini / Groq / OpenRouter) và ghi nhận rõ trong Agent Logs.
+7. **F8 `[N]` — Chế độ Demo dùng thử (`Demo Mode`):** Cho phép trải nghiệm toàn bộ luồng tạo bài, duyệt bài, inbox và thống kê mà không cần nhập API Key thật.
 
 ---
 

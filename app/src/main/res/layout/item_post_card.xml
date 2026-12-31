@@ -10,9 +10,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="12dp">
 
-        <!-- Row 1: Title + Status Pill (matching Ảnh 2) -->
+        <!-- Row 1: Title + Status Pill -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -28,7 +29,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/text_primary"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 tools:text="AI Agent trong giáo dục" />
 
@@ -51,29 +52,32 @@
             android:id="@+id/tvContentSnippet"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="4dp"
             android:ellipsize="end"
+            android:lineSpacingExtra="1.5dp"
             android:maxLines="2"
             android:textColor="@color/text_secondary"
-            android:textSize="11sp"
+            android:textSize="11.5sp"
             tools:text="Ứng dụng Multi-Agent tự động hoá lập kế hoạch nội dung..." />
 
-        <!-- Row 3: Metrics (Per-channel Likes, Comments, Shares — clean without junk emojis) -->
+        <!-- Row 3: Metrics (Compact & hidden when unavailable) -->
         <TextView
             android:id="@+id/tvMetrics"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:textColor="@color/text_secondary"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/text_muted"
             android:textSize="11sp"
-            tools:text="FB: 34 thích · 2 bình luận" />
+            tools:text="Threads: 50 xem · 2 bình luận" />
 
-        <!-- Row 3: Per-channel status & Quick open original URL buttons -->
+        <!-- Row 4: Per-channel status (only when diverged) & Quick open URL chips -->
         <LinearLayout
             android:id="@+id/layoutPostFooter"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:visibility="gone">
@@ -85,8 +89,8 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/text_secondary"
-                android:textSize="10sp"
+                android:textColor="@color/text_muted"
+                android:textSize="10.5sp"
                 tools:text="FB: Đã đăng • Threads: Đang chờ" />
 
             <TextView
@@ -95,12 +99,12 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_soft_pill"
-                android:backgroundTint="#EFF6FF"
+                android:backgroundTint="@color/facebook_light"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="3dp"
                 android:text="Facebook"
-                android:textColor="#1877F2"
-                android:textSize="10sp"
+                android:textColor="@color/facebook_blue"
+                android:textSize="10.5sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
@@ -110,12 +114,12 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_soft_pill"
-                android:backgroundTint="#F3F4F6"
+                android:backgroundTint="@color/bg_soft_fill"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="3dp"
                 android:text="Threads"
-                android:textColor="#111827"
-                android:textSize="10sp"
+                android:textColor="@color/text_primary"
+                android:textSize="10.5sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
         </LinearLayout>

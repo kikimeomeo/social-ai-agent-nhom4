@@ -48,26 +48,26 @@ public class CustomAnalyticsChartView extends View {
     }
 
     private void init() {
-        axisPaint.setColor(Color.parseColor("#EAE5DC"));
+        axisPaint.setColor(Color.parseColor("#E5E1D6"));
         axisPaint.setStrokeWidth(2f);
 
-        gridPaint.setColor(Color.parseColor("#F3EFE7"));
+        gridPaint.setColor(Color.parseColor("#F4F3EE"));
         gridPaint.setStrokeWidth(1.5f);
 
-        labelPaint.setColor(Color.parseColor("#78716C"));
+        labelPaint.setColor(Color.parseColor("#6B675E"));
         labelPaint.setTextSize(spToPx(11));
         labelPaint.setTextAlign(Paint.Align.CENTER);
 
         fbBarPaint.setColor(Color.parseColor("#1877F2"));
-        liBarPaint.setColor(Color.parseColor("#1C1917"));
+        liBarPaint.setColor(Color.parseColor("#1F1E1C"));
 
-        linePaint.setColor(Color.parseColor("#0284C7"));
+        linePaint.setColor(Color.parseColor("#C15F3C"));
         linePaint.setStrokeWidth(4f);
         linePaint.setStyle(Paint.Style.STROKE);
 
         lineFillPaint.setStyle(Paint.Style.FILL);
 
-        pointPaint.setColor(Color.parseColor("#0284C7"));
+        pointPaint.setColor(Color.parseColor("#C15F3C"));
         pointPaint.setStyle(Paint.Style.FILL);
     }
 

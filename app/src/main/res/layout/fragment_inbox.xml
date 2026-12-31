@@ -68,8 +68,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            app:cardCornerRadius="18dp"
-            app:cardElevation="1dp">
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -118,9 +118,8 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:background="@drawable/bg_soft_pill"
-            android:backgroundTint="@color/bg_soft_alt"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_soft_input"
             android:orientation="horizontal"
             android:padding="2.5dp">
 
@@ -232,16 +231,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="1dp">
+            app:cardCornerRadius="14dp"
+            app:cardElevation="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="6dp">
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="8dp">
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -257,7 +256,7 @@
                         android:maxLines="1"
                         android:text="@string/ui_controlled_auto_reply"
                         android:textColor="@color/text_primary"
-                        android:textSize="11sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -265,10 +264,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
-                        android:maxLines="2"
+                        android:maxLines="1"
                         android:text="@string/ui_praise_and_faqs_only_negative_personal_and_uncertain_content_bloc"
                         android:textColor="@color/text_muted"
-                        android:textSize="9.5sp" />
+                        android:textSize="10.5sp" />
                 </LinearLayout>
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -281,19 +280,18 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRunControlledAutoReply"
                     android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:background="@drawable/bg_pill_gradient"
+                    android:layout_height="34dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:minWidth="76dp"
+                    android:minWidth="80dp"
                     android:minHeight="0dp"
                     android:paddingHorizontal="12dp"
                     android:text="@string/ui_run_controlled_auto_reply"
                     android:textColor="@color/white"
-                    android:textSize="11sp"
+                    android:textSize="11.5sp"
                     android:textStyle="bold"
-                    app:backgroundTint="@null"
-                    app:cornerRadius="15dp" />
+                    app:backgroundTint="@color/primary"
+                    app:cornerRadius="12dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>

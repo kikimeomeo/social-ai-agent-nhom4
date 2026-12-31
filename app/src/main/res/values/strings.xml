@@ -237,7 +237,7 @@
     <string name="ui_post">"Bài viết: "</string>
     <string name="ui_controlled_auto_reply">Tự động trả lời có kiểm soát</string>
     <string name="ui_praise_and_faqs_only_negative_personal_and_uncertain_content_bloc">Chỉ tự trả lời Khen ngợi &amp; FAQ</string>
-    <string name="ui_run_controlled_auto_reply">Chạy Bot</string>
+    <string name="ui_run_controlled_auto_reply">Tự phản hồi</string>
     <string name="ui_reset_filters">Đặt lại lọc</string>
     <string name="ui_no_matching_comments">Không có bình luận phù hợp</string>
     <string name="ui_change_the_channel_post_or_status_filter_or_pull_down_to_sync">Thử thay đổi bộ lọc Kênh / Bài viết / Trạng thái hoặc kéo xuống để đồng bộ mới.</string>
@@ -271,7 +271,7 @@
     <string name="ui_estimated_cost_based_on_standard_api_pricing">Ước tính chi phí theo bảng giá tiêu chuẩn API.</string>
     <string name="ui_prompt">PROMPT ĐÃ DÙNG</string>
     <string name="ui_ai_output">KẾT QUẢ AI TRẢ VỀ</string>
-    <string name="ui_tap_to_review_and_reply">Chạm để duyệt &amp; trả lời</string>
+    <string name="ui_tap_to_review_and_reply">Trả lời</string>
     <string name="ui_published_2">Đã đăng</string>
     <string name="message_offline_showing_saved_data" formatted="false">Chế độ Offline: Đang hiển thị dữ liệu lịch sử đã lưu trên thiết bị</string>
     <string name="message_step" formatted="false">"Bước "</string>
@@ -336,7 +336,7 @@
     <string name="message_negative" formatted="false">Tiêu cực</string>
     <string name="message_post" formatted="false">"Bài: "</string>
     <string name="message_just_now" formatted="false">Vừa xong</string>
-    <string name="message_replied_automatically" formatted="false">Bot đã trả lời</string>
+    <string name="message_replied_automatically" formatted="false">Đã tự trả lời</string>
     <string name="message_view_reply" formatted="false">Xem phản hồi</string>
     <string name="message_ai_confidence_is_low" formatted="false">• AI chưa chắc (</string>
     <string name="message_filter_comments_by_post" formatted="false">Lọc bình luận theo bài viết</string>
@@ -388,15 +388,15 @@
     <string name="message_confirm_approval" formatted="false">Xác nhận duyệt</string>
     <string name="message_post_approved_and_saved" formatted="false">Đã duyệt &amp; lưu nội dung bài viết!</string>
     <string name="message_no_page_id_connected" formatted="false">Chưa liên kết Page ID</string>
-    <string name="message_publish_to_facebook_page" formatted="false">Đăng bài Facebook Page tự động qua Meta Graph API v19.0</string>
-    <string name="message_read_page_comments_and_mentions" formatted="false">Đọc bình luận &amp; theo dõi Mention trên Page (pages_read_engagement)</string>
-    <string name="message_controlled_ai_replies" formatted="false">AI Agent tự động trả lời có kiểm soát (pages_manage_posts)</string>
-    <string name="message_track_reach_likes_shares_and_growth" formatted="false">Theo dõi số liệu Reach, Likes, Shares và Biểu đồ tăng trưởng </string>
+    <string name="message_publish_to_facebook_page" formatted="false">Đăng bài viết &amp; ảnh lên Facebook Page</string>
+    <string name="message_read_page_comments_and_mentions" formatted="false">Đọc bình luận &amp; lượt nhắc trên Page</string>
+    <string name="message_controlled_ai_replies" formatted="false">Tự động trả lời có kiểm soát</string>
+    <string name="message_track_reach_likes_shares_and_growth" formatted="false">Theo dõi tương tác &amp; biểu đồ tăng trưởng</string>
     <string name="message_no_username_connected" formatted="false">Chưa liên kết @username</string>
-    <string name="message_publish_to_threads" formatted="false">Đăng bài Threads Container 2 bước chính thức (Official API v1.0)</string>
-    <string name="message_read_replies_and_mentions" formatted="false">Đọc replies &amp; Mention tự động (threads_read_replies)</string>
-    <string name="message_controlled_ai_replies_with_negative_content_blocked" formatted="false">AI Agent tự động trả lời có kiểm soát &amp; chặn tiêu cực </string>
-    <string name="message_get_original_post_links_and_engagement_metrics" formatted="false">Lấy permalink bài viết gốc và đo lường số liệu tương tác</string>
+    <string name="message_publish_to_threads" formatted="false">Đăng bài viết &amp; ảnh lên Threads</string>
+    <string name="message_read_replies_and_mentions" formatted="false">Đọc phản hồi &amp; lượt nhắc</string>
+    <string name="message_controlled_ai_replies_with_negative_content_blocked" formatted="false">Tự động trả lời &amp; chặn nội dung tiêu cực</string>
+    <string name="message_get_original_post_links_and_engagement_metrics" formatted="false">Lưu liên kết bài viết &amp; đo lường tương tác</string>
     <string name="message_refreshing_token" formatted="false">Đang gửi yêu cầu làm mới Token...</string>
     <string name="message_disconnected_and_removed_the_token_for" formatted="false">"Đã ngắt kết nối và xoá token của "</string>
     <string name="message_key_status_encrypted_api_key_saved" formatted="false">Đã lưu API Key (</string>
@@ -474,8 +474,8 @@
     <string name="message_comment_sync_incomplete_please_try_again" formatted="false">Đồng bộ bình luận chưa hoàn tất, vui lòng thử lại.</string>
     <string name="message_auto_reply_enabled_praise_and_faqs_only" formatted="false">Đã BẬT chế độ tự động trả lời có kiểm soát (chỉ Khen ngợi &amp; FAQ)</string>
     <string name="message_auto_reply_disabled_all_comments_require_manual_approval" formatted="false">Đã TẮT tự động trả lời — Mọi bình luận sẽ chờ duyệt thủ công</string>
-    <string name="message_on_praise_and_faqs_only_negative_personal_and_uncertain_content_b" formatted="false">BẬT • Chỉ tự trả lời Khen ngợi &amp; FAQ • Khóa Tiêu cực, TT cá nhân, chưa chắc</string>
-    <string name="message_off_ai_classification_and_suggestions_only" formatted="false">TẮT • Chỉ phân loại AI &amp; soạn gợi ý, không tự gửi trả lời</string>
+    <string name="message_on_praise_and_faqs_only_negative_personal_and_uncertain_content_b" formatted="false">Chỉ phản hồi Khen ngợi &amp; FAQ</string>
+    <string name="message_off_ai_classification_and_suggestions_only" formatted="false">Tắt tự phản hồi — chỉ gợi ý câu trả lời</string>
     <string name="message_controlled_auto_reply_results_n_n" formatted="false">Tuân thủ nghiêm ngặt quy tắc Tự động trả lời có kiểm soát :\n\n</string>
     <string name="message_replied_automatically_2" formatted="false">" Đã tự động trả lời: "</string>
     <string name="message_safe_comments" formatted="false">" bình luận an toàn"</string>

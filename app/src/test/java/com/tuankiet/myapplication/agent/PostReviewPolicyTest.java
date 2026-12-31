@@ -394,14 +394,23 @@ public class PostReviewPolicyTest {
         savedDraft.setTargetFacebook(true);
         assertTrue(PostReviewPolicy.canDeletePost(savedDraft));
 
-        Post savedFailed = new Post();
-        savedFailed.setId(11L);
-        savedFailed.setStatus(Post.STATUS_FAILED);
-        savedFailed.setTargetFacebook(true);
-        savedFailed.setTargetThreads(true);
-        savedFailed.setPublishedFacebook(true);
-        savedFailed.setPublishedThreads(false);
-        assertTrue(PostReviewPolicy.canDeletePost(savedFailed));
+        Post savedFailedUnpublished = new Post();
+        savedFailedUnpublished.setId(11L);
+        savedFailedUnpublished.setStatus(Post.STATUS_FAILED);
+        savedFailedUnpublished.setTargetFacebook(true);
+        savedFailedUnpublished.setTargetThreads(true);
+        savedFailedUnpublished.setPublishedFacebook(false);
+        savedFailedUnpublished.setPublishedThreads(false);
+        assertTrue(PostReviewPolicy.canDeletePost(savedFailedUnpublished));
+
+        Post partialPublishedFailed = new Post();
+        partialPublishedFailed.setId(14L);
+        partialPublishedFailed.setStatus(Post.STATUS_FAILED);
+        partialPublishedFailed.setTargetFacebook(true);
+        partialPublishedFailed.setTargetThreads(true);
+        partialPublishedFailed.setPublishedFacebook(true);
+        partialPublishedFailed.setPublishedThreads(false);
+        assertFalse(PostReviewPolicy.canDeletePost(partialPublishedFailed));
 
         Post fullyPublished = new Post();
         fullyPublished.setId(12L);

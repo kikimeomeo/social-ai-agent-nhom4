@@ -28,7 +28,8 @@
             android:layout_width="60dp"
             android:layout_height="2.5dp"
             android:layout_marginTop="3dp"
-            android:background="@drawable/bg_soft_underline" />
+            android:background="@drawable/bg_soft_underline"
+            android:visibility="gone" />
     </LinearLayout>
 
     <androidx.core.widget.NestedScrollView
