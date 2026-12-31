@@ -988,8 +988,13 @@ public class PreviewDialogFragment extends DialogFragment {
                     true,
                     () -> {
                         if (!isAdded() || workingPost == null) return;
-                        boolean deleted = DatabaseHelper.getInstance(requireContext())
-                                .deletePost(String.valueOf(workingPost.getId()));
+                        DatabaseHelper db = DatabaseHelper.getInstance(requireContext());
+                        Post latestDb = db.getPostById(workingPost.getId());
+                        if (latestDb != null && !PostReviewPolicy.canDeletePost(latestDb)) {
+                            Toast.makeText(getContext(), getString(R.string.f4_draft_delete_failed_toast), Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        boolean deleted = db.deletePost(String.valueOf(workingPost.getId()));
                         if (deleted) {
                             closeHandled = true;
                             Toast.makeText(getContext(), getString(R.string.f4_draft_deleted_toast), Toast.LENGTH_SHORT).show();

@@ -311,4 +311,59 @@ public class Issue77IntegrationPolishTest {
         brandNewUnsaved.setStatus(Post.STATUS_DRAFT);
         assertFalse(PreviewDialogFragment.shouldSkipPersistOnClose(brandNewUnsaved, null));
     }
+
+    @Test
+    public void canDeletePost_blocksPartialPublishOnAnyChannelWhileAllowingUnpublishedDraftAndFailed() {
+        // 1. Facebook published, Threads failed -> overall STATUS_FAILED -> must NOT be deletable
+        Post fbPublishedThreadsFailed = new Post();
+        fbPublishedThreadsFailed.setId(101L);
+        fbPublishedThreadsFailed.setTargetFacebook(true);
+        fbPublishedThreadsFailed.setTargetThreads(true);
+        fbPublishedThreadsFailed.setPublishedFacebook(true);
+        fbPublishedThreadsFailed.setFbChannelStatus(Post.STATUS_PUBLISHED);
+        fbPublishedThreadsFailed.setPublishedThreads(false);
+        fbPublishedThreadsFailed.setThreadsChannelStatus(Post.STATUS_FAILED);
+        fbPublishedThreadsFailed.setStatus(Post.STATUS_FAILED);
+        assertFalse(com.tuankiet.myapplication.agent.PostReviewPolicy.isPostReadOnly(fbPublishedThreadsFailed));
+        assertFalse(com.tuankiet.myapplication.agent.PostReviewPolicy.canDeletePost(fbPublishedThreadsFailed));
+
+        // 2. Threads published, Facebook failed -> overall STATUS_FAILED -> must NOT be deletable
+        Post threadsPublishedFbFailed = new Post();
+        threadsPublishedFbFailed.setId(102L);
+        threadsPublishedFbFailed.setTargetFacebook(true);
+        threadsPublishedFbFailed.setTargetThreads(true);
+        threadsPublishedFbFailed.setPublishedFacebook(false);
+        threadsPublishedFbFailed.setFbChannelStatus(Post.STATUS_FAILED);
+        threadsPublishedFbFailed.setPublishedThreads(true);
+        threadsPublishedFbFailed.setThreadsChannelStatus(Post.STATUS_PUBLISHED);
+        threadsPublishedFbFailed.setStatus(Post.STATUS_FAILED);
+        assertFalse(com.tuankiet.myapplication.agent.PostReviewPolicy.canDeletePost(threadsPublishedFbFailed));
+
+        // 3. LinkedIn already published while another channel failed -> must NOT be deletable
+        Post linkedInPublished = new Post();
+        linkedInPublished.setId(103L);
+        linkedInPublished.setTargetFacebook(true);
+        linkedInPublished.setTargetLinkedIn(true);
+        linkedInPublished.setPublishedFacebook(false);
+        linkedInPublished.setPublishedLinkedIn(true);
+        linkedInPublished.setStatus(Post.STATUS_FAILED);
+        assertFalse(com.tuankiet.myapplication.agent.PostReviewPolicy.canDeletePost(linkedInPublished));
+
+        // 4. All channels failed (nothing published live) -> deletable
+        Post allFailed = new Post();
+        allFailed.setId(104L);
+        allFailed.setTargetFacebook(true);
+        allFailed.setTargetThreads(true);
+        allFailed.setFbChannelStatus(Post.STATUS_FAILED);
+        allFailed.setThreadsChannelStatus(Post.STATUS_FAILED);
+        allFailed.setStatus(Post.STATUS_FAILED);
+        assertTrue(com.tuankiet.myapplication.agent.PostReviewPolicy.canDeletePost(allFailed));
+
+        // 5. Unpublished draft -> deletable
+        Post draft = new Post();
+        draft.setId(105L);
+        draft.setTargetFacebook(true);
+        draft.setStatus(Post.STATUS_DRAFT);
+        assertTrue(com.tuankiet.myapplication.agent.PostReviewPolicy.canDeletePost(draft));
+    }
 }

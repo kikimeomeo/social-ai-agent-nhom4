@@ -212,10 +212,25 @@ public final class PostReviewPolicy {
     }
 
     /**
-     * Returns true when a saved post in Preview is eligible for deletion (DRAFT or FAILED).
+     * Returns true if any channel on this post has already been published live.
+     */
+    public static boolean hasAnyPublishedChannel(Post post) {
+        if (post == null) {
+            return false;
+        }
+        return post.isPublishedFacebook()
+                || post.isPublishedThreads()
+                || post.isPublishedLinkedIn()
+                || Post.STATUS_PUBLISHED.equalsIgnoreCase(post.getFbChannelStatus())
+                || Post.STATUS_PUBLISHED.equalsIgnoreCase(post.getThreadsChannelStatus());
+    }
+
+    /**
+     * Returns true when a saved post in Preview is eligible for deletion (DRAFT or FAILED
+     * with no channel already published live).
      */
     public static boolean canDeletePost(Post post) {
-        if (post == null || post.getId() <= 0 || isPostReadOnly(post)) {
+        if (post == null || post.getId() <= 0 || isPostReadOnly(post) || hasAnyPublishedChannel(post)) {
             return false;
         }
         String st = post.getStatus();
